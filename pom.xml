@@ -7,12 +7,31 @@
     <groupId>io.github.arch-tiger</groupId>
     <artifactId>nut-trans</artifactId>
     <version>1.0.0-SNAPSHOT</version>
-    <packaging>jar</packaging>
+    <packaging>pom</packaging>
+    <modules>
+        <module>core</module>
+    </modules>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <bytebean.version>0.4.1</bytebean.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.github.arch-tiger</groupId>
+                <artifactId>bytebean-core</artifactId>
+                <version>${bytebean.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.arch-tiger</groupId>
+                <artifactId>bytebean-extensions</artifactId>
+                <version>${bytebean.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
 </project>
