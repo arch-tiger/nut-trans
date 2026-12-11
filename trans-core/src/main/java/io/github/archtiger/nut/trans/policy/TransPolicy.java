@@ -1,4 +1,4 @@
-package io.github.archtiger.nut.trans;
+package io.github.archtiger.nut.trans.policy;
 
 /**
  * 翻译策略。
@@ -6,7 +6,7 @@ package io.github.archtiger.nut.trans;
  * @author : LiXin
  * @date : 2026/12/11
  */
-public enum TransStrategy {
+public enum TransPolicy {
 
     DICT,
 

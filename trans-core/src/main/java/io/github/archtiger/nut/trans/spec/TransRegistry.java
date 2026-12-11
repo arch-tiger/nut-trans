@@ -1,4 +1,6 @@
-package io.github.archtiger.nut.trans;
+package io.github.archtiger.nut.trans.spec;
+
+import io.github.archtiger.nut.trans.Translatable;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

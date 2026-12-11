@@ -1,15 +1,15 @@
-package io.github.archtiger.nut.trans;
+package io.github.archtiger.nut.trans.spec;
 
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
+import io.github.archtiger.nut.trans.Translatable;
+import io.github.archtiger.nut.trans.Translator;
 
 /**
+ * 翻译元数据：绑定码值字段、目标字段与翻译器。
  *
- * • @author : LiXin
- * <p>
- * • @description : 这里填写类的作用描述
- * <p>
- * • @date : 2026/12/11 12:38
+ * @author : LiXin
+ * @date : 2026/12/11
  */
 public record TransMeta<T extends Translatable, K, V>(
         Func1<T, K> origin,
