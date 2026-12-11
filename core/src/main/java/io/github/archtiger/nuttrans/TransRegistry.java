@@ -1,9 +1,7 @@
 package io.github.archtiger.nuttrans;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * 翻译器注册表：按名查找翻译器。
@@ -12,16 +10,25 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * @date : 2026/12/11
  */
 public class TransRegistry {
-    private static final Map<Class<?>, List<TransMeta<?>>> transMetaCache = new ConcurrentHashMap<>();
+    private static final ClassValue<Map<String, TransMeta<?>>> transMetaCache = new ClassValue<>() {
+        @Override
+        protected Map<String, TransMeta<?>> computeValue(Class<?> type) {
+            return new ConcurrentHashMap<>();
+        }
+    };
 
     /**
-     * 注册类型对应的翻译元数据。
+     * 注册类型对应的翻译元数据；同一类型的同一码值字段重复注册即报错。
      */
-    public static <T extends Translatable> void registry(Class<T> type, TransMeta<T> tTransMeta) {
-        transMetaCache.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()).add(tTransMeta);
+    public static <T extends Translatable> void register(Class<T> type, TransMeta<T> transMeta) {
+        final TransMeta<?> duplicated = transMetaCache.get(type).putIfAbsent(transMeta.originName(), transMeta);
+        if (duplicated != null) {
+            throw new IllegalStateException(
+                    "Duplicate origin field " + transMeta.originName() + " in " + type.getName());
+        }
     }
 
-    public List<TransMeta<?>> get(Class<?> type) {
+    public Map<String, TransMeta<?>> get(Class<?> type) {
         return transMetaCache.get(type);
     }
 }
