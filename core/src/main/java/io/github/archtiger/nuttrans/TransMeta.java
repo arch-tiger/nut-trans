@@ -11,18 +11,18 @@ import cn.hutool.core.lang.func.LambdaUtil;
  * <p>
  * • @date : 2026/12/11 12:38
  */
-public record TransMeta<T extends Translatable>(
-        Func1<T, ?> origin,
+public record TransMeta<T extends Translatable, K, V>(
+        Func1<T, K> origin,
         String originName,
-        Func1<T, ?> target,
+        Func1<T, V> target,
         String targetName,
-        Translator<?, ?> translator
+        Translator<K, V> translator
 ) {
 
-    public static <T extends Translatable> TransMeta<T> of(
-            Func1<T, ?> origin,
-            Func1<T, ?> target,
-            Translator<?, ?> translator
+    public static <T extends Translatable, K, V> TransMeta<T, K, V> of(
+            Func1<T, K> origin,
+            Func1<T, V> target,
+            Translator<K, V> translator
     ) {
         final String originName = LambdaUtil.getFieldName(origin);
         final String targetName = LambdaUtil.getFieldName(target);

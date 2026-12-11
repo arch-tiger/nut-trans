@@ -10,9 +10,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * @date : 2026/12/11
  */
 public class TransRegistry {
-    private static final ClassValue<Map<String, TransMeta<?>>> transMetaCache = new ClassValue<>() {
+    private static final ClassValue<Map<String, TransMeta<?, ?, ?>>> transMetaCache = new ClassValue<>() {
         @Override
-        protected Map<String, TransMeta<?>> computeValue(Class<?> type) {
+        protected Map<String, TransMeta<?, ?, ?>> computeValue(Class<?> type) {
             return new ConcurrentHashMap<>();
         }
     };
@@ -20,15 +20,15 @@ public class TransRegistry {
     /**
      * 注册类型对应的翻译元数据；同一类型的同一码值字段重复注册即报错。
      */
-    public static <T extends Translatable> void register(Class<T> type, TransMeta<T> transMeta) {
-        final TransMeta<?> duplicated = transMetaCache.get(type).putIfAbsent(transMeta.originName(), transMeta);
+    public static <T extends Translatable> void register(Class<T> type, TransMeta<T, ?, ?> transMeta) {
+        final TransMeta<?, ?, ?> duplicated = transMetaCache.get(type).putIfAbsent(transMeta.originName(), transMeta);
         if (duplicated != null) {
             throw new IllegalStateException(
                     "Duplicate origin field " + transMeta.originName() + " in " + type.getName());
         }
     }
 
-    public Map<String, TransMeta<?>> get(Class<?> type) {
+    public Map<String, TransMeta<?, ?, ?>> get(Class<?> type) {
         return transMetaCache.get(type);
     }
 }
