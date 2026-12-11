@@ -46,6 +46,7 @@ build/
 *.ipr
 *.iws
 .vscode/
+.screenshots/
 .classpath
 .project
 .settings/
@@ -54,6 +55,23 @@ out/
 nbproject/
 *.sublime-project
 *.sublime-workspace
+
+# AI IDE / assistants
+.workbuddy/
+.cursor/*
+!.cursor/rules/
+.claude/
+.windsurf/*
+!.windsurf/rules/
+.trae/*
+!.trae/rules/
+.qoder/*
+!.qoder/rules/
+.aider*
+.continue/
+.copilot/
+.codeium/
+.tabnine/
 
 # Eclipse/IntelliJ local files
 .factorypath

@@ -16,7 +16,8 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <bytebean.version>0.4.1</bytebean.version>
+        <bytebean.version>0.5.0</bytebean.version>
+        <hutool.version>5.8.48</hutool.version>
     </properties>
 
     <dependencyManagement>
@@ -30,6 +31,11 @@
                 <groupId>io.github.arch-tiger</groupId>
                 <artifactId>bytebean-extensions</artifactId>
                 <version>${bytebean.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.hutool</groupId>
+                <artifactId>hutool-core</artifactId>
+                <version>${hutool.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -8,4 +8,11 @@
     </parent>
     <artifactId>core</artifactId>
     <name>nut-trans-core</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-core</artifactId>
+        </dependency>
+    </dependencies>
 </project>

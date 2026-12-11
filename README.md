@@ -34,7 +34,7 @@ public class Order implements Translatable {
 
 ## 翻译标识契约
 
-翻译标识由两部分组成：类型级标记接口 `io.github.archtiger.nuttrans.Translatable` 与字段级注解 `@Translate`。以下规则是对外行为契约的唯一来源，实现设计见 [docs/core/规范/翻译标识设计规范.md](docs/core/规范/翻译标识设计规范.md)。
+翻译标识由两部分组成：类型级标记接口 `io.github.archtiger.nuttrans.Translatable` 与字段级注解 `@Translate`。以下规则是对外行为契约的唯一来源。
 
 ### 规则 1 参与翻译的类型必须实现 Translatable
 
@@ -76,7 +76,7 @@ public class Order implements Translatable {
 
 ### 规则 7 公开 API 命名遵循统一术语
 
-- 同一概念全库只用一个术语，术语表见设计规范。
+- 同一概念全库只用一个术语。
 - 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`Trans`、`TransRegistry`、`TransPlan`、`TransField`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。

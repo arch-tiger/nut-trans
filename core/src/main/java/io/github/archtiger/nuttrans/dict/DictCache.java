@@ -1,4 +1,4 @@
-package io.github.archtiger.nuttrans;
+package io.github.archtiger.nuttrans.dict;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -21,17 +21,17 @@ class DictCache {
         }
     };
 
-    private final Map<Object, Dict<?, ?>> dictByKey;
-    private final Map<Object, Dict<?, ?>> dictByValue;
+    private final Map<Object, Dict<?, ?>> keyToDict;
+    private final Map<Object, Dict<?, ?>> valueToDict;
 
     private DictCache(Class<?> clazz) {
-        Object[] constants = clazz.getEnumConstants();
-        Map<Object, Dict<?, ?>> byKey = new HashMap<>();
-        Map<Object, Dict<?, ?>> byValue = new HashMap<>();
+        final Object[] constants = clazz.getEnumConstants();
+        final Map<Object, Dict<?, ?>> byKey = new HashMap<>();
+        final Map<Object, Dict<?, ?>> byValue = new HashMap<>();
         for (Object constant : constants) {
-            Dict<?, ?> dict = (Dict<?, ?>) constant;
-            Object key = Objects.requireNonNull(dict.getKey());
-            Object value = Objects.requireNonNull(dict.getValue());
+            final Dict<?, ?> dict = (Dict<?, ?>) constant;
+            final Object key = Objects.requireNonNull(dict.getKey());
+            final Object value = Objects.requireNonNull(dict.getValue());
             if (byKey.putIfAbsent(key, dict) != null) {
                 throw new IllegalStateException("Duplicate key " + key + " in " + clazz.getName());
             }
@@ -39,8 +39,8 @@ class DictCache {
                 throw new IllegalStateException("Duplicate value " + value + " in " + clazz.getName());
             }
         }
-        this.dictByKey = Collections.unmodifiableMap(byKey);
-        this.dictByValue = Collections.unmodifiableMap(byValue);
+        this.keyToDict = Collections.unmodifiableMap(byKey);
+        this.valueToDict = Collections.unmodifiableMap(byValue);
     }
 
     /**
@@ -50,21 +50,29 @@ class DictCache {
      * @return 该枚举类对应的缓存
      */
     public static DictCache of(Class<?> clazz) {
+        Objects.requireNonNull(clazz, "clazz is null");
         return CACHE.get(clazz);
+    }
+
+    /**
+     * 键到字典项的不可变映射；值是字典枚举常量本身，不是它的译文。
+     */
+    public Map<Object, Dict<?, ?>> keyToDict() {
+        return keyToDict;
     }
 
     /**
      * 按键查找字典项。
      */
     public Dict<?, ?> getByKey(Object key) {
-        return dictByKey.get(key);
+        return keyToDict.get(key);
     }
 
     /**
      * 按值查找字典项。
      */
     public Dict<?, ?> getByValue(Object value) {
-        return dictByValue.get(value);
+        return valueToDict.get(value);
     }
 
 }
