@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.dict;
 
-import io.github.archtiger.nut.trans.Translator;
+import io.github.archtiger.nut.trans.TransResolver;
 
 import java.util.Collection;
 import java.util.Map;
@@ -10,22 +10,30 @@ import java.util.Map;
  * @description : 字典项
  * @date : 2026/12/09 13:42
  */
-public interface Dict<K, V> extends Translator<K, V> {
+public interface Dict<K, V> extends TransResolver<K, V> {
     K getKey();
 
     V getValue();
 
     @SuppressWarnings("unchecked")
     @Override
-    default Map<K, V> translateAll(Collection<K> codes) {
+    default Map<K, V> resolveAll(Collection<K> codes) {
         DictCache dictCache = DictCache.of(this.getClass());
         return (Map<K, V>) dictCache.keyToDict();
     }
 
     @SuppressWarnings("unchecked")
     @Override
-    default Map<V, K> reverseTranslateAll(Collection<V> values) {
+    default Map<V, K> reverseResolveAll(Collection<V> values) {
         return (Map<V, K>) DictCache.of(this.getClass()).valueToDict();
+    }
+
+    /**
+     * 注册整个枚举类的字典索引；在枚举静态初始化块中、所有常量声明之后调用。
+     * 构造器中枚举常量数组尚未就绪，不可调用。
+     */
+    static <E extends Enum<E> & Dict<?, ?>> void register(Class<E> enumType) {
+        DictCache.of(enumType);
     }
 
     /**
