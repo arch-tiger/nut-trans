@@ -11,6 +11,10 @@
 
     <dependencies>
         <dependency>
+            <groupId>io.github.arch-tiger</groupId>
+            <artifactId>bytebean-core</artifactId>
+        </dependency>
+        <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-core</artifactId>
         </dependency>
