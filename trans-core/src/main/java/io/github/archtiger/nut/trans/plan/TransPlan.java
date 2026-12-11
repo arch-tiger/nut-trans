@@ -44,7 +44,7 @@ public final class TransPlan {
      * 构建指定类型的计划；字段不可用或声明非法时立即抛出，不静默跳过。
      */
     public static TransPlan of(Class<?> type) {
-        final Map<String, TransMeta<?, ?, ?>> metas = REGISTRY.get(type);
+        final Map<String, TransMeta<?, ?>> metas = REGISTRY.get(type);
         if (metas.isEmpty()) {
             return new TransPlan(null, new TransAction[0]);
         }
@@ -56,7 +56,7 @@ public final class TransPlan {
         final FieldAccessors accessors = holder.value();
 
         final List<TransAction> actions = new ArrayList<>(metas.size());
-        for (TransMeta<?, ?, ?> meta : metas.values()) {
+        for (TransMeta<?, ?> meta : metas.values()) {
             final int originIndex = accessors.getterIndexOfName(meta.originName());
             if (originIndex < 0) {
                 throw new IllegalStateException(
