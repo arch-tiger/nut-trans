@@ -23,4 +23,19 @@ public interface Translator<K, V> {
     default V translateOne(K code) {
         return translateAll(Collections.singleton(code)).get(code);
     }
+
+    /**
+     * 批量反向翻译；默认不支持反向，由实现类按需覆盖。
+     */
+    default Map<V, K> reverseTranslateAll(Collection<V> values) {
+        throw new UnsupportedOperationException(
+                getClass().getName() + " does not support reverse translation");
+    }
+
+    /**
+     * 反向翻译单个译文；无对应码值时返回 null。
+     */
+    default K reverseTranslateOne(V value) {
+        return reverseTranslateAll(Collections.singleton(value)).get(value);
+    }
 }

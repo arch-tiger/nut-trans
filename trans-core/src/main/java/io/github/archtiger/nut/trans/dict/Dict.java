@@ -22,6 +22,12 @@ public interface Dict<K, V> extends Translator<K, V> {
         return (Map<K, V>) dictCache.keyToDict();
     }
 
+    @SuppressWarnings("unchecked")
+    @Override
+    default Map<V, K> reverseTranslateAll(Collection<V> values) {
+        return (Map<V, K>) DictCache.of(this.getClass()).valueToDict();
+    }
+
     /**
      * 根据 key 获取对应的枚举。
      */
