@@ -10,6 +10,7 @@
     <packaging>pom</packaging>
     <modules>
         <module>trans-core</module>
+        <module>trans-mybatis-plus</module>
     </modules>
 
     <properties>
