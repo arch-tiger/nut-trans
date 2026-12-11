@@ -1,4 +1,4 @@
-package io.github.archtiger.nuttrans;
+package io.github.archtiger.nut.trans;
 
 /**
  * 翻译策略。

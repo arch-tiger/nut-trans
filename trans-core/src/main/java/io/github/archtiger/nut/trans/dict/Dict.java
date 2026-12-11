@@ -1,6 +1,6 @@
-package io.github.archtiger.nuttrans.dict;
+package io.github.archtiger.nut.trans.dict;
 
-import io.github.archtiger.nuttrans.Translator;
+import io.github.archtiger.nut.trans.Translator;
 
 import java.util.Collection;
 import java.util.Map;

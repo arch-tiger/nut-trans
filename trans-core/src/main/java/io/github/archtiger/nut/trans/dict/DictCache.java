@@ -1,4 +1,4 @@
-package io.github.archtiger.nuttrans.dict;
+package io.github.archtiger.nut.trans.dict;
 
 import java.util.Collections;
 import java.util.HashMap;

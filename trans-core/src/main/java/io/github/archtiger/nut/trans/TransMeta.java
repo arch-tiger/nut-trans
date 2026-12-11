@@ -1,4 +1,4 @@
-package io.github.archtiger.nuttrans;
+package io.github.archtiger.nut.trans;
 
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;

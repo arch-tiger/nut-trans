@@ -1,4 +1,4 @@
-package io.github.archtiger.nuttrans;
+package io.github.archtiger.nut.trans;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
