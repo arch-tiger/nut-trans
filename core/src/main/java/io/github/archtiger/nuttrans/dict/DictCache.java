@@ -54,7 +54,21 @@ class DictCache {
      */
     public static DictCache of(Class<?> clazz) {
         Objects.requireNonNull(clazz, "clazz is null");
-        return CACHE.get(clazz);
+        return CACHE.get(resolveEnumClass(clazz));
+    }
+
+    /**
+     * 带常量专属类体的枚举常量，其 getClass() 是匿名子类，缓存键必须归一到声明它的枚举类。
+     */
+    private static Class<?> resolveEnumClass(Class<?> clazz) {
+        if (clazz.isEnum()) {
+            return clazz;
+        }
+        final Class<?> superclass = clazz.getSuperclass();
+        if (superclass != null && superclass.isEnum()) {
+            return superclass;
+        }
+        throw new IllegalArgumentException(clazz.getName() + " is not an enum type");
     }
 
     /**
