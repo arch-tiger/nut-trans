@@ -25,12 +25,11 @@ public record TransAction(
 
     /**
      * 对实例执行本动作：读码值 → 解析 → 写译文。
-     * 码值为 null 时不调用解析器，目标字段写 null；解析器无译文时同样写 null。
+     * 码值为 null 时不调用解析器，也不写目标字段；解析器无译文时写 null。
      */
     public void apply(FieldAccessors accessors, Object instance) {
         final Object code = accessors.get(originIndex, instance);
         if (code == null) {
-            accessors.set(targetIndex, instance, null);
             return;
         }
         accessors.set(targetIndex, instance, resolver.resolveOne(code));
