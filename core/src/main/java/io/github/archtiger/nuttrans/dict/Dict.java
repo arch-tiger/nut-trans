@@ -6,9 +6,8 @@ import java.util.Collection;
 import java.util.Map;
 
 /**
- *
  * @author : LiXin
- * @description : 这里填写类的作用描述
+ * @description : 字典项
  * @date : 2026/12/09 13:42
  */
 public interface Dict<K, V> extends Translator<K, V> {

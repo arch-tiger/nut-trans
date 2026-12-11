@@ -25,6 +25,9 @@ class DictCache {
     private final Map<Object, Dict<?, ?>> valueToDict;
 
     private DictCache(Class<?> clazz) {
+        if (!clazz.isEnum()) {
+            throw new IllegalArgumentException(clazz.getName() + " is not an enum type");
+        }
         final Object[] constants = clazz.getEnumConstants();
         final Map<Object, Dict<?, ?>> byKey = new HashMap<>();
         final Map<Object, Dict<?, ?>> byValue = new HashMap<>();
@@ -59,6 +62,13 @@ class DictCache {
      */
     public Map<Object, Dict<?, ?>> keyToDict() {
         return keyToDict;
+    }
+
+    /**
+     * 值到字典项的不可变映射；值是字典枚举常量本身，不是它的译文。
+     */
+    public Map<Object, Dict<?, ?>> valueToDict() {
+        return valueToDict;
     }
 
     /**
