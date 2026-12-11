@@ -15,12 +15,14 @@ public record TransMeta<T extends Translatable>(
         Func1<T, ?> origin,
         String originName,
         Func1<T, ?> target,
-        String targetName
+        String targetName,
+        Translator<?, ?> translator
 ) {
 
     public static <T extends Translatable> TransMeta<T> of(
             Func1<T, ?> origin,
-            Func1<T, ?> target
+            Func1<T, ?> target,
+            Translator<?, ?> translator
     ) {
         final String originName = LambdaUtil.getFieldName(origin);
         final String targetName = LambdaUtil.getFieldName(target);
@@ -29,7 +31,8 @@ public record TransMeta<T extends Translatable>(
                 origin,
                 originName,
                 target,
-                targetName
+                targetName,
+                translator
         );
     }
 

@@ -11,7 +11,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * @author : LiXin
  * @date : 2026/12/11
  */
-public class TransRegistry<T extends Translatable> {
+public class TransRegistry {
     private static final Map<Class<?>, List<TransMeta<?>>> transMetaCache = new ConcurrentHashMap<>();
 
     /**
