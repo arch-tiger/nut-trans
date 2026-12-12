@@ -4,7 +4,7 @@ import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.bytebean.core.support.model.Holder;
 import io.github.archtiger.nut.trans.Translatable;
 import io.github.archtiger.nut.trans.spec.TransMeta;
-import io.github.archtiger.nut.trans.spec.TransRegistry;
+import io.github.archtiger.nut.trans.TransRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
