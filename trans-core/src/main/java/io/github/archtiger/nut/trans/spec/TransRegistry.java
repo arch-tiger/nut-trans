@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.spec;
 
 import io.github.archtiger.nut.trans.Translatable;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -30,7 +31,7 @@ public class TransRegistry {
         }
     }
 
-    public Map<String, TransMeta<?, ?>> get(Class<?> type) {
-        return transMetaCache.get(type);
+    public static Map<String, TransMeta<?, ?>> get(Class<? extends Translatable> type) {
+        return Collections.unmodifiableMap(transMetaCache.get(type));
     }
 }

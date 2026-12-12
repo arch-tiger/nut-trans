@@ -14,8 +14,9 @@ public final class TransKit {
 
     private static final ClassValue<TransPlan> PLANS = new ClassValue<>() {
         @Override
+        @SuppressWarnings("unchecked")
         protected TransPlan computeValue(Class<?> type) {
-            return TransPlan.of(type);
+            return TransPlan.of((Class<? extends Translatable>) type);
         }
     };
 
@@ -32,5 +33,17 @@ public final class TransKit {
     public static void apply(Translatable instance) {
         Objects.requireNonNull(instance, "instance must not be null");
         PLANS.get(instance.getClass()).apply(instance);
+    }
+
+    /**
+     * 反向翻译对象：读各 target 字段的译文 → 反查 → 写回 origin 码值字段。
+     * 解析器未实现反向时，对应字段的反查抛出 UnsupportedOperationException。
+     *
+     * @param instance 待反向翻译对象，非 null
+     * @throws NullPointerException instance 为 null
+     */
+    public static void reverseApply(Translatable instance) {
+        Objects.requireNonNull(instance, "instance must not be null");
+        PLANS.get(instance.getClass()).reverseApply(instance);
     }
 }

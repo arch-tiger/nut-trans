@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.plan;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.bytebean.core.support.model.Holder;
+import io.github.archtiger.nut.trans.Translatable;
 import io.github.archtiger.nut.trans.TransResolver;
 import io.github.archtiger.nut.trans.spec.TransMeta;
 import io.github.archtiger.nut.trans.spec.TransRegistry;
@@ -21,8 +22,6 @@ import java.util.Map;
  */
 public final class TransPlan {
 
-    private static final TransRegistry REGISTRY = new TransRegistry();
-
     private final FieldAccessors accessors;
     private final TransAction[] actions;
 
@@ -34,17 +33,27 @@ public final class TransPlan {
     /**
      * 对实例执行全部动作。码值字段保持原值，译文写入 target 字段。
      */
-    public void apply(Object instance) {
+    public void apply(Translatable instance) {
         for (TransAction action : actions) {
             action.apply(accessors, instance);
         }
     }
 
     /**
+     * 对实例执行全部反向动作：读 target 字段译文 → 反查 → 写回 origin 码值字段。
+     * 解析器未实现反向时，对应动作抛出 UnsupportedOperationException。
+     */
+    public void reverseApply(Translatable instance) {
+        for (TransAction action : actions) {
+            action.applyReverse(accessors, instance);
+        }
+    }
+
+    /**
      * 构建指定类型的计划；字段不可用或声明非法时立即抛出，不静默跳过。
      */
-    public static TransPlan of(Class<?> type) {
-        final Map<String, TransMeta<?, ?>> metas = REGISTRY.get(type);
+    public static TransPlan of(Class<? extends Translatable> type) {
+        final Map<String, TransMeta<?, ?>> metas = TransRegistry.get(type);
         if (metas.isEmpty()) {
             return new TransPlan(null, new TransAction[0]);
         }
