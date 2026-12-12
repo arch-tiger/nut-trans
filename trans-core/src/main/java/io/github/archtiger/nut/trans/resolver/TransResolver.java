@@ -1,4 +1,4 @@
-package io.github.archtiger.nut.trans;
+package io.github.archtiger.nut.trans.resolver;
 
 import java.util.Collection;
 import java.util.Collections;

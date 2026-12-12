@@ -2,7 +2,7 @@ package io.github.archtiger.nut.trans.plan;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.Translatable;
-import io.github.archtiger.nut.trans.TransResolver;
+import io.github.archtiger.nut.trans.resolver.TransResolver;
 import io.github.archtiger.nut.trans.policy.TransPolicy;
 import io.github.archtiger.nut.trans.spec.TransMeta;
 

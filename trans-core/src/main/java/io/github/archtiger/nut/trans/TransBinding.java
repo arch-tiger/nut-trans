@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans;
 
 import io.github.archtiger.nut.trans.policy.TransPolicy;
+import io.github.archtiger.nut.trans.resolver.TransResolver;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

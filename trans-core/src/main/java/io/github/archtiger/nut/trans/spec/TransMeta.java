@@ -3,7 +3,7 @@ package io.github.archtiger.nut.trans.spec;
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
 import io.github.archtiger.nut.trans.TransBinding;
-import io.github.archtiger.nut.trans.TransResolver;
+import io.github.archtiger.nut.trans.resolver.TransResolver;
 import io.github.archtiger.nut.trans.Translatable;
 import io.github.archtiger.nut.trans.policy.TransPolicy;
 

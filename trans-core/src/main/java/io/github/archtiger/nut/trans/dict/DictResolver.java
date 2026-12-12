@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.dict;
 
-import io.github.archtiger.nut.trans.TransResolver;
+import io.github.archtiger.nut.trans.resolver.TransResolver;
 
 import java.util.*;
 
