@@ -15,40 +15,29 @@ public interface Dict<K, V> extends TransResolver<K, V> {
 
     V getValue();
 
-    @SuppressWarnings("unchecked")
     @Override
     default Map<K, V> resolveAll(Collection<K> codes) {
-        DictCache dictCache = DictCache.of(this.getClass());
-        return (Map<K, V>) dictCache.keyToDict();
+        return resolver().resolveAll(codes);
     }
 
-    @SuppressWarnings("unchecked")
     @Override
     default Map<V, K> reverseResolveAll(Collection<V> values) {
-        return (Map<V, K>) DictCache.of(this.getClass()).valueToDict();
+        return resolver().reverseResolveAll(values);
     }
 
     /**
      * 注册整个枚举类的字典索引；在枚举静态初始化块中、所有常量声明之后调用。
      * 构造器中枚举常量数组尚未就绪，不可调用。
      */
-    static <E extends Enum<E> & Dict<?, ?>> void register(Class<E> enumType) {
-        DictCache.of(enumType);
+    static <K, V, E extends Enum<E> & Dict<K, V>> void register(Class<E> enumType) {
+        TransResolver.computeIfAbsent(enumType, () -> DictResolver.of(enumType));
     }
 
     /**
-     * 根据 key 获取对应的枚举。
+     * 取枚举类注册的解析器；常量专属类体的 getClass() 是匿名子类，需归一到声明类。
      */
-    @SuppressWarnings("unchecked")
-    static <K, V, T extends Enum<T> & Dict<K, V>> T getByKey(Class<T> clazz, K key) {
-        return (T) DictCache.of(clazz).getByKey(key);
-    }
-
-    /**
-     * 根据 value 获取对应的枚举。
-     */
-    @SuppressWarnings("unchecked")
-    static <K, V, T extends Enum<T> & Dict<K, V>> T getByValue(Class<T> clazz, V value) {
-        return (T) DictCache.of(clazz).getByValue(value);
+    private TransResolver<K, V> resolver() {
+        final Class<Dict<K, V>> enumClass = DictResolver.resolveEnumClass(getClass());
+        return TransResolver.of(enumClass);
     }
 }

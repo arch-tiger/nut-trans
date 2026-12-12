@@ -41,7 +41,27 @@ TransKit.apply(order);
 
 **执行端只有一个 `apply`**，策略在声明时定好，框架按声明执行。
 
+## 模块职责
+
+`trans-core` 只提供能力，不负责装配：
+
+- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、计划构建与执行入口。
+- 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
+- 未注册的类型执行 `TransKit.apply` 时零动作，不报错。
+
 ## 核心组件
+
+### 注册入口
+
+三个入口各管一类注册，互不替代。
+
+| 入口 | 调用方 | 注册内容 | 键 | 重复注册 |
+|:---|:---|:---|:---|:---|
+| `Dict.register(enumType)` | 字典枚举作者，在枚举静态初始化块末尾调用 | 字典键/值索引 | 枚举类 | 幂等，复用已注册实例 |
+| `TransResolver.register(type, instance)` | 应用 | 解析器实例 | 解析器类 | 同一类型已注册即抛异常 |
+| `TransRegistry.register(type, meta)` | 上层装配模块 | 业务类型的翻译声明 | 业务类型 + 码值字段名 | 同字段已注册即抛异常 |
+
+字典枚举必须在静态初始化块末尾调用 `Dict.register` 建立键/值索引，未注册时解析抛 `IllegalStateException`。
 
 ### TransResolver<K, V>
 
@@ -57,16 +77,19 @@ TransKit.apply(order);
 静态入口：
 
 ```java
-// 注册解析器（同一类型只允许注册一次，重复注册抛异常）
+// 注册解析器实例
 TransResolver.register(UserResolver.class, new UserResolver());
 
 // 获取已注册实例
 UserResolver resolver = TransResolver.of(UserResolver.class);
+
+// 获取或创建：已注册直接返回，未注册时用工厂创建并注册
+UserResolver cached = TransResolver.computeIfAbsent(UserResolver.class, UserResolver::new);
 ```
 
 ### Dict<K, V>
 
-字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），自带双向索引缓存，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
+字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），解析委托注册的 `DictResolver`，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
 
 ```java
 public enum OrderStatusDict implements Dict<Integer, String> {
@@ -75,6 +98,10 @@ public enum OrderStatusDict implements Dict<Integer, String> {
 
     private final int code;
     private final String text;
+
+    static {
+        Dict.register(OrderStatusDict.class);
+    }
 
     OrderStatusDict(int code, String text) { this.code = code; this.text = text; }
 
@@ -117,7 +144,7 @@ TransMeta.of(Order::getStatusText, Order::getCode, resolver, TransPolicy.REVERSE
 翻译元数据注册表。按类型缓存 `TransMeta`，执行期只读。
 
 ```java
-// 注册（同一类型同一 originName 重复注册抛异常）
+// 注册翻译声明
 TransRegistry.register(Order.class, TransMeta.of(
     Order::getUserId, Order::getUserName, resolver
 ));
@@ -132,6 +159,37 @@ Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 
 ```java
 TransKit.apply(order); // 按声明端指定的策略执行全部翻译动作
+```
+
+### 执行流程
+
+```mermaid
+flowchart TD
+    A[TransKit.apply instance] --> B{PLANS 缓存命中?}
+    B -- 是 --> E[TransPlan.apply]
+    B -- 否 --> C[TransPlan.of 构建]
+    C --> C1[TransRegistry.get type 拿 TransMeta]
+    C1 --> C2[FieldAccessors 解析字段索引]
+    C2 --> C3[生成 TransAction 数组<br/>每个 action 带 originIndex targetIndex policy]
+    C3 --> D[ClassValue 缓存]
+    D --> E
+
+    subgraph Plan执行
+      E --> F{遍历每个 TransAction}
+      F --> G{policy}
+      G -- FORWARD --> H[读 originIndex]
+      H --> I{code == null?}
+      I -- 是 --> F
+      I -- 否 --> J[resolver.resolveOne code]
+      J --> K[写 targetIndex]
+      K --> F
+      G -- REVERSE --> L[读 targetIndex]
+      L --> M{value == null?}
+      M -- 是 --> F
+      M -- 否 --> N[resolver.reverseResolveOne value]
+      N --> O[写 originIndex]
+      O --> F
+    end
 ```
 
 ### TransPolicy
@@ -190,7 +248,7 @@ TransKit.apply(order); // 按声明端指定的策略执行全部翻译动作
 - 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransPlan`、`TransAction`、`TransKit`、`TransMeta`、`TransBinding`、`TransPolicy`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
-- 方法名以动词开头；同一方法名不得用重载承载不同语义；不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
+- 方法名以动词开头；同一方法名不得用重载承载不同语义；除 `Supplier` 外，不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
 
 ## 尚未纳入契约的范围
 
