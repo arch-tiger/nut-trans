@@ -45,7 +45,7 @@ TransKit.apply(order);
 
 `trans-core` 只提供能力，不负责装配：
 
-- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、计划构建与执行入口。
+- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、翻译结构扫描、计划构建与执行入口。
 - 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
 - 未注册的类型执行 `TransKit.apply` 时零动作，不报错。
 
@@ -150,6 +150,23 @@ TransRegistry.register(Order.class, TransMeta.of(
 Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 ```
 
+### TransStructureResolver.resolve(Class)
+
+解析类型的翻译结构：以类型为节点、字段为边的翻译对象关系图，描述从根类型出发能到达哪些翻译对象。
+
+```java
+TransStructure structure = TransStructureResolver.resolve(Order.class);
+TransNode order = structure.nodes().get(Order.class);   // 本类型的翻译声明与出边
+```
+
+- 节点：类型 + 该类型自身声明的 `@TransBinding` 元数据 + 指向嵌套翻译对象的边（字段名、目标类型）。
+- 边：字段声明类型逐层解包 `Iterable`、数组、`Map` 值、`Optional` 后得到目标类型；`Map` 键、泛型变量、接口实现类不追溯。
+- 环：节点按类型存储，自引用与互引用只保留一条边，结构本身无循环引用。
+- 只保留自身有翻译声明或能到达翻译声明的类型，无关中间类型剔除；根类型始终保留。
+- 字段采集包含父类；`@TransBinding` 仍只认类型自身声明的字段；JDK 类型不下钻。
+- `resolver` 必须已注册，未注册时抛 `IllegalStateException`；`@TransBinding` 标注在 static 字段上抛 `IllegalArgumentException`。
+- 结果按根类型缓存。
+
 ### TransKit.apply(Translatable)
 
 唯一的执行入口：按类型缓存翻译计划，执行期只按字段索引按策略读写，不反射、不查注册表。
@@ -191,15 +208,17 @@ flowchart TD
 
 ### @Trans
 
-方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.apply`。注解只声明翻译位置，方向与解析器仍由声明端决定。
+方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.apply`。注解只声明翻译位置与深度开关，方向与解析器仍由声明端决定。
 
 | 参数 | 类型 | 默认 | 说明 |
 |:---|:---|:---|:---|
 | `value` | `TransPosition` | `RETURN` | 翻译位置 |
+| `deep` | `boolean` | `false` | 是否深度搜索翻译 |
 
 - `RETURN`：方法正常返回后翻译返回值。
 - `PARAMETER`：方法执行前翻译每个参数。
-- 非 `Translatable`、null 或未注册类型的对象零动作，不报错。
+- `deep = false`：只翻译位置上的对象本身；非 `Translatable`、null 或未注册类型的对象零动作，不报错。
+- `deep = true`：按 `TransStructureResolver` 描述的关系图遍历嵌套翻译对象，根对象不必是 `Translatable`；深度遍历成本高，按需开启。
 
 ```java
 @Trans
@@ -207,6 +226,9 @@ Order detail(Long id);
 
 @Trans(TransPosition.PARAMETER)
 void save(Order order);
+
+@Trans(value = TransPosition.PARAMETER, deep = true)
+void batchSave(SaveRequest request);
 ```
 
 ### TransPolicy
