@@ -60,13 +60,27 @@ class DictResolver<K, V> implements TransResolver<K, V> {
     @Override
     @SuppressWarnings("unchecked")
     public Map<K, V> resolveAll(Collection<K> codes) {
-        return (Map<K, V>) keyToDict;
+        final Map<K, V> resolved = new HashMap<>(codes.size());
+        for (K code : codes) {
+            final Dict<?, ?> dict = keyToDict.get(code);
+            if (dict != null) {
+                resolved.put(code, (V) dict.getValue());
+            }
+        }
+        return resolved;
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Map<V, K> reverseResolveAll(Collection<V> values) {
-        return (Map<V, K>) valueToDict;
+        final Map<V, K> resolved = new HashMap<>(values.size());
+        for (V value : values) {
+            final Dict<?, ?> dict = valueToDict.get(value);
+            if (dict != null) {
+                resolved.put(value, (K) dict.getKey());
+            }
+        }
+        return resolved;
     }
 
 }
