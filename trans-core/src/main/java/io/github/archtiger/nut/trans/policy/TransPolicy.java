@@ -1,14 +1,16 @@
 package io.github.archtiger.nut.trans.policy;
 
 /**
- * 翻译策略。
+ * 翻译策略：执行方向。目前用于 FORWARD / REVERSE，后续可扩展数据源策略等。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
 public enum TransPolicy {
 
-    DICT,
+    /** 码值字段 → 目标字段，调 resolver.resolveOne。 */
+    FORWARD,
 
-    DATA_SOURCE
+    /** 目标字段 → 码值字段，调 resolver.reverseResolveOne。 */
+    REVERSE
 }

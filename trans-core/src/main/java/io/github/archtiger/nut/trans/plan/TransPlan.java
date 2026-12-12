@@ -15,7 +15,8 @@ import java.util.Map;
  * 翻译计划：一个类型全部翻译动作的执行序列。
  * <p>
  * 构建期读取注册表元数据，借 {@link FieldAccessors} 把字段名解析为统一索引并校验；
- * 执行期只按索引读写。同一类型的计划可被多个实例共享，构建结果不可变。
+ * 执行期只按索引按策略读写，策略由声明端（TransMeta）指定，执行端不关心。
+ * 同一类型的计划可被多个实例共享，构建结果不可变。
  *
  * @author : LiXin
  * @date : 2026/12/11
@@ -31,21 +32,11 @@ public final class TransPlan {
     }
 
     /**
-     * 对实例执行全部动作。码值字段保持原值，译文写入 target 字段。
+     * 对实例执行全部动作。策略由各动作声明端指定，执行端不关心。
      */
     public void apply(Translatable instance) {
         for (TransAction action : actions) {
             action.apply(accessors, instance);
-        }
-    }
-
-    /**
-     * 对实例执行全部反向动作：读 target 字段译文 → 反查 → 写回 origin 码值字段。
-     * 解析器未实现反向时，对应动作抛出 UnsupportedOperationException。
-     */
-    public void reverseApply(Translatable instance) {
-        for (TransAction action : actions) {
-            action.applyReverse(accessors, instance);
         }
     }
 
@@ -76,7 +67,7 @@ public final class TransPlan {
                 throw new IllegalStateException(
                         "Target field " + meta.targetName() + " not writable in " + type.getName());
             }
-            actions.add(new TransAction(originIndex, targetIndex, castResolver(meta.resolver())));
+            actions.add(new TransAction(originIndex, targetIndex, castResolver(meta.resolver()), meta.policy()));
         }
         return new TransPlan(accessors, actions.toArray(new TransAction[0]));
     }

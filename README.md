@@ -13,7 +13,7 @@
 
 ## 快速上手
 
-类型实现 `Translatable`，在码值字段上标注 `@TransBinding` 声明译文目标和翻译器：
+类型实现 `Translatable`，在码值字段上标注 `@TransBinding` 声明配对字段、翻译器与执行策略：
 
 ```java
 public class Order implements Translatable {
@@ -25,6 +25,11 @@ public class Order implements Translatable {
     @TransBinding(into = "statusText", resolver = OrderStatusDict.class)
     private Integer status;
     private String statusText;
+
+    // REVERSE：译文 → 码值
+    @TransBinding(into = "code", resolver = StatusDict.class, policy = TransPolicy.REVERSE)
+    private String statusText;
+    private Integer code;
 }
 ```
 
@@ -34,18 +39,20 @@ public class Order implements Translatable {
 TransKit.apply(order);
 ```
 
+**执行端只有一个 `apply`**，策略在声明时定好，框架按声明执行。
+
 ## 核心组件
 
 ### TransResolver<K, V>
 
-翻译解析器接口，码值 → 译文。支持双向：
+翻译解析器接口，码值 ↔ 译文。支持双向：
 
-| 方法 | 方向 | 说明 |
+| 方法 | 策略 | 说明 |
 |:---|:---|:---|
-| `resolveOne(K code)` | 正向 | 解析单个码值，无译文返回 null |
-| `resolveAll(Collection<K>)` | 正向 | 批量解析，未命中不出现在结果中 |
-| `reverseResolveOne(V value)` | 反向 | 反查单个译文，无码值返回 null；默认抛 UnsupportedOperationException |
-| `reverseResolveAll(Collection<V>)` | 反向 | 批量反查；默认抛 UnsupportedOperationException |
+| `resolveOne(K code)` | FORWARD | 解析单个码值，无译文返回 null |
+| `resolveAll(Collection<K>)` | FORWARD | 批量解析，未命中不出现在结果中 |
+| `reverseResolveOne(V value)` | REVERSE | 反查单个译文，无码值返回 null；默认抛 UnsupportedOperationException |
+| `reverseResolveAll(Collection<V>)` | REVERSE | 批量反查；默认抛 UnsupportedOperationException |
 
 静态入口：
 
@@ -59,7 +66,7 @@ UserResolver resolver = TransResolver.of(UserResolver.class);
 
 ### Dict<K, V>
 
-字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），自带双向索引缓存，**正向和反向翻译开箱即用**，不需要额外实现。
+字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），自带双向索引缓存，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
 
 ```java
 public enum OrderStatusDict implements Dict<Integer, String> {
@@ -84,9 +91,30 @@ Map<Integer, String> translated = OrderStatusDict.resolveOne(2);  // "已支付"
 Map<String, Integer> reversed = OrderStatusDict.reverseResolveOne("已支付");  // 2
 ```
 
+### 声明入口：TransMeta / TransBinding
+
+翻译意图的两种声明方式，**执行策略在此确定**：
+
+| 方式 | 适用场景 | 策略 |
+|:---|:---|:---|
+| `TransMeta.of(...)` 手动构造 | 编程式注册 | 由 `policy` 参数指定，默认 FORWARD |
+| `@TransBinding` 注解 | 声明在字段上 | 由 `policy` 属性指定，默认 FORWARD |
+
+```java
+// 手动声明
+TransMeta.of(Order::getUserId, Order::getUserName, resolver);                        // FORWARD
+TransMeta.of(Order::getStatusText, Order::getCode, resolver, TransPolicy.REVERSE);
+
+// 注解声明
+@TransBinding(into = "userName", resolver = UserResolver.class)                    // FORWARD
+@TransBinding(into = "code", resolver = StatusDict.class, policy = TransPolicy.REVERSE)
+```
+
+策略在声明时确定后，执行端只按声明执行——FORWARD 时：读 origin → `resolveOne` → 写 target；REVERSE 时：读 target → `reverseResolveOne` → 写 origin。
+
 ### TransRegistry + TransMeta
 
-翻译元数据注册表。按类型缓存 `TransMeta`（码值字段名 + 目标字段名 + 解析器），执行期只读。
+翻译元数据注册表。按类型缓存 `TransMeta`，执行期只读。
 
 ```java
 // 注册（同一类型同一 originName 重复注册抛异常）
@@ -100,7 +128,15 @@ Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 
 ### TransKit.apply(Translatable)
 
-门面入口：按类型缓存翻译计划，执行期只按字段索引读写，不反射、不查注册表。
+唯一的执行入口：按类型缓存翻译计划，执行期只按字段索引按策略读写，不反射、不查注册表。
+
+```java
+TransKit.apply(order); // 按声明端指定的策略执行全部翻译动作
+```
+
+### TransPolicy
+
+翻译策略枚举，承载执行方向。目前定义 `FORWARD` / `REVERSE`，后续可扩展数据源策略等。
 
 ## 翻译标识契约
 
@@ -115,15 +151,17 @@ Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 
 `@TransBinding` 只能标注在非 static 的实例字段上，且必须同时声明：
 
-- `into`：译文写入的字段名。
+- `into`：配对的目标字段名。FORWARD 时译文写入此字段，REVERSE 时从此字段读译文反查码值。
 - `resolver`：翻译器实现类，实例需提前通过 `TransResolver.register` 注册。
+- `policy`：执行策略，默认 FORWARD。
 
-两者均无默认值，缺一即视为声明非法。
+前两者无默认值，缺一即视为声明非法。
 
-### 规则 3 译文只写入 into 指定的字段
+### 规则 3 执行策略由声明端决定，执行端不关心
 
-- 翻译不修改码值字段，码值字段在翻译前后保持原值。
-- 同一实例可重复翻译，重复翻译的结果与首次一致。
+- FORWARD（默认）：读码值字段 → `resolver.resolveOne` → 写 `into` 字段。
+- REVERSE：读 `into` 字段 → `resolver.reverseResolveOne` → 写码值字段。
+- 执行端只有一个 `apply` 入口，策略不可在执行时切换。
 
 ### 规则 4 into 指向的字段必须可用
 
@@ -136,43 +174,23 @@ Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 
 任一不满足即视为声明非法或翻译失败，不得静默跳过。
 
-### 规则 5 空码值不写入，缺失译文写入 null
+### 规则 5 空字段跳过，空译文写入 null
 
-- 码值为 `null` 时不调用翻译器，也不写目标字段，目标字段保持原值。
-- 翻译器未返回译文时，目标字段写入 `null`，不抛异常。
+- FORWARD：码值字段为 null 时跳过，不调用 resolver 也不写 into 字段；resolver 返回 null 时写入 null。
+- REVERSE：into 字段为 null 时跳过，不调用 resolver 也不写码值字段；resolver 返回 null 时写入 null。
 
-### 规则 6 resolver 必须已注册
+### 规则 6 resolver 必须已注册且支持声明的策略
 
-`@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册实例。未注册时翻译失败并抛出异常，不得静默跳过。
+- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册实例。未注册时翻译失败并抛出异常。
+- 策略为 REVERSE 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），对应动作执行时抛出，不静默跳过。
 
 ### 规则 7 公开 API 命名遵循统一术语
 
 - 同一概念全库只用一个术语。
-- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransPlan`、`TransAction`、`TransKit`、`TransMeta`、`TransBinding`。
+- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransPlan`、`TransAction`、`TransKit`、`TransMeta`、`TransBinding`、`TransPolicy`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
 - 方法名以动词开头；同一方法名不得用重载承载不同语义；不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
-
-## 反向翻译
-
-`TransResolver` 接口已支持反向解析（`reverseResolveOne` / `reverseResolveAll`），执行链路已全部接通：
-
-```java
-// 正向：码值 → 译文
-TransKit.apply(order);
-// 反向：译文 → 码值
-TransKit.reverseApply(order);
-```
-
-| 层 | 正向 | 反向 |
-|:---|:---|:---|
-| `TransAction` | `apply` | `applyReverse` |
-| `TransPlan` | `apply` | `reverseApply` |
-| `TransKit` | `apply` | `reverseApply` |
-
-反向翻译的空值处理与正向对称：target 字段为 null 时跳过，反查器返回 null 时写入 origin 字段。解析器未实现反向（默认抛 UnsupportedOperationException）时，对应字段的反查直接抛出，不静默跳过。
-
-`Dict` 枚举字典正向和反向开箱即用；数据源等自定义 resolver 需自行覆盖 `reverseResolveAll`。
 
 ## 尚未纳入契约的范围
 

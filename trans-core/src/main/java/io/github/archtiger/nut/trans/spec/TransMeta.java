@@ -5,38 +5,57 @@ import cn.hutool.core.lang.func.LambdaUtil;
 import io.github.archtiger.nut.trans.TransBinding;
 import io.github.archtiger.nut.trans.TransResolver;
 import io.github.archtiger.nut.trans.Translatable;
+import io.github.archtiger.nut.trans.policy.TransPolicy;
 
 import java.lang.reflect.Field;
 
 /**
- * 翻译元数据：绑定码值字段、目标字段与翻译器。
+ * 翻译元数据：翻译关系的手动声明入口，绑定字段对、翻译器与执行策略。
+ * <p>
+ * 这是用户声明翻译意图的两种方式之一（另一种是注解 {@link TransBinding}）。
+ * 执行策略在声明时确定（默认 {@link TransPolicy#FORWARD}），执行端只按声明执行。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
 public record TransMeta<K, V>(
+        // 码值字段名，FORWARD 时从中读码值，REVERSE 时写入码值。
         String originName,
+        // 配对的目标字段名，FORWARD 时写入译文，REVERSE 时从中读译文。
         String targetName,
-        TransResolver<K, V> resolver
+        // 翻译器，FORWARD 调 resolveOne，REVERSE 调 reverseResolveOne。
+        TransResolver<K, V> resolver,
+        // 执行策略，默认 FORWARD。
+        TransPolicy policy
 ) {
+
+    public TransMeta {
+        if (policy == null) {
+            policy = TransPolicy.FORWARD;
+        }
+    }
 
     public static <T extends Translatable, K, V> TransMeta<K, V> of(
             Func1<T, K> origin,
             Func1<T, V> target,
             TransResolver<K, V> resolver
     ) {
+        return of(origin, target, resolver, TransPolicy.FORWARD);
+    }
+
+    public static <T extends Translatable, K, V> TransMeta<K, V> of(
+            Func1<T, K> origin,
+            Func1<T, V> target,
+            TransResolver<K, V> resolver,
+            TransPolicy policy
+    ) {
         final String originName = LambdaUtil.getFieldName(origin);
         final String targetName = LambdaUtil.getFieldName(target);
-
-        return new TransMeta<>(
-                originName,
-                targetName,
-                resolver
-        );
+        return new TransMeta<>(originName, targetName, resolver, policy);
     }
 
     /**
-     * 由码值字段上的 {@link TransBinding} 构建元数据：字段名即码值字段，into 为目标字段。
+     * 由码值字段上的 {@link TransBinding} 构建元数据。
      * 解析器实例由调用方提供，不在此处创建；数据源解析器需要外部依赖。
      */
     public static <K, V> TransMeta<K, V> of(Field origin, TransResolver<K, V> resolver) {
@@ -44,7 +63,7 @@ public record TransMeta<K, V>(
         if (binding == null) {
             throw new IllegalArgumentException(TransBinding.class.getName() + " missing on " + origin.getName());
         }
-        return new TransMeta<>(origin.getName(), binding.into(), resolver);
+        return new TransMeta<>(origin.getName(), binding.into(), resolver, binding.policy());
     }
 
 }
