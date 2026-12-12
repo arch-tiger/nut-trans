@@ -28,9 +28,11 @@ public interface Dict<K, V> extends TransResolver<K, V> {
     /**
      * 注册整个枚举类的字典索引；在枚举静态初始化块中、所有常量声明之后调用。
      * 构造器中枚举常量数组尚未就绪，不可调用。
+     *
+     * @return 该枚举类注册的解析器；重复注册时返回已注册的实例
      */
-    static <K, V, E extends Enum<E> & Dict<K, V>> void register(Class<E> enumType) {
-        TransResolver.register(enumType, () -> DictResolver.of(enumType));
+    static <K, V, E extends Enum<E> & Dict<K, V>> TransResolver<K, V> register(Class<E> enumType) {
+        return TransResolver.register(enumType, () -> DictResolver.of(enumType));
     }
 
     /**
