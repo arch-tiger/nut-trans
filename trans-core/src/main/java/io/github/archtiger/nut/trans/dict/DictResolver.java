@@ -39,7 +39,7 @@ class DictResolver<K, V> implements TransResolver<K, V> {
      * @return 该枚举类对应的解析器
      */
     static <K, V, E extends Enum<E> & Dict<K, V>> DictResolver<K, V> of(Class<E> enumType) {
-        return new DictResolver<>(enumType);
+        return new DictResolver<>(resolveEnumClass(enumType));
     }
 
     /**
