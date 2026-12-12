@@ -189,6 +189,26 @@ flowchart TD
     end
 ```
 
+### @Trans
+
+方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.apply`。注解只声明翻译位置，方向与解析器仍由声明端决定。
+
+| 参数 | 类型 | 默认 | 说明 |
+|:---|:---|:---|:---|
+| `value` | `TransPosition` | `RETURN` | 翻译位置 |
+
+- `RETURN`：方法正常返回后翻译返回值。
+- `PARAMETER`：方法执行前翻译每个参数。
+- 非 `Translatable`、null 或未注册类型的对象零动作，不报错。
+
+```java
+@Trans
+Order detail(Long id);
+
+@Trans(TransPosition.PARAMETER)
+void save(Order order);
+```
+
 ### TransPolicy
 
 翻译策略枚举，承载执行方向。目前定义 `FORWARD` / `REVERSE`，后续可扩展数据源策略等。
@@ -249,4 +269,4 @@ flowchart TD
 
 ## 尚未纳入契约的范围
 
-批量翻译、译文缓存、对象图递归与继承组合、翻译触发入口、翻译器注册表的线程安全尚未定义，不属于本契约。
+批量翻译、译文缓存、对象图递归与继承组合、翻译器注册表的线程安全尚未定义，不属于本契约。
