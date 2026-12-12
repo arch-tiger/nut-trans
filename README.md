@@ -58,7 +58,7 @@ TransKit.apply(order);
 | 入口 | 调用方 | 注册内容 | 键 | 重复注册 |
 |:---|:---|:---|:---|:---|
 | `Dict.register(enumType)` | 字典枚举作者，在枚举静态初始化块末尾调用 | 字典键/值索引 | 枚举类 | 幂等，复用已注册实例 |
-| `TransResolver.register(type, instance)` | 应用 | 解析器实例 | 解析器类 | 同一类型已注册即抛异常 |
+| `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
 | `TransRegistry.register(type, meta)` | 上层装配模块 | 业务类型的翻译声明 | 业务类型 + 码值字段名 | 同字段已注册即抛异常 |
 
 字典枚举必须在静态初始化块末尾调用 `Dict.register` 建立键/值索引，未注册时解析抛 `IllegalStateException`。
@@ -77,14 +77,11 @@ TransKit.apply(order);
 静态入口：
 
 ```java
-// 注册解析器实例
-TransResolver.register(UserResolver.class, new UserResolver());
+// 注册解析器：已注册直接返回现有实例，未注册时用工厂创建并缓存
+UserResolver resolver = TransResolver.register(UserResolver.class, UserResolver::new);
 
 // 获取已注册实例
-UserResolver resolver = TransResolver.of(UserResolver.class);
-
-// 获取或创建：已注册直接返回，未注册时用工厂创建并注册
-UserResolver cached = TransResolver.computeIfAbsent(UserResolver.class, UserResolver::new);
+UserResolver cached = TransResolver.of(UserResolver.class);
 ```
 
 ### Dict<K, V>
@@ -210,7 +207,7 @@ flowchart TD
 `@TransBinding` 只能标注在非 static 的实例字段上，且必须同时声明：
 
 - `into`：配对的目标字段名。FORWARD 时译文写入此字段，REVERSE 时从此字段读译文反查码值。
-- `resolver`：翻译器实现类，实例需提前通过 `TransResolver.register` 注册。
+- `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；字典枚举经 `Dict.register` 自动注册。
 - `policy`：执行策略，默认 FORWARD。
 
 前两者无默认值，缺一即视为声明非法。
@@ -239,7 +236,7 @@ flowchart TD
 
 ### 规则 6 resolver 必须已注册且支持声明的策略
 
-- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册实例。未注册时翻译失败并抛出异常。
+- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册（字典枚举经 `Dict.register` 自动注册）。未注册时翻译失败并抛出异常。
 - 策略为 REVERSE 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），对应动作执行时抛出，不静默跳过。
 
 ### 规则 7 公开 API 命名遵循统一术语

@@ -22,15 +22,6 @@ final class TransResolverCache {
     private TransResolverCache() {
     }
 
-    static void register(Class<?> type, TransResolver<?, ?> resolver) {
-        Objects.requireNonNull(type, "type must not be null");
-        Objects.requireNonNull(resolver, "resolver must not be null");
-        final AtomicReference<TransResolver<?, ?>> ref = CACHE.get(type);
-        if (!ref.compareAndSet(null, resolver)) {
-            throw new IllegalStateException("Duplicate resolver " + type.getName());
-        }
-    }
-
     static TransResolver<?, ?> get(Class<?> type) {
         Objects.requireNonNull(type, "type must not be null");
         final TransResolver<?, ?> resolver = CACHE.get(type).get();
@@ -45,7 +36,7 @@ final class TransResolverCache {
      * <p>
      * 已注册时不调用工厂；并发首次创建可能多建实例，最终只缓存一个。
      */
-    static TransResolver<?, ?> computeIfAbsent(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
+    static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         Objects.requireNonNull(type, "type must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
         final AtomicReference<TransResolver<?, ?>> ref = CACHE.get(type);

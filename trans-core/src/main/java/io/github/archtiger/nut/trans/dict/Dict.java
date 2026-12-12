@@ -30,7 +30,7 @@ public interface Dict<K, V> extends TransResolver<K, V> {
      * 构造器中枚举常量数组尚未就绪，不可调用。
      */
     static <K, V, E extends Enum<E> & Dict<K, V>> void register(Class<E> enumType) {
-        TransResolver.computeIfAbsent(enumType, () -> DictResolver.of(enumType));
+        TransResolver.register(enumType, () -> DictResolver.of(enumType));
     }
 
     /**

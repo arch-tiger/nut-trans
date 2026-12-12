@@ -8,22 +8,12 @@ import java.util.function.Supplier;
 /**
  * 翻译解析器：把码值解析成译文数据。
  * <p>
- * 实例按解析器类型缓存，生命周期与类型一致：先用 {@link #register(Class, TransResolver)} 注册再用 {@link #of(Class)} 获取，
- * 或用 {@link #computeIfAbsent(Class, Supplier)} 按需创建。
+ * 或用 {@link #register(Class, Supplier)} 按需创建。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
 public interface TransResolver<K, V> {
-
-    /**
-     * 注册解析器实例；同一类型只允许注册一次。
-     *
-     * @throws IllegalStateException 该类型已注册
-     */
-    static <R extends TransResolver<?, ?>> void register(Class<?> type, R resolver) {
-        TransResolverCache.register(type, resolver);
-    }
 
     /**
      * 获取已注册的解析器实例。
@@ -43,8 +33,8 @@ public interface TransResolver<K, V> {
      * @throws NullPointerException type、factory 为 null，或工厂返回 null
      */
     @SuppressWarnings("unchecked")
-    static <R extends TransResolver<?, ?>> R computeIfAbsent(Class<?> type, Supplier<R> factory) {
-        return (R) TransResolverCache.computeIfAbsent(type, factory);
+    static <R extends TransResolver<?, ?>> R register(Class<?> type, Supplier<R> factory) {
+        return (R) TransResolverCache.register(type, factory);
     }
 
     /**
