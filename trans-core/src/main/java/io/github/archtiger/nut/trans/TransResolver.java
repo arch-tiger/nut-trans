@@ -6,11 +6,32 @@ import java.util.Map;
 
 /**
  * 翻译解析器：把码值解析成译文数据。
+ * <p>
+ * 实例按解析器类型缓存，生命周期与类型一致：先 {@link #register(Class, TransResolver)} 注册，再用 {@link #of(Class)} 获取。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
 public interface TransResolver<K, V> {
+
+    /**
+     * 注册解析器实例；同一类型只允许注册一次。
+     *
+     * @throws IllegalStateException 该类型已注册
+     */
+    static <R extends TransResolver<?, ?>> void register(Class<R> type, R resolver) {
+        TransResolverCache.register(type, resolver);
+    }
+
+    /**
+     * 获取已注册的解析器实例。
+     *
+     * @throws IllegalStateException 该类型未注册
+     */
+    @SuppressWarnings("unchecked")
+    static <R extends TransResolver<?, ?>> R of(Class<R> type) {
+        return (R) TransResolverCache.get(type);
+    }
 
     /**
      * 批量解析；未命中的码值不出现在结果中。
