@@ -2,7 +2,8 @@ package io.github.archtiger.nut.trans.resolver;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.bytebean.core.support.model.Holder;
-import io.github.archtiger.nut.trans.*;
+import io.github.archtiger.nut.trans.TransRegistry;
+import io.github.archtiger.nut.trans.Translatable;
 import io.github.archtiger.nut.trans.spec.TransMeta;
 
 import java.util.ArrayList;
@@ -10,21 +11,30 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 翻译计划：一个类型全部翻译动作的执行序列。
+ * 翻译执行器：一个类型全部翻译动作的执行序列。
  * <p>
  * 构建期读取注册表元数据，借 {@link FieldAccessors} 把字段名解析为统一索引并校验；
  * 执行期只按索引按策略读写，resolver 与策略直接透传 {@link TransMeta}。
- * 同一类型的计划可被多个实例共享，构建结果不可变；仅包内可见，由 {@link TransKit} 缓存与调用。
+ * 同一类型的执行器由本类缓存并被多个实例共享，构建结果不可变；
+ * {@link io.github.archtiger.nut.trans.TransKit} 与 {@link TransObjectWalker} 只取用与执行。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
-public final class TransPlan {
+public final class TransExecutor {
+
+    private static final ClassValue<TransExecutor> CACHE = new ClassValue<>() {
+        @Override
+        @SuppressWarnings("unchecked")
+        protected TransExecutor computeValue(Class<?> type) {
+            return build((Class<? extends Translatable>) type);
+        }
+    };
 
     private final FieldAccessors accessors;
     private final TransAction[] actions;
 
-    private TransPlan(FieldAccessors accessors, TransAction[] actions) {
+    private TransExecutor(FieldAccessors accessors, TransAction[] actions) {
         this.accessors = accessors;
         this.actions = actions;
     }
@@ -39,12 +49,16 @@ public final class TransPlan {
     }
 
     /**
-     * 构建指定类型的计划；字段不可用或声明非法时立即抛出，不静默跳过。
+     * 获取指定类型的执行器；首次获取时构建并缓存，字段不可用或声明非法时立即抛出，不静默跳过。
      */
-    public static TransPlan of(Class<? extends Translatable> type) {
+    public static TransExecutor get(Class<? extends Translatable> type) {
+        return CACHE.get(type);
+    }
+
+    private static TransExecutor build(Class<? extends Translatable> type) {
         final Map<String, TransMeta<?, ?>> metas = TransRegistry.get(type);
         if (metas.isEmpty()) {
-            return new TransPlan(null, new TransAction[0]);
+            return new TransExecutor(null, new TransAction[0]);
         }
 
         final Holder<FieldAccessors> holder = FieldAccessors.of(type);
@@ -67,6 +81,6 @@ public final class TransPlan {
             }
             actions.add(new TransAction(originIndex, targetIndex, meta));
         }
-        return new TransPlan(accessors, actions.toArray(new TransAction[0]));
+        return new TransExecutor(accessors, actions.toArray(new TransAction[0]));
     }
 }

@@ -12,7 +12,7 @@ import java.lang.annotation.Target;
  * 深度搜索时执行 {@link TransKit#applyDeep(Object)}。
  * <p>
  * 注解只声明翻译位置与深度开关；方向与解析器仍由声明端（TransMeta / TransBinding）决定。
- * 深度搜索默认关闭，开启后按翻译结构遍历嵌套对象。
+ * 深度搜索默认关闭，开启后翻译对象图中全部可翻译对象。
  *
  * @author : LiXin
  * @date : 2026/12/10 23:46
@@ -28,8 +28,8 @@ public @interface Trans {
     TransPosition value() default TransPosition.RETURN;
 
     /**
-     * 是否深度搜索翻译：默认 false，只翻译位置上的对象本身；
-     * true 时连带遍历嵌套的翻译对象。
+     * 是否深度搜索翻译：默认 false，只翻译位置上的单个 Translatable 对象；
+     * true 时解包容器并遍历对象图，翻译其中全部可翻译对象。
      */
     boolean deep() default false;
 }

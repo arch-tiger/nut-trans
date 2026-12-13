@@ -39,15 +39,15 @@ public class Order implements Translatable {
 TransKit.apply(order);
 ```
 
-**执行端只有一个 `apply`**，策略在声明时定好，框架按声明执行。
+**执行方向不由调用方选择**，策略在声明时定好，框架按声明执行。
 
 ## 模块职责
 
 `trans-core` 只提供能力，不负责装配：
 
-- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、翻译结构扫描、深度遍历、计划构建与执行入口。
+- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、对象图遍历、执行器构建与执行入口。
 - 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
-- 未注册的类型执行 `TransKit.apply` 时零动作，不报错；`applyDeep` 只跳过该类型自身，仍会遍历其中已注册的嵌套对象。
+- 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
 - 核心 API 位于 `io.github.archtiger.nut.trans`；字典功能位于 `io.github.archtiger.nut.trans.dict`，入口为 `Dict`。
 
 ## 核心组件
@@ -152,71 +152,61 @@ TransRegistry.register(Order.class, TransMeta.of(
 Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 ```
 
-### TransStructureResolver.resolve(Class)
-
-解析类型的翻译结构：以类型为节点、字段为边的翻译对象关系图，描述从根类型出发能到达哪些翻译对象。只读，不执行翻译。
-
-```java
-TransStructure structure = TransStructureResolver.resolve(Order.class);
-TransNode order = structure.nodes().get(Order.class);   // 本类型的注册元数据与出边
-```
-
-- 节点：类型 + 该类型在 `TransRegistry` 中已注册的 `TransMeta` + 指向嵌套翻译对象的边（字段名、目标类型）。
-- 边：字段声明类型逐层解包 `Iterable`、数组、`Map` 值、`Optional` 后得到目标类型；`Map` 键、泛型变量、接口实现类不追溯。
-- 环：节点按类型存储，自引用与互引用只保留一条边，结构本身无循环引用。
-- 只保留自身有翻译声明或能到达翻译声明的类型，无关中间类型剔除；根类型始终保留。
-- 字段采集包含父类；JDK 类型不下钻。元数据按类型取自注册表，未注册类型没有声明。
-- 首次解析或执行前需完成 `TransRegistry.register`；结果按根类型缓存且不失效，之后注册的元数据不生效。
-
 ### TransKit.apply / applyDeep
 
-唯一的执行入口：按类型缓存翻译计划，执行期只按字段索引按策略读写，不反射、不查注册表。
+唯一的执行入口，执行期只按字段索引按策略读写，不反射、不查注册表；执行器缓存由 `TransExecutor` 自持，深度遍历的字段访问计划由 `TransObjectWalker` 自持，`TransKit` 不持有缓存。
 
 ```java
-TransKit.apply(order);        // 只翻译对象本身
-TransKit.applyDeep(request);  // 按翻译结构遍历嵌套翻译对象
+TransKit.apply(order);         // 只翻译当前 Order 对象
+TransKit.applyDeep(result);    // 解包容器并翻译对象图中全部可翻译对象
 ```
 
-- `TransPlan`、`TransAction`、`TransTraversal` 为包内实现，外部只能通过 `TransKit` 执行。
-- `apply`：只翻译对象本身；未注册类型零动作。
-- `applyDeep`：根对象不必实现 `Translatable`，按 `TransStructureResolver` 的结构遍历实例对象图，对每个有翻译声明的节点执行该声明类型的计划；非 `Translatable` 节点只作为中间层。
-- `applyDeep` 按声明类型遍历与取计划，运行时子类不追溯；同一实例只处理一次，`Iterable`、数组、`Map` 值、`Optional` 逐层解包。
-- `applyDeep` 构建遍历计划时预先解析边字段索引并构建各节点计划；字段不可读或声明非法时立即抛出，不静默跳过。
-- `applyDeep` 不保证原子性：执行期异常可能留下部分已翻译对象。
-- `applyDeep` 的遍历计划按根类型缓存；首次调用后注册关闭。
+- `apply`：参数必须是 `Translatable`，直接交给该运行时类型的执行器；不解包容器，也不遍历嵌套字段；null 时零动作。
+- `applyDeep`：由 `TransObjectWalker` 探路，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；遇到 `Translatable` 实例即交给执行器，随后继续遍历其字段，直到整张对象图。
+- `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
+- `TransObjectWalker` 不按声明类型预剪枝；同一实例只翻译一次。
+- `TransExecutor`、`TransAction`、`TransObjectWalker` 不属于独立对外执行入口，外部通过 `TransKit` 执行。
+- 字段不可读或声明非法时立即抛出，不静默跳过。
+- 不保证原子性：执行期异常可能留下部分已翻译对象。
+- 字段访问计划与执行器的缓存按运行时类型各自维护且不失效，首次使用后注册的元数据不生效。
 
 ### 执行流程
 
 ```mermaid
 flowchart TD
-    A[TransKit.apply instance] --> B{PLANS 缓存命中?}
-    B -- 是 --> E[TransPlan.apply]
-    B -- 否 --> C[TransPlan.of 构建]
-    C --> C1[TransRegistry.get type 拿 TransMeta]
-    C1 --> C2[FieldAccessors 解析字段索引]
-    C2 --> C3[生成 TransAction 数组<br/>每个 action 带 originIndex targetIndex policy]
-    C3 --> D[ClassValue 缓存]
-    D --> E
+    A1[TransKit.apply] --> E[TransExecutor.get 类.apply]
+    A2[TransKit.applyDeep] --> W[TransObjectWalker 探路]
+    W --> B{遇到 Translatable 实例?}
+    B -- 否 --> W
+    B -- 是 --> E
+    E --> S{applyDeep 入口?}
+    S -- 是 --> W
+    S -- 否 --> Z[结束]
 
-    subgraph Plan执行
-      E --> F{遍历每个 TransAction}
-      F --> G{policy}
+    subgraph 执行器内部
+      E --> F{执行器已缓存?}
+      F -- 是 --> P{遍历每个 TransAction}
+      F -- 否 --> C[TransRegistry 取元数据<br/>FieldAccessors 解析字段索引]
+      C --> C3[生成 TransAction 数组<br/>每个 action 带 originIndex targetIndex policy]
+      C3 --> D[ClassValue 缓存]
+      D --> P
+      P --> G{policy}
       G -- FORWARD --> H[读 originIndex]
       H --> I{code == null?}
-      I -- 是 --> F
+      I -- 是 --> P
       I -- 否 --> J[resolver.resolveOne code]
       J --> K[写 targetIndex]
-      K --> F
+      K --> P
       G -- REVERSE --> L[读 targetIndex]
       L --> M{value == null?}
-      M -- 是 --> F
+      M -- 是 --> P
       M -- 否 --> N[resolver.reverseResolveOne value]
       N --> O[写 originIndex]
-      O --> F
+      O --> P
     end
 ```
 
-deep=true 时，先由 `TransKit.applyDeep` 按结构图遍历，再对每个节点走上述流程。
+`apply` 执行完当前对象后结束；`applyDeep` 每执行一个节点后回到探路流程，继续穿透该对象的字段。
 
 ### @Trans
 
@@ -229,8 +219,8 @@ deep=true 时，先由 `TransKit.applyDeep` 按结构图遍历，再对每个节
 
 - `RETURN`：方法正常返回后翻译返回值。
 - `PARAMETER`：方法执行前翻译每个参数。
-- `deep = false`：只翻译位置上的对象本身；非 `Translatable`、null 或未注册类型的对象零动作，不报错。
-- `deep = true`：调用 `TransKit.applyDeep`，按 `TransStructureResolver` 描述的关系图遍历嵌套翻译对象，根对象不必是 `Translatable`；深度遍历成本高，按需开启。
+- `deep = false`：只翻译位置上的单个 `Translatable` 对象，不解包容器、不遍历嵌套字段；值为 null，或上层拦截器遇到未实现 `Translatable` 的值时，不调用翻译入口，零动作且不报错。
+- `deep = true`：调用 `TransKit.applyDeep`，在对象图中持续发现并翻译全部 `Translatable` 对象，根对象不必是 `Translatable`；深度遍历成本高，按需开启。
 
 ```java
 @Trans
@@ -296,7 +286,7 @@ void batchSave(SaveRequest request);
 ### 规则 7 公开 API 命名遵循统一术语
 
 - 同一概念全库只用一个术语。
-- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransPlan`、`TransAction`、`TransKit`、`TransTraversal`、`TransStructureResolver`、`TransMeta`、`TransBinding`、`TransPolicy`。
+- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransExecutor`、`TransAction`、`TransKit`、`TransObjectWalker`、`TransMeta`、`TransBinding`、`TransPolicy`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
 - 方法名以动词开头；同一方法名不得用重载承载不同语义；除 `Supplier` 外，不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
