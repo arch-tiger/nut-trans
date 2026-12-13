@@ -28,7 +28,7 @@ import java.util.Set;
  * 节点是类型，边是指向嵌套翻译对象的字段；节点以类型为键存储，自引用与互引用只保留一条边，
  * 结构本身无循环引用。只保留自身有翻译声明或能到达翻译声明的类型，无关中间类型不进入结果。
  * 字段按声明类型建图：容器逐层解包，泛型变量与接口实现类不追溯。
- * 节点元数据取自 {@link TransRegistry}，解析前需先完成注册；首次解析后关闭注册。
+ * 节点元数据取自 {@link TransRegistry}，结构按根类型缓存，解析前需先完成注册。
  *
  * @author : LiXin
  * @date : 2026/12/12
@@ -53,7 +53,6 @@ public final class TransStructureResolver {
      */
     public static TransStructure resolve(Class<?> root) {
         Objects.requireNonNull(root, "root must not be null");
-        TransRegistry.freeze();
         return STRUCTURES.get(root);
     }
 

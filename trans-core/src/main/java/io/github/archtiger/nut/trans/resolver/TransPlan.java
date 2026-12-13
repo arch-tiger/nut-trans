@@ -42,7 +42,6 @@ public final class TransPlan {
      * 构建指定类型的计划；字段不可用或声明非法时立即抛出，不静默跳过。
      */
     public static TransPlan of(Class<? extends Translatable> type) {
-        TransRegistry.freeze();
         final Map<String, TransMeta<?, ?>> metas = TransRegistry.get(type);
         if (metas.isEmpty()) {
             return new TransPlan(null, new TransAction[0]);

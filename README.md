@@ -166,7 +166,7 @@ TransNode order = structure.nodes().get(Order.class);   // 本类型的注册元
 - 环：节点按类型存储，自引用与互引用只保留一条边，结构本身无循环引用。
 - 只保留自身有翻译声明或能到达翻译声明的类型，无关中间类型剔除；根类型始终保留。
 - 字段采集包含父类；JDK 类型不下钻。元数据按类型取自注册表，未注册类型没有声明。
-- 解析前需完成 `TransRegistry.register`；首次解析或执行后关闭注册，继续注册抛 `IllegalStateException`，结果按根类型缓存。
+- 首次解析或执行前需完成 `TransRegistry.register`；结果按根类型缓存且不失效，之后注册的元数据不生效。
 
 ### TransKit.apply / applyDeep
 
