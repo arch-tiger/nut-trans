@@ -1,9 +1,8 @@
-package io.github.archtiger.nut.trans.plan;
+package io.github.archtiger.nut.trans.resolver;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
-import io.github.archtiger.nut.trans.Translatable;
-import io.github.archtiger.nut.trans.resolver.TransResolver;
 import io.github.archtiger.nut.trans.policy.TransPolicy;
+import io.github.archtiger.nut.trans.Translatable;
 import io.github.archtiger.nut.trans.spec.TransMeta;
 
 import java.util.Objects;
@@ -12,18 +11,18 @@ import java.util.Objects;
  * 翻译动作：单个字段对的解析与回写。
  * <p>
  * 索引由 {@link TransPlan} 构建期解析为 int 以加速读写，resolver 与策略直接透传 {@link TransMeta}。
- * 执行期只按索引按策略读写，不反射、不查注册表，策略由声明端指定。
+ * 执行期只按索引按策略读写，不反射、不查注册表，策略由声明端指定；仅包内可见。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
-public record TransAction(
+record TransAction(
         int originIndex,
         int targetIndex,
         TransMeta<?, ?> meta
 ) {
 
-    public TransAction {
+    TransAction {
         Objects.requireNonNull(meta, "meta must not be null");
     }
 
@@ -34,7 +33,7 @@ public record TransAction(
      *          resolver 未实现反向时抛 UnsupportedOperationException。
      */
     @SuppressWarnings("unchecked")
-    public void apply(FieldAccessors accessors, Translatable instance) {
+    void apply(FieldAccessors accessors, Translatable instance) {
         final TransResolver<Object, Object> resolver = (TransResolver<Object, Object>) meta.resolver();
         if (meta.policy() == TransPolicy.FORWARD) {
             final Object code = accessors.get(originIndex, instance);

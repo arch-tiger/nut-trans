@@ -1,11 +1,9 @@
 package io.github.archtiger.nut.trans.resolver;
 
-import io.github.archtiger.nut.trans.TransBinding;
-import io.github.archtiger.nut.trans.Translatable;
+import io.github.archtiger.nut.trans.*;
 import io.github.archtiger.nut.trans.spec.TransEdge;
 import io.github.archtiger.nut.trans.spec.TransMeta;
 import io.github.archtiger.nut.trans.spec.TransNode;
-import io.github.archtiger.nut.trans.spec.TransStructure;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -30,7 +28,7 @@ import java.util.Set;
  * 节点是类型，边是指向嵌套翻译对象的字段；节点以类型为键存储，自引用与互引用只保留一条边，
  * 结构本身无循环引用。只保留自身有翻译声明或能到达翻译声明的类型，无关中间类型不进入结果。
  * 字段按声明类型建图：容器逐层解包，泛型变量与接口实现类不追溯。
- * 解析器实例按 {@link TransBinding#resolver()} 获取，调用前需先完成注册。
+ * 节点元数据取自 {@link TransRegistry}，解析前需先完成注册；首次解析后关闭注册。
  *
  * @author : LiXin
  * @date : 2026/12/12
@@ -51,11 +49,11 @@ public final class TransStructureResolver {
      * 获取根类型的翻译结构。
      *
      * @param root 解析起点类型，不必实现 {@link Translatable}
-     * @throws IllegalStateException    声明的解析器未注册
-     * @throws IllegalArgumentException {@link TransBinding} 标注在 static 字段上
+     * @throws NullPointerException root 为 null
      */
     public static TransStructure resolve(Class<?> root) {
         Objects.requireNonNull(root, "root must not be null");
+        TransRegistry.freeze();
         return STRUCTURES.get(root);
     }
 
@@ -177,27 +175,13 @@ public final class TransStructureResolver {
     }
 
     /**
-     * 扫描类型自身声明的 {@link TransBinding} 字段，构建翻译元数据。
+     * 读取类型在注册表中已登记的翻译元数据。
      */
+    @SuppressWarnings("unchecked")
     private static List<TransMeta<?, ?>> bindings(Class<?> type) {
         if (!Translatable.class.isAssignableFrom(type)) {
             return List.of();
         }
-        final Field[] fields = type.getDeclaredFields();
-        final List<TransMeta<?, ?>> metas = new ArrayList<>(fields.length);
-        for (Field field : fields) {
-            final TransBinding binding = field.getAnnotation(TransBinding.class);
-            if (binding == null) {
-                continue;
-            }
-            if (Modifier.isStatic(field.getModifiers())) {
-                throw new IllegalArgumentException(
-                        TransBinding.class.getName() + " field " + field.getName()
-                                + " in " + type.getName() + " must not be static");
-            }
-            final TransResolver<?, ?> translator = TransResolver.of(binding.resolver());
-            metas.add(TransMeta.of(field, translator));
-        }
-        return metas;
+        return List.copyOf(TransRegistry.get((Class<? extends Translatable>) type).values());
     }
 }

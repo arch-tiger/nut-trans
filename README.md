@@ -45,9 +45,10 @@ TransKit.apply(order);
 
 `trans-core` 只提供能力，不负责装配：
 
-- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、翻译结构扫描、计划构建与执行入口。
+- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、翻译结构扫描、深度遍历、计划构建与执行入口。
 - 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
-- 未注册的类型执行 `TransKit.apply` 时零动作，不报错。
+- 未注册的类型执行 `TransKit.apply` 时零动作，不报错；`applyDeep` 只跳过该类型自身，仍会遍历其中已注册的嵌套对象。
+- 核心 API 位于 `io.github.archtiger.nut.trans`；字典功能位于 `io.github.archtiger.nut.trans.dict`，入口为 `Dict`。
 
 ## 核心组件
 
@@ -110,9 +111,10 @@ public enum OrderStatusDict implements Dict<Integer, String> {
 使用：
 
 ```java
-// 枚举类加载时自动缓存
-Map<Integer, String> translated = OrderStatusDict.resolveOne(2);  // "已支付"
-Map<String, Integer> reversed = OrderStatusDict.reverseResolveOne("已支付");  // 2
+// 枚举类加载时自动注册并缓存解析器
+TransResolver<Integer, String> resolver = TransResolver.of(OrderStatusDict.class);
+String translated = resolver.resolveOne(2);              // "已支付"
+Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 ```
 
 ### 声明入口：TransMeta / TransBinding
@@ -152,28 +154,36 @@ Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 
 ### TransStructureResolver.resolve(Class)
 
-解析类型的翻译结构：以类型为节点、字段为边的翻译对象关系图，描述从根类型出发能到达哪些翻译对象。
+解析类型的翻译结构：以类型为节点、字段为边的翻译对象关系图，描述从根类型出发能到达哪些翻译对象。只读，不执行翻译。
 
 ```java
 TransStructure structure = TransStructureResolver.resolve(Order.class);
-TransNode order = structure.nodes().get(Order.class);   // 本类型的翻译声明与出边
+TransNode order = structure.nodes().get(Order.class);   // 本类型的注册元数据与出边
 ```
 
-- 节点：类型 + 该类型自身声明的 `@TransBinding` 元数据 + 指向嵌套翻译对象的边（字段名、目标类型）。
+- 节点：类型 + 该类型在 `TransRegistry` 中已注册的 `TransMeta` + 指向嵌套翻译对象的边（字段名、目标类型）。
 - 边：字段声明类型逐层解包 `Iterable`、数组、`Map` 值、`Optional` 后得到目标类型；`Map` 键、泛型变量、接口实现类不追溯。
 - 环：节点按类型存储，自引用与互引用只保留一条边，结构本身无循环引用。
 - 只保留自身有翻译声明或能到达翻译声明的类型，无关中间类型剔除；根类型始终保留。
-- 字段采集包含父类；`@TransBinding` 仍只认类型自身声明的字段；JDK 类型不下钻。
-- `resolver` 必须已注册，未注册时抛 `IllegalStateException`；`@TransBinding` 标注在 static 字段上抛 `IllegalArgumentException`。
-- 结果按根类型缓存。
+- 字段采集包含父类；JDK 类型不下钻。元数据按类型取自注册表，未注册类型没有声明。
+- 解析前需完成 `TransRegistry.register`；首次解析或执行后关闭注册，继续注册抛 `IllegalStateException`，结果按根类型缓存。
 
-### TransKit.apply(Translatable)
+### TransKit.apply / applyDeep
 
 唯一的执行入口：按类型缓存翻译计划，执行期只按字段索引按策略读写，不反射、不查注册表。
 
 ```java
-TransKit.apply(order); // 按声明端指定的策略执行全部翻译动作
+TransKit.apply(order);        // 只翻译对象本身
+TransKit.applyDeep(request);  // 按翻译结构遍历嵌套翻译对象
 ```
+
+- `TransPlan`、`TransAction`、`TransTraversal` 为包内实现，外部只能通过 `TransKit` 执行。
+- `apply`：只翻译对象本身；未注册类型零动作。
+- `applyDeep`：根对象不必实现 `Translatable`，按 `TransStructureResolver` 的结构遍历实例对象图，对每个有翻译声明的节点执行该声明类型的计划；非 `Translatable` 节点只作为中间层。
+- `applyDeep` 按声明类型遍历与取计划，运行时子类不追溯；同一实例只处理一次，`Iterable`、数组、`Map` 值、`Optional` 逐层解包。
+- `applyDeep` 构建遍历计划时预先解析边字段索引并构建各节点计划；字段不可读或声明非法时立即抛出，不静默跳过。
+- `applyDeep` 不保证原子性：执行期异常可能留下部分已翻译对象。
+- `applyDeep` 的遍历计划按根类型缓存；首次调用后注册关闭。
 
 ### 执行流程
 
@@ -206,9 +216,11 @@ flowchart TD
     end
 ```
 
+deep=true 时，先由 `TransKit.applyDeep` 按结构图遍历，再对每个节点走上述流程。
+
 ### @Trans
 
-方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.apply`。注解只声明翻译位置与深度开关，方向与解析器仍由声明端决定。
+方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.apply`；`deep = true` 时执行 `TransKit.applyDeep`。注解只声明翻译位置与深度开关，方向与解析器仍由声明端决定。
 
 | 参数 | 类型 | 默认 | 说明 |
 |:---|:---|:---|:---|
@@ -218,7 +230,7 @@ flowchart TD
 - `RETURN`：方法正常返回后翻译返回值。
 - `PARAMETER`：方法执行前翻译每个参数。
 - `deep = false`：只翻译位置上的对象本身；非 `Translatable`、null 或未注册类型的对象零动作，不报错。
-- `deep = true`：按 `TransStructureResolver` 描述的关系图遍历嵌套翻译对象，根对象不必是 `Translatable`；深度遍历成本高，按需开启。
+- `deep = true`：调用 `TransKit.applyDeep`，按 `TransStructureResolver` 描述的关系图遍历嵌套翻译对象，根对象不必是 `Translatable`；深度遍历成本高，按需开启。
 
 ```java
 @Trans
@@ -284,11 +296,11 @@ void batchSave(SaveRequest request);
 ### 规则 7 公开 API 命名遵循统一术语
 
 - 同一概念全库只用一个术语。
-- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransPlan`、`TransAction`、`TransKit`、`TransMeta`、`TransBinding`、`TransPolicy`。
+- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransPlan`、`TransAction`、`TransKit`、`TransTraversal`、`TransStructureResolver`、`TransMeta`、`TransBinding`、`TransPolicy`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
 - 方法名以动词开头；同一方法名不得用重载承载不同语义；除 `Supplier` 外，不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
 
 ## 尚未纳入契约的范围
 
-批量翻译、译文缓存、对象图递归与继承组合、翻译器注册表的线程安全尚未定义，不属于本契约。
+批量翻译、事务与回滚、译文缓存、继承组合、翻译器注册表的线程安全尚未定义，不属于本契约。

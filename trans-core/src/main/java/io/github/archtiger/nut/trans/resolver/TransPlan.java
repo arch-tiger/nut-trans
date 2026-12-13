@@ -1,10 +1,9 @@
-package io.github.archtiger.nut.trans.plan;
+package io.github.archtiger.nut.trans.resolver;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.bytebean.core.support.model.Holder;
-import io.github.archtiger.nut.trans.Translatable;
+import io.github.archtiger.nut.trans.*;
 import io.github.archtiger.nut.trans.spec.TransMeta;
-import io.github.archtiger.nut.trans.TransRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +14,7 @@ import java.util.Map;
  * <p>
  * 构建期读取注册表元数据，借 {@link FieldAccessors} 把字段名解析为统一索引并校验；
  * 执行期只按索引按策略读写，resolver 与策略直接透传 {@link TransMeta}。
- * 同一类型的计划可被多个实例共享，构建结果不可变。
+ * 同一类型的计划可被多个实例共享，构建结果不可变；仅包内可见，由 {@link TransKit} 缓存与调用。
  *
  * @author : LiXin
  * @date : 2026/12/11
@@ -43,6 +42,7 @@ public final class TransPlan {
      * 构建指定类型的计划；字段不可用或声明非法时立即抛出，不静默跳过。
      */
     public static TransPlan of(Class<? extends Translatable> type) {
+        TransRegistry.freeze();
         final Map<String, TransMeta<?, ?>> metas = TransRegistry.get(type);
         if (metas.isEmpty()) {
             return new TransPlan(null, new TransAction[0]);

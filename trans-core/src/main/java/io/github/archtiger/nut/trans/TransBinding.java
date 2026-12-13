@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans;
 
 import io.github.archtiger.nut.trans.policy.TransPolicy;
 import io.github.archtiger.nut.trans.resolver.TransResolver;
+import io.github.archtiger.nut.trans.spec.TransMeta;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -11,7 +12,7 @@ import java.lang.annotation.Target;
 /**
  * 字段级翻译绑定：翻译关系的注解式声明入口。
  * <p>
- * 这是用户声明翻译意图的两种方式之一（另一种是手动构造 {@link io.github.archtiger.nut.trans.spec.TransMeta}）。
+ * 这是用户声明翻译意图的两种方式之一（另一种是手动构造 {@link TransMeta}）。
  * 执行策略在此注解中指定（默认 {@link TransPolicy#FORWARD}），执行端只按声明执行。
  */
 @Retention(RetentionPolicy.RUNTIME)

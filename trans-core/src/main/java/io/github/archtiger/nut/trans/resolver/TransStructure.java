@@ -1,4 +1,6 @@
-package io.github.archtiger.nut.trans.spec;
+package io.github.archtiger.nut.trans.resolver;
+
+import io.github.archtiger.nut.trans.spec.TransNode;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;

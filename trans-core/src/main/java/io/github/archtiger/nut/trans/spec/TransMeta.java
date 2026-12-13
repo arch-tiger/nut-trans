@@ -3,11 +3,12 @@ package io.github.archtiger.nut.trans.spec;
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
 import io.github.archtiger.nut.trans.TransBinding;
-import io.github.archtiger.nut.trans.resolver.TransResolver;
-import io.github.archtiger.nut.trans.Translatable;
 import io.github.archtiger.nut.trans.policy.TransPolicy;
+import io.github.archtiger.nut.trans.Translatable;
+import io.github.archtiger.nut.trans.resolver.TransResolver;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 
 /**
  * 翻译元数据：翻译关系的手动声明入口，绑定字段对、翻译器与执行策略。
@@ -57,11 +58,18 @@ public record TransMeta<K, V>(
     /**
      * 由码值字段上的 {@link TransBinding} 构建元数据。
      * 解析器实例由调用方提供，不在此处创建；数据源解析器需要外部依赖。
+     *
+     * @throws IllegalArgumentException 字段未标注 {@link TransBinding} 或标注在 static 字段上
      */
     public static <K, V> TransMeta<K, V> of(Field origin, TransResolver<K, V> resolver) {
         final TransBinding binding = origin.getAnnotation(TransBinding.class);
         if (binding == null) {
             throw new IllegalArgumentException(TransBinding.class.getName() + " missing on " + origin.getName());
+        }
+        if (Modifier.isStatic(origin.getModifiers())) {
+            throw new IllegalArgumentException(
+                    TransBinding.class.getName() + " field " + origin.getName()
+                            + " in " + origin.getDeclaringClass().getName() + " must not be static");
         }
         return new TransMeta<>(origin.getName(), binding.into(), resolver, binding.policy());
     }
