@@ -164,7 +164,7 @@ TransKit.applyDeep(result);    // 解包容器并翻译对象图中全部可翻�
 - `apply`：参数必须是 `Translatable`，直接交给该运行时类型的执行器；不解包容器，也不遍历嵌套字段；null 时零动作。
 - `applyDeep`：由 `TransObjectWalker` 探路，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；遇到 `Translatable` 实例即交给执行器，随后继续遍历其字段，直到整张对象图。
 - `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
-- `TransObjectWalker` 不按声明类型预剪枝；同一实例只翻译一次。
+- `TransObjectWalker` 不按声明类型预剪枝；同一实例只翻译一次。遍历深度超过 1000 层时抛异常。
 - `TransExecutor`、`TransAction`、`TransObjectWalker` 不属于独立对外执行入口，外部通过 `TransKit` 执行。
 - 字段不可读或声明非法时立即抛出，不静默跳过。
 - 不保证原子性：执行期异常可能留下部分已翻译对象。

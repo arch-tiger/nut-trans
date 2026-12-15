@@ -48,12 +48,12 @@ flowchart TD
     Kit -->|"applyDeep(root)"| D0{"root == null?"}
     D0 -->|"是"| End0
     D0 -->|"否"| DApply["TransObjectWalker.apply(root)"]
-    DApply --> Visit["visit(root, visited)"]
+    DApply --> Visit["visit(root, visited, 0)<br/>depth > 1000 抛 IllegalStateException"]
 
     Visit --> VNull{"value == null?"}
     VNull -->|"是"| VReturn["结束当前分支"]
     VNull -->|"否"| VKind{"运行时形态"}
-    VKind -->|"数组"| VArray["Array.get 逐个取元素"]
+    VKind -->|"数组"| VArray["元素类型不可承载翻译声明时跳过<br/>否则 Array.get 逐个取元素"]
     VKind -->|"Map"| VMap["只遍历 map.values()"]
     VKind -->|"Iterable"| VIterable["逐个取元素"]
     VKind -->|"Optional"| VOptional["有值时取出"]
@@ -62,7 +62,8 @@ flowchart TD
     VIterable --> Visit
     VOptional --> Visit
 
-    VKind -->|"其他对象"| Walk["walk(instance, visited)"]
+    VKind -->|"JDK 标量"| Skip["DESCENDABLE 为 false，返回"]
+    VKind -->|"其他对象"| Walk["walk(instance, visited, depth)"]
     Walk --> Seen{"visited.add(instance)"}
     Seen -->|"false"| VReturn
     Seen -->|"true"| IsTrans{"instance instanceof Translatable?"}
@@ -78,13 +79,15 @@ flowchart TD
 
 `apply` 不读取嵌套字段。`applyDeep` 对每个非容器对象先去重；首次访问时，若对象实现 `Translatable`，先执行当前对象，再遍历其字段。容器只负责拆值，不进入 `walk`，也不会因容器自身实现 `Translatable` 而执行翻译。
 
-每次 `applyDeep` 都创建新的 `IdentityHashMap` 包装集合；`walk` 在处理非容器对象前按对象身份去重，不使用业务对象的 `equals` / `hashCode`。容器在拆值前不写入该集合。
+去重集合按线程从 `VISITED_POOL` 借还：`apply` 取一个集合，`finally` 中 clear 后归还；嵌套调用各取一个集合，互不污染。`walk` 在处理非容器对象前按对象身份去重，不使用业务对象的 `equals` / `hashCode`。容器在拆值前不写入该集合。`visit` 按递归深度计数，超过 `MAX_DEPTH = 1000` 时抛 `IllegalStateException`；该阈值只防栈溢出，正常业务图不触及。
+
+`visit` 在容器分发之后、`walk` 之前按运行时类查 `DESCENDABLE`：基本类型及 `java.` / `javax.` / `jakarta.` 命名空间的类型直接返回，不进入去重、`instanceof Translatable` 判定与字段计划查询。该判定与 `buildPlan` 开头共用，按类用 `ClassValue` 缓存。数组元素沿维度下钻到叶子后，若为基本类型或 JDK final 非容器类型则整支跳过，其余逐个 `Array.get` 解包。
 
 ## 3. 深度字段计划
 
 `TransObjectWalker.PLANS` 是 `ClassValue<FieldTraversalPlan>`，键为对象的运行时类。首次处理某个类时构建计划：
 
-1. `descendable` 排除基本类型以及类名以 `java.`、`javax.`、`jakarta.` 开头的类型；这些类型返回 `NO_EDGES`。
+1. `DESCENDABLE` 排除基本类型以及类名以 `java.`、`javax.`、`jakarta.` 开头的类型；这些类型返回 `NO_EDGES`。
 2. `FieldAccessors.of(type)` 获取字段访问器；结果为空时返回 `NO_EDGES`。
 3. `instanceFields` 从当前类向父类收集字段，直到 `Object`，跳过 `static` 和合成字段。
 4. 对每个字段调用 `getterIndexOfName`；索引小于 0 时抛出 `IllegalStateException`，否则收集为 `edgeIndexes`。
@@ -160,7 +163,9 @@ flowchart TD
 | 类型元数据 | `TransRegistry.transMetaCache`，按业务类型保存 `TransMeta` Map，注册时写入 |
 | 执行器 | `TransExecutor.CACHE`，按运行时类型保存，首次 `get` 时构建，不失效 |
 | 字段穿透计划 | `TransObjectWalker.PLANS`，按运行时类保存，首次处理该类时构建，不失效 |
-| 实例去重集合 | `TransObjectWalker.apply` 的局部变量，每次深度调用独立创建 |
+| 可穿透判定 | `TransObjectWalker.DESCENDABLE`，按运行时类保存，首次判定后不变 |
+| 实例去重集合 | `TransObjectWalker.VISITED_POOL` 按线程持有，每次深度调用借还并 clear，嵌套调用各取一个 |
+| 数组元素判定 | `TransObjectWalker.OPAQUE_ARRAY_COMPONENTS`，按数组运行时类缓存，首次判定后不变 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |
 
 调用链不捕获解析器或字段访问异常。异常会中断当前动作序列或深度遍历；已经完成的字段写入不会回滚。执行器构建时找不到 origin 的 getter 或 target 的 setter，以及遍历计划构建时找不到字段 getter，都会抛出 `IllegalStateException`。
