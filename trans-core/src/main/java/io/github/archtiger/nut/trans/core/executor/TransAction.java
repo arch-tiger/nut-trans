@@ -1,10 +1,10 @@
-package io.github.archtiger.nut.trans.executor;
+package io.github.archtiger.nut.trans.core.executor;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
-import io.github.archtiger.nut.trans.TransMeta;
-import io.github.archtiger.nut.trans.Translatable;
-import io.github.archtiger.nut.trans.policy.TransPolicy;
-import io.github.archtiger.nut.trans.resolver.TransResolver;
+import io.github.archtiger.nut.trans.core.TransMeta;
+import io.github.archtiger.nut.trans.core.Translatable;
+import io.github.archtiger.nut.trans.core.policy.TransPolicy;
+import io.github.archtiger.nut.trans.core.resolver.TransResolver;
 
 import java.util.Objects;
 

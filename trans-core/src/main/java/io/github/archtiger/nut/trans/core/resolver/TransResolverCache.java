@@ -1,4 +1,4 @@
-package io.github.archtiger.nut.trans.resolver;
+package io.github.archtiger.nut.trans.core.resolver;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;

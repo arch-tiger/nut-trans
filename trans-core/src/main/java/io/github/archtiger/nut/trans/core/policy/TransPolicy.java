@@ -1,4 +1,4 @@
-package io.github.archtiger.nut.trans.policy;
+package io.github.archtiger.nut.trans.core.policy;
 
 /**
  * 翻译策略：执行方向。目前用于 FORWARD / REVERSE，后续可扩展数据源策略等。

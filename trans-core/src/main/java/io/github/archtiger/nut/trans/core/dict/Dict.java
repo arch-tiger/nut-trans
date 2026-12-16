@@ -1,6 +1,6 @@
-package io.github.archtiger.nut.trans.dict;
+package io.github.archtiger.nut.trans.core.dict;
 
-import io.github.archtiger.nut.trans.resolver.TransResolver;
+import io.github.archtiger.nut.trans.core.resolver.TransResolver;
 
 import java.util.Collection;
 import java.util.Map;
