@@ -5,7 +5,6 @@ import io.github.archtiger.bytebean.core.support.model.Holder;
 import io.github.archtiger.nut.trans.TransMeta;
 import io.github.archtiger.nut.trans.TransRegistry;
 import io.github.archtiger.nut.trans.Translatable;
-import io.github.archtiger.nut.trans.walker.TransObjectWalker;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +16,7 @@ import java.util.Map;
  * 构建期读取注册表元数据，借 {@link FieldAccessors} 把字段名解析为统一索引并校验；
  * 执行期只按索引按策略读写，resolver 与策略直接透传 {@link TransMeta}。
  * 同一类型的执行器由本类缓存并被多个实例共享，构建结果不可变；
- * {@link io.github.archtiger.nut.trans.TransKit} 与 {@link TransObjectWalker} 只取用与执行。
+ * {@link io.github.archtiger.nut.trans.TransKit} 与 {@link io.github.archtiger.nut.trans.walker.TransObjectWalker} 只取用与执行。
  *
  * @author : LiXin
  * @date : 2026/12/11

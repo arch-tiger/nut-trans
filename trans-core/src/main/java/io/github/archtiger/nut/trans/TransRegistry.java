@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class TransRegistry {
 
-    private static final ClassValue<Map<String, TransMeta<?, ?>>> transMetaCache = new ClassValue<>() {
+    private static final ClassValue<Map<String, TransMeta<?, ?>>> CACHE = new ClassValue<>() {
         @Override
         protected Map<String, TransMeta<?, ?>> computeValue(Class<?> type) {
             return new ConcurrentHashMap<>();
@@ -29,7 +29,7 @@ public final class TransRegistry {
      * @throws IllegalStateException 同一码值字段重复注册
      */
     public static <T extends Translatable> void register(Class<T> type, TransMeta<?, ?> transMeta) {
-        final TransMeta<?, ?> duplicated = transMetaCache.get(type).putIfAbsent(transMeta.originName(), transMeta);
+        final TransMeta<?, ?> duplicated = CACHE.get(type).putIfAbsent(transMeta.originName(), transMeta);
         if (duplicated != null) {
             throw new IllegalStateException(
                     "Duplicate origin field " + transMeta.originName() + " in " + type.getName());
@@ -37,6 +37,6 @@ public final class TransRegistry {
     }
 
     public static Map<String, TransMeta<?, ?>> get(Class<? extends Translatable> type) {
-        return Collections.unmodifiableMap(transMetaCache.get(type));
+        return Collections.unmodifiableMap(CACHE.get(type));
     }
 }
