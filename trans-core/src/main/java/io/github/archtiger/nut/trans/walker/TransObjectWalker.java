@@ -1,8 +1,9 @@
-package io.github.archtiger.nut.trans.resolver;
+package io.github.archtiger.nut.trans.walker;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.bytebean.core.support.model.Holder;
 import io.github.archtiger.nut.trans.Translatable;
+import io.github.archtiger.nut.trans.executor.TransExecutor;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;

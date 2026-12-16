@@ -1,7 +1,7 @@
 package io.github.archtiger.nut.trans;
 
-import io.github.archtiger.nut.trans.resolver.TransExecutor;
-import io.github.archtiger.nut.trans.resolver.TransObjectWalker;
+import io.github.archtiger.nut.trans.executor.TransExecutor;
+import io.github.archtiger.nut.trans.walker.TransObjectWalker;
 
 /**
  * 翻译门面：唯一的执行入口，只做判空与转发，不持有缓存。
