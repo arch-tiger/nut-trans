@@ -215,7 +215,8 @@ public final class TransObjectWalker {
         final FieldAccessors accessors = holder.get();
         final List<Integer> indexes = new ArrayList<>();
         for (Field field : instanceFields(type)) {
-            final int index = accessors.getterIndexOfName(field.getName());
+            // 按 Field 取索引而非按名字：父子同名字段在索引空间中是两个独立项，按名字只能命中其中一个
+            final int index = accessors.getterIndexOfField(field);
             if (index < 0) {
                 throw new IllegalStateException(
                         "Field " + field.getName() + " not readable in " + type.getName());
