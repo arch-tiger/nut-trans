@@ -94,6 +94,7 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 - 预取发生在任何字段写入之前：解析器抛异常时本次任务零写入。
 - REVERSE 不参与预取，回填时逐条调用 `reverseResolveOne`。
 - 上下文非线程安全，任务内单线程使用；执行结束（含异常）时由框架显式清空，使批量结果尽早可回收。
+- `TransContext` 实现 `AutoCloseable`，由框架在任务结束时关闭；业务代码不要关闭或复用。
 
 ### Dict<K, V>
 
