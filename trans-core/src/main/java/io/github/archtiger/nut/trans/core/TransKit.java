@@ -122,7 +122,7 @@ public final class TransKit {
     private static void mergeKeys(Map<TransResolver<?, ?>, Set<Object>> source,
                                   Map<TransResolver<?, ?>, Set<Object>> target) {
         source.forEach((resolver, keys) ->
-                target.computeIfAbsent(resolver, r -> new LinkedHashSet<>()).addAll(keys));
+                target.computeIfAbsent(resolver, r -> new HashSet<>()).addAll(keys));
     }
 
 }

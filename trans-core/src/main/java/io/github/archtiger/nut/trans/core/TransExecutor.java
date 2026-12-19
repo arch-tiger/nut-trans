@@ -37,25 +37,25 @@ public final class TransExecutor {
 
     /**
      * 收集阶段：按实例类型的执行计划逐动作读取字段（FORWARD 读 origin 码值、REVERSE 读 target 译文），
-     * 产出按 resolver 分组的待解析键；空值跳过，键去重且保留动作顺序；不解析、不写字段、不接触上下文。
+     * 产出按 resolver 分组的待解析键；空值跳过，键按 equals 去重，迭代顺序不作保证；不解析、不写字段、不接触上下文。
      *
      * @throws NullPointerException 入参为 null
      */
     public static TransResolverData collect(Translatable translatable) {
         Objects.requireNonNull(translatable, "translatable is null");
         final TransExecutor executor = get(translatable.getClass());
-        final Map<TransResolver<?, ?>, Set<Object>> forward = new LinkedHashMap<>();
-        final Map<TransResolver<?, ?>, Set<Object>> reverse = new LinkedHashMap<>();
+        final Map<TransResolver<?, ?>, Set<Object>> forward = new HashMap<>();
+        final Map<TransResolver<?, ?>, Set<Object>> reverse = new HashMap<>();
         for (TransAction action : executor.actions) {
             if (action.forward()) {
                 final Object code = executor.accessors.get(action.originIndex(), translatable);
                 if (code != null) {
-                    forward.computeIfAbsent(action.meta().resolver(), ignored -> new LinkedHashSet<>()).add(code);
+                    forward.computeIfAbsent(action.meta().resolver(), ignored -> new HashSet<>()).add(code);
                 }
             } else {
                 final Object value = executor.accessors.get(action.targetIndex(), translatable);
                 if (value != null) {
-                    reverse.computeIfAbsent(action.meta().resolver(), ignored -> new LinkedHashSet<>()).add(value);
+                    reverse.computeIfAbsent(action.meta().resolver(), ignored -> new HashSet<>()).add(value);
                 }
             }
         }

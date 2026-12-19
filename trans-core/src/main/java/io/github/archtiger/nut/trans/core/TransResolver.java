@@ -38,7 +38,7 @@ public interface TransResolver<K, V> {
     }
 
     /**
-     * 批量解析；未命中的码值不出现在结果中。
+     * 批量解析；未命中的码值不出现在结果中。入参集合的迭代顺序不作保证，实现不得依赖顺序。
      */
     Map<K, V> resolveAll(Collection<K> codes);
 
@@ -50,7 +50,7 @@ public interface TransResolver<K, V> {
     }
 
     /**
-     * 批量反向解析；默认不支持反向，由实现类按需覆盖。
+     * 批量反向解析；默认不支持反向，由实现类按需覆盖。入参集合的迭代顺序不作保证，实现不得依赖顺序。
      */
     default Map<V, K> reverseResolveAll(Collection<V> values) {
         throw new UnsupportedOperationException(
