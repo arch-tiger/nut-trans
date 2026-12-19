@@ -9,10 +9,9 @@ TransKit.apply(instance)
 └─ 包装为单元素集合 → TransKit.apply(collection)
 
 TransKit.apply(collection)
-└─ TransContext.of()                              ← 一次任务一个上下文
-   ├─ 阶段1 收集：TransExecutor.collect(collection) 产出码值，context.load 装载
+└─ 阶段1 收集：TransExecutor.collect(collection) 产出码值 Map<resolver, Set<code>>
    │  └─ collect 跳过 null 元素，按类型取执行计划读 FORWARD 字段的 origin
-   │     → 返回 Map<resolver, Set<code>>，load 并入待解析集合
+   ├─ TransContext.of(collected) 创建上下文并装入码值      ← 一次任务一个上下文
    ├─ 阶段2 预取：TransKit 私有 prefetch(context)
    │  └─ 遍历 context.namespaces()，每个 resolver 一次 resolveAll
    │     → context.putAll(resolver, result) 写入任务快照
@@ -56,9 +55,8 @@ flowchart TD
 
     Kit -->|"apply(collection)"| L0{"集合 == null 或空?"}
     L0 -->|"是"| End0
-    L0 -->|"否"| Ctx["TransContext.of()"]
-    Ctx --> Collect["阶段1：TransExecutor.collect(collection)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin 产出码值 Map"]
-    Collect --> Load["context.load 装载码值到待解析集合"]
+    L0 -->|"否"| Collect["阶段1：TransExecutor.collect(collection)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin 产出码值 Map"]
+    Collect --> Load["TransContext.of(collected) 创建上下文并装入码值"]
     Load --> Prefetch["阶段2：TransKit 私有 prefetch(context)<br/>每个 resolver 一次 resolveAll<br/>结果写入任务快照"]
     Prefetch --> Backfill["阶段3：逐个 executor.apply(instance, context)<br/>跳过 null；FORWARD 查快照回填；REVERSE 逐条反查"]
     Backfill --> LEnd(["apply 返回"])
@@ -149,7 +147,7 @@ flowchart TD
 
 ## 5. 单个翻译动作
 
-收集由 `TransExecutor.collect` 产出数据、`TransContext.load` 装载，预取由 `TransKit` 私有方法承担，`TransAction` 只做结果写入。collect 不接触上下文，生产方与消费方只通过上下文传递信息。
+收集由 `TransExecutor.collect` 产出数据、`TransContext.of(collected)` 创建上下文并装入，预取由 `TransKit` 私有方法承担，`TransAction` 只做结果写入。collect 不接触上下文，生产方与消费方只通过上下文传递信息。
 
 ```mermaid
 flowchart TD
@@ -159,7 +157,7 @@ flowchart TD
     CRead --> CNull{"code == null?"}
     CNull -->|"是"| CSkip["跳过登记"]
     CNull -->|"否"| Register["并入 Map&lt;resolver, Set&lt;code&gt;&gt;"]
-    Register --> Load["TransKit 调 context.load(Map) 装载"]
+    Register --> Load["TransKit 调 TransContext.of(collected) 创建并装入"]
 
     Apply["TransAction.apply(accessors, instance, context)"] --> APolicy{"meta.policy()"}
     APolicy -->|"FORWARD"| ORead["读取 originIndex"]
@@ -190,7 +188,7 @@ FORWARD 的解析输入来自任务快照，回填期不访问解析器；REVERS
 | 字段穿透计划 | `TransObjectWalker.PLANS`，按运行时类保存，首次处理该类时构建，不失效 |
 | 可穿透判定 | `TransObjectWalker.DESCENDABLE`，按运行时类保存，首次判定后不变 |
 | 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，调用结束随栈回收，不跨调用复用 |
-| 执行上下文 | `TransContext.of()` 在 `TransKit.apply(Collection)` 内创建，一次任务一个实例；`load` 装载收集数据，待解析码值与预取快照由 try-with-resources 的 `close()` 显式清空；解析器接口不接收它 |
+| 执行上下文 | `TransContext.of(collected)` 在 `TransKit.apply(Collection)` 内、阶段1 收集之后创建，一次任务一个实例并同时装入收集数据，待解析码值与预取快照由 try-with-resources 的 `close()` 显式清空；解析器接口不接收它 |
 | 数组元素判定 | `TransObjectWalker.OPAQUE_ARRAY_COMPONENTS`，按数组运行时类缓存，首次判定后不变 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |
 

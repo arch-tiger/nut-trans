@@ -66,8 +66,7 @@ public final class TransKit {
         if (instances == null || instances.isEmpty()) {
             return;
         }
-        try (TransContext context = TransContext.of()) {
-            context.load(TransExecutor.collect(instances));
+        try (TransContext context = TransContext.of(TransExecutor.collect(instances))) {
             prefetch(context);
             for (Translatable instance : instances) {
                 if (instance == null) {

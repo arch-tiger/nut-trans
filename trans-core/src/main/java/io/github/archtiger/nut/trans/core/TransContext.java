@@ -22,8 +22,16 @@ public final class TransContext implements AutoCloseable {
         this.contextId = Objects.requireNonNull(contextId, "contextId must not be null");
     }
 
-    public static TransContext of() {
-        return new TransContext(UUID.randomUUID().toString());
+    /**
+     * 由收集阶段产出的码值创建上下文：分配任务标识后并入待解析集合，构造完成即持有本次任务的全部待解析键。
+     * 命名空间按实例身份区分，键按 equals 区分；同一命名空间与键只保留一次。
+     *
+     * @throws NullPointerException data 为 null，或其中的 namespace、key 为 null
+     */
+    public static TransContext of(Map<Object, Set<Object>> data) {
+        final TransContext context = new TransContext(UUID.randomUUID().toString());
+        context.load(data);
+        return context;
     }
 
     public String contextId() {
@@ -32,11 +40,11 @@ public final class TransContext implements AutoCloseable {
 
     /**
      * 装载收集阶段产出的码值：把每个命名空间下的键并入待解析集合，同一命名空间与键只保留一次。
-     * 命名空间按实例身份区分，键按 equals 区分；由门面在收集后、预取前调用。
+     * 命名空间按实例身份区分，键按 equals 区分；只由 {@link #of(Map)} 在构造时调用。
      *
      * @throws NullPointerException namespace 或 key 为 null
      */
-    public void load(Map<Object, Set<Object>> data) {
+    private void load(Map<Object, Set<Object>> data) {
         for (Map.Entry<Object, Set<Object>> entry : data.entrySet()) {
             final Object namespace = Objects.requireNonNull(entry.getKey(), "namespace must not be null");
             for (Object key : entry.getValue()) {

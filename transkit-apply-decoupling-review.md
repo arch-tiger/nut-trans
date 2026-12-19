@@ -32,7 +32,7 @@
 
 | 位置 | 依赖 | 性质 |
 | :--- | :--- | :--- |
-| [TransKit.java#L69](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L69) | `TransContext.of()` | 具体 `final` 类，无接口；无法替换为自定义上下文 |
+| [TransKit.java#L69](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L69) | `TransContext.of(collected)` | 具体 `final` 类，无接口；无法替换为自定义上下文 |
 | [TransKit.java#L71](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L71) | `TransExecutor.collect(...)` | 静态方法，绑定具体执行器 |
 | [TransKit.java#L77](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L77) | `TransExecutor.get(type).apply(...)` | 静态服务定位 + 逐元素分发 |
 | [TransKit.java#L38](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L38) | `TransObjectWalker.INSTANCE` | 显式单例（[TransObjectWalker.java#L27](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/walker/TransObjectWalker.java#L27)） |
@@ -167,8 +167,7 @@ public static void apply(Collection<? extends Translatable> source) {
     if (instances.isEmpty()) {
         return;
     }
-    try (TransContext context = TransContext.of()) {
-        context.load(TransExecutor.collect(instances));
+    try (TransContext context = TransContext.of(TransExecutor.collect(instances))) {
         prefetch(context);
         for (Translatable instance : instances) {
             TransExecutor.get(instance.getClass()).apply(instance, context);

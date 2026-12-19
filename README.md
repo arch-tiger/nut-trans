@@ -87,7 +87,7 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 ### TransContext
 
-翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它是与领域无关的命名空间键值缓存，是生产方与消费方之间传递信息的载体：收集方产出按命名空间分组的码值交给 `load` 装载，随后每个解析器只调用一次 `resolveAll`，结果写回该命名空间的快照，回填时只查快照、不再访问解析器。解析器接口不接收上下文，业务代码不直接调用上下文方法。
+翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它是与领域无关的命名空间键值缓存，是生产方与消费方之间传递信息的载体：收集方产出按命名空间分组的码值，由 `TransContext.of(collected)` 在创建上下文时一次装入；随后每个解析器只调用一次 `resolveAll`，结果写回该命名空间的快照，回填时只查快照、不再访问解析器。解析器接口不接收上下文，业务代码不直接调用上下文方法。
 
 - `contextId()`：返回本次任务的唯一标识。
 - 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在一批中只批量解析一次。
@@ -188,22 +188,21 @@ TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 ```mermaid
 flowchart TD
     A1[TransKit.apply 单对象] --> S1[包装为单元素集合]
-    S1 --> C[创建 TransContext]
-    A2[TransKit.apply Collection] --> C
+    S1 --> COL[阶段1 TransExecutor.collect 遍历集合<br/>复用执行计划、跳过 null，产出按 resolver 分组的码值]
+    A2[TransKit.apply Collection] --> COL
     A3[TransKit.applyDeep] --> W[TransObjectWalker 收集]
     W --> B{发现 Translatable 实例?}
     B -- 否 --> W
     B -- 是 --> L[加入返回列表]
     L --> W
-    W -->|收集完成| C
-    C --> COL[阶段1 TransExecutor.collect 遍历集合<br/>复用执行计划、跳过 null，产出按 resolver 分组的码值]
-    COL --> LOAD[context.load 装载码值到待解析集合]
+    W -->|收集完成| COL
+    COL --> LOAD[TransContext.of(collected) 创建上下文并装入码值]
     LOAD --> PF[阶段2 TransKit 私有 prefetch<br/>每个 resolver 一次 resolveAll<br/>结果写入任务快照]
     PF --> AP[阶段3 逐个 executor.apply<br/>FORWARD 查快照回填<br/>REVERSE 逐条 reverseResolveOne]
     AP --> Z[结束]
 ```
 
-执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出码值、由 `TransContext.load` 装载，预取阶段由 `TransKit` 批量解析并写快照，回填阶段查快照写字段；生产方与消费方只通过上下文传递信息。
+执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出码值、由 `TransContext.of(collected)` 在创建上下文时装入，预取阶段由 `TransKit` 批量解析并写快照，回填阶段查快照写字段；生产方与消费方只通过上下文传递信息。
 
 `apply(Translatable)` 包装为单元素集合后走同一三阶段；`applyDeep` 先收集完整对象图，再按收集顺序批量执行，翻译阶段写出的对象不进入本次收集。
 
