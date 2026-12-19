@@ -11,10 +11,10 @@ TransKit.apply(instance)
 TransKit.apply(collection)
 └─ 阶段1 收集：TransExecutor.collect(collection) 产出码值 Map<resolver, Set<code>>
    │  └─ collect 跳过 null 元素，按类型取执行计划读 FORWARD 字段的 origin
-   ├─ TransContext.of(collected) 创建上下文并装入码值      ← 一次任务一个上下文
-   ├─ 阶段2 预取：TransKit 私有 prefetch(context)
-   │  └─ 遍历 context.namespaces()，每个 resolver 一次 resolveAll
-   │     → context.putAll(resolver, result) 写入任务快照
+   ├─ 阶段2 TransContext.of(collected) 创建上下文      ← 一次任务一个上下文
+   │  ├─ load 把码值并入待解析键
+   │  └─ resolve 遍历命名空间，每个 resolver 一次 resolveAll
+   │     → putAll 写入任务快照
    └─ 阶段3 回填：逐个 TransExecutor.get(type).apply(instance, context)
       └─ TransAction.apply(accessors, instance, context)
          ├─ FORWARD：读 origin → context.get(resolver, code) → 写 target
@@ -34,8 +34,8 @@ TransKit.applyDeep(root)
 
 | 组件 | 执行职责 |
 | :--- | :--- |
-| `TransKit` | 单对象包装为集合，判空、建上下文、编排三阶段，批量预取写快照，不持有缓存 |
-| `TransContext` | 与领域无关的命名空间键值缓存，供三阶段共用；命名空间是解析器实例，本类不认识解析器或策略 |
+| `TransKit` | 单对象包装为集合，判空、建上下文、编排三步（收集 → 上下文构造 → 回填），不持有缓存 |
+| `TransContext` | 命名空间键值缓存；构造时装入码值，并把命名空间当 `TransResolver` 批量解析写快照；认识解析器、不认识策略 |
 | `TransObjectWalker` | 解包容器、遍历实例字段、去重，返回 `Translatable` 列表，不执行翻译 |
 | `TransExecutor` | 按运行时类型缓存一组 `TransAction`，收集阶段产出 FORWARD 码值数据（不接触上下文），回填阶段执行动作 |
 | `TransAction` | 只做快照回填：FORWARD 按索引从快照取值写字段，REVERSE 逐条反查；不收集、不登记 |
@@ -56,9 +56,8 @@ flowchart TD
     Kit -->|"apply(collection)"| L0{"集合 == null 或空?"}
     L0 -->|"是"| End0
     L0 -->|"否"| Collect["阶段1：TransExecutor.collect(collection)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin 产出码值 Map"]
-    Collect --> Load["TransContext.of(collected) 创建上下文并装入码值"]
-    Load --> Prefetch["阶段2：TransKit 私有 prefetch(context)<br/>每个 resolver 一次 resolveAll<br/>结果写入任务快照"]
-    Prefetch --> Backfill["阶段3：逐个 executor.apply(instance, context)<br/>跳过 null；FORWARD 查快照回填；REVERSE 逐条反查"]
+    Collect --> Load["阶段2：TransContext.of(collected)<br/>创建上下文、装入码值<br/>每个 resolver 一次 resolveAll 写入快照"]
+    Load --> Backfill["阶段3：逐个 executor.apply(instance, context)<br/>跳过 null；FORWARD 查快照回填；REVERSE 逐条反查"]
     Backfill --> LEnd(["apply 返回"])
 
     Kit -->|"applyDeep(root)"| D0{"root == null?"}
@@ -147,7 +146,7 @@ flowchart TD
 
 ## 5. 单个翻译动作
 
-收集由 `TransExecutor.collect` 产出数据、`TransContext.of(collected)` 创建上下文并装入，预取由 `TransKit` 私有方法承担，`TransAction` 只做结果写入。collect 不接触上下文，生产方与消费方只通过上下文传递信息。
+收集由 `TransExecutor.collect` 产出数据，`TransContext.of(collected)` 在创建上下文时装入并完成批量解析，`TransAction` 只做结果写入。collect 不接触上下文，生产方与消费方只通过上下文传递信息。
 
 ```mermaid
 flowchart TD
@@ -157,7 +156,7 @@ flowchart TD
     CRead --> CNull{"code == null?"}
     CNull -->|"是"| CSkip["跳过登记"]
     CNull -->|"否"| Register["并入 Map&lt;resolver, Set&lt;code&gt;&gt;"]
-    Register --> Load["TransKit 调 TransContext.of(collected) 创建并装入"]
+    Register --> Load["TransKit 调 TransContext.of(collected)<br/>创建、装入并批量解析"]
 
     Apply["TransAction.apply(accessors, instance, context)"] --> APolicy{"meta.policy()"}
     APolicy -->|"FORWARD"| ORead["读取 originIndex"]
@@ -173,7 +172,7 @@ flowchart TD
     Reverse --> OWrite["将返回值写入 originIndex<br/>返回 null 时写入 null"]
 ```
 
-预取由 `TransKit` 私有方法 `prefetch(context)` 在全部实例登记完成后统一执行：`TransContext` 的命名空间即解析器实例，每个命名空间调用一次 `resolveAll`，结果 Map 写回该命名空间的快照。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。`TransContext` 只把这些值当普通 Object 存储，不认识解析器或策略。
+批量解析在 `TransContext.of(collected)` 内完成：命名空间即解析器实例，构造时对每个命名空间调用一次 `resolveAll`，结果 Map 写回该命名空间的快照。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。上下文因此认识 `TransResolver`（根包依赖 `resolver` 包），但不认识策略。
 
 FORWARD 的解析输入来自任务快照，回填期不访问解析器；REVERSE 仍逐条调用 `reverseResolveOne`，其默认方法以单元素集合调用 `reverseResolveAll`，未支持反向解析的实现会抛 `UnsupportedOperationException`。
 
@@ -188,8 +187,8 @@ FORWARD 的解析输入来自任务快照，回填期不访问解析器；REVERS
 | 字段穿透计划 | `TransObjectWalker.PLANS`，按运行时类保存，首次处理该类时构建，不失效 |
 | 可穿透判定 | `TransObjectWalker.DESCENDABLE`，按运行时类保存，首次判定后不变 |
 | 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，调用结束随栈回收，不跨调用复用 |
-| 执行上下文 | `TransContext.of(collected)` 在 `TransKit.apply(Collection)` 内、阶段1 收集之后创建，一次任务一个实例并同时装入收集数据，待解析码值与预取快照由 try-with-resources 的 `close()` 显式清空；解析器接口不接收它 |
+| 执行上下文 | `TransContext.of(collected)` 在 `TransKit.apply(Collection)` 内、阶段1 收集之后创建，一次任务一个实例，构造时装入收集数据并完成批量解析，待解析码值与快照由 try-with-resources 的 `close()` 显式清空；解析器接口不接收它 |
 | 数组元素判定 | `TransObjectWalker.OPAQUE_ARRAY_COMPONENTS`，按数组运行时类缓存，首次判定后不变 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |
 
-调用链不捕获解析器或字段访问异常。FORWARD 的批量预取在任何字段写入之前完成，预取异常导致本次任务零写入；REVERSE 逐条回填的异常会中断当前序列，已经完成的写入不回滚。执行器构建时找不到 origin 的 getter 或 target 的 setter，以及遍历计划构建时找不到字段 getter，都会抛出 `IllegalStateException`。
+调用链不捕获解析器或字段访问异常。FORWARD 的批量解析在上下文构造时、任何字段写入之前完成，解析异常导致本次任务零写入；REVERSE 逐条回填的异常会中断当前序列，已经完成的写入不回滚。执行器构建时找不到 origin 的 getter 或 target 的 setter，以及遍历计划构建时找不到字段 getter，都会抛出 `IllegalStateException`。

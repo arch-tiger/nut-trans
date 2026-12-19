@@ -19,7 +19,7 @@
 | :--- | :--- | :--- |
 | 1 | 依赖具体实现类 / 静态全局状态 / 单例 | **耦合**：对 4 个具体类型静态调用 + 5 处全局静态缓存 + 1 个显式单例 |
 | 2 | 执行期经注册表或上下文隐式查找 | **是**：`TransRegistry` 懒查询、`TransResolverCache` 全局查找、`Dict` 每次查找；调用方需感知装配时序 |
-| 3 | 集合遍历 / 单对象翻译 / 执行器调度是否同层 | **部分混层**：入口分层清晰，但门面兼任"预取器 + 分发器"，预取抽象缺失 |
+| 3 | 集合遍历 / 单对象翻译 / 执行器调度是否同层 | **部分混层**：入口分层清晰；预取实现已从门面迁入 `TransContext.of`，仍无独立抽象 |
 | 4 | ByteBean / Hutool 依赖是否限制在边界内 | **一半**：ByteBean 干净；Hutool 泄漏到公开签名 |
 | 5 | resolver / policy / dict / executor 可替换性 | **仅 resolver 可替换**（来源仍是全局）；policy / executor / context 封闭，dict 绑枚举 |
 | 6 | 线程安全与上下文生命周期隐含约束 | **任务内安全**，但存在 4 条未声明的隐含约束 |
@@ -77,14 +77,14 @@ final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 **门面内部混了三件事**（[TransKit.java#L65-L98](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L65-L98)）：
 
 1. 任务生命周期（建上下文、`finally` 释放）；
-2. 阶段编排（收集 → 预取 → 回填）；
-3. 预取实现（遍历命名空间、调 `resolveAll`、写快照）——这是**领域语义**，不是编排语义。
+2. 阶段编排（收集 → 上下文构造（含批量解析）→ 回填）；
+3. 预取实现——**评审后已迁入 `TransContext.of`**（遍历命名空间、调 `resolveAll`、写快照），门面不再承担，但该职责仍是领域语义，只是换了归属。
 
-第 3 点有直接的反证：`TransAction` 的类注释写着"码值收集与预取由**预取器**负责"（[TransAction.java#L17](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransAction.java#L17)），但代码里不存在"预取器"这个类型，实际是门面的私有方法 `prefetch`（[TransKit.java#L88-L98](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L88-L98)）。文档承诺的组件没有落地，门面替它承担了职责。
+`TransAction` 的类注释原先写着"码值收集与预取由**预取器**负责"（[TransAction.java#L17](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransAction.java#L17)），而库里从未存在独立的"预取器"类型；评审时它是门面私有方法 `prefetch`，现随本次调整迁入 `TransContext#resolve`。文档承诺的组件始终没有落地，只是搬运了实现位置。
 
 另有一处真实的正确性边界来自分层方式：集合被迭代两遍——`collect` 内一遍（[TransExecutor.java#L42-L55](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L42-L55)），回填循环一遍（[TransKit.java#L73-L78](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L73-L78)）。若入参是并发集合、一次性视图，或两遍之间集合被修改，两遍看到的元素集不同，结果是静默漏翻译，README 未声明"集合必须可重复迭代且两遍稳定"。
 
-判定：入口与遍历分层正确；"预取 + 分发"与门面同层，属于编排层过薄导致的职责堆积。
+判定：入口与遍历分层正确；评审时"预取 + 分发"压在门面一层，本次已把预取迁入 `TransContext.of`，门面只剩收集与回填的编排，但预取仍无独立抽象。
 
 ### 2.4 问题 4：第三方依赖边界
 
@@ -168,7 +168,6 @@ public static void apply(Collection<? extends Translatable> source) {
         return;
     }
     try (TransContext context = TransContext.of(TransExecutor.collect(instances))) {
-        prefetch(context);
         for (Translatable instance : instances) {
             TransExecutor.get(instance.getClass()).apply(instance, context);
         }
@@ -184,16 +183,16 @@ public static void apply(Collection<? extends Translatable> source) {
 
 ```java
 @SuppressWarnings({"unchecked", "rawtypes"})
-private static void prefetch(TransContext context) {
-    for (Object namespace : context.namespaces()) {
+private void resolve() {
+    for (Object namespace : pending.keySet()) {
         if (!(namespace instanceof TransResolver resolver)) {
             continue;
         }
-        final Set<Object> keys = context.keysOf(namespace);
+        final Set<Object> keys = keysOf(namespace);
         if (keys.isEmpty()) {
             continue;
         }
-        context.putAll(namespace, resolver.resolveAll(keys));
+        putAll(namespace, resolver.resolveAll(keys));
     }
 }
 ```
@@ -245,6 +244,6 @@ interface TransAssembly {
 1. **包路径与 README 不一致**：README 第 51 行称核心 API 在 `io.github.archtiger.nut.trans`、字典在 `io.github.archtiger.nut.trans.dict`，实际为 `...nut.trans.core` 与 `...nut.trans.core.dict`。
 2. **`TransResolver` javadoc 有半句残文**："或用 `register(Class, Supplier)` 按需创建。"（[TransResolver.java#L11](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/resolver/TransResolver.java#L11)）缺主语，前半句在 `Dict` 与 README 里，可判定为无效注释。
 3. **`ai-翻译执行路径.md` 第 188 行**称元数据缓存在 `TransRegistry.transMetaCache`，实际字段名是 `CACHE`。
-4. **`TransAction` 注释引用了不存在的"预取器"**（见 2.3）。
+4. **`TransAction` 注释引用了不存在的"预取器"**（见 2.3）——本次已改指 `TransContext`。
 5. **`docs/文档索引.md` 第 22-64 行**有 6 个标题完全相同的 `### ../trans-core/.../core` 分组，职责区分只在表内容里；分组标题不带子包名，与索引"按路径分组"的规则不符。
 6. **仓库无 `src/test`**：`docs/测试规范.md` 已定义测试规则，但核心零测试，上述线程安全与缓存语义均无可执行证据。

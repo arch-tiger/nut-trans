@@ -14,7 +14,7 @@ import java.util.Objects;
  * <p>
  * 索引由 {@link TransExecutor} 构建期解析为 int 以加速读写，resolver 与策略直接透传 {@link TransMeta}。
  * 只消费上下文：FORWARD 从快照查结果写 target，REVERSE 逐条反查写 origin。
- * 码值收集与预取由预取器负责，本类不生产上下文；不反射、不查注册表，仅包内可见。
+ * 码值收集由执行器负责、批量解析由 {@link TransContext} 构造时完成，本类不生产上下文；不反射、不查注册表，仅包内可见。
  *
  * @author : LiXin
  * @date : 2026/12/11

@@ -87,11 +87,11 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 ### TransContext
 
-翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它是与领域无关的命名空间键值缓存，是生产方与消费方之间传递信息的载体：收集方产出按命名空间分组的码值，由 `TransContext.of(collected)` 在创建上下文时一次装入；随后每个解析器只调用一次 `resolveAll`，结果写回该命名空间的快照，回填时只查快照、不再访问解析器。解析器接口不接收上下文，业务代码不直接调用上下文方法。
+翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它是命名空间键值缓存，并承担本次任务的批量解析：收集方产出按命名空间分组的码值，由 `TransContext.of(collected)` 在创建时装入，随即对每个解析器调用一次 `resolveAll`，结果作为任务快照；回填时只查快照、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。解析器接口不接收上下文，业务代码不直接调用上下文方法。
 
 - `contextId()`：返回本次任务的唯一标识。
 - 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在一批中只批量解析一次。
-- 预取发生在任何字段写入之前：解析器抛异常时本次任务零写入。
+- 解析在上下文构造时完成、早于任何字段写入：解析器抛异常时本次任务零写入。
 - REVERSE 不参与预取，回填时逐条调用 `reverseResolveOne`。
 - 上下文非线程安全，任务内单线程使用；执行结束（含异常）时由框架显式清空，使批量结果尽早可回收。
 - `TransContext` 实现 `AutoCloseable`，由框架在任务结束时关闭；业务代码不要关闭或复用。
@@ -174,7 +174,7 @@ TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 ```
 
 - `apply(Translatable)`：参数必须是 `Translatable`，包装为单元素集合后走批量路径，同样创建执行上下文；不解包容器，也不遍历嵌套字段；null 时零动作。
-- `apply(Collection<Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分三阶段执行——先按解析器收集全部 FORWARD 码值，再对每个解析器调用一次 `resolveAll` 把结果锁定为任务快照，最后逐对象回填字段；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复收集与回填。
+- `apply(Collection<Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分三步执行——先按解析器收集全部 FORWARD 码值，创建上下文时装入并对每个解析器调用一次 `resolveAll` 锁定任务快照，最后逐对象回填字段；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复收集与回填。
 - `applyDeep`：由 `TransObjectWalker` 收集对象图中的全部 `Translatable` 对象，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；收集完成后调用 `apply(Collection)` 批量翻译。收集阶段只发现不翻译，翻译阶段写出的对象不再进入本次收集。
 - `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
 - `TransObjectWalker` 不按声明类型预剪枝；同一实例只收集一次，按 DFS 先序返回列表。遍历深度超过 1000 层时抛异常。
@@ -196,13 +196,12 @@ flowchart TD
     B -- 是 --> L[加入返回列表]
     L --> W
     W -->|收集完成| COL
-    COL --> LOAD[TransContext.of(collected) 创建上下文并装入码值]
-    LOAD --> PF[阶段2 TransKit 私有 prefetch<br/>每个 resolver 一次 resolveAll<br/>结果写入任务快照]
-    PF --> AP[阶段3 逐个 executor.apply<br/>FORWARD 查快照回填<br/>REVERSE 逐条 reverseResolveOne]
+    COL --> LOAD[阶段2 TransContext.of(collected)<br/>创建上下文、装入码值<br/>每个 resolver 一次 resolveAll 写入快照]
+    LOAD --> AP[阶段3 逐个 executor.apply<br/>FORWARD 查快照回填<br/>REVERSE 逐条 reverseResolveOne]
     AP --> Z[结束]
 ```
 
-执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出码值、由 `TransContext.of(collected)` 在创建上下文时装入，预取阶段由 `TransKit` 批量解析并写快照，回填阶段查快照写字段；生产方与消费方只通过上下文传递信息。
+执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出码值、由 `TransContext.of(collected)` 在创建上下文时装入并完成批量解析写快照，回填阶段查快照写字段；生产方与消费方只通过上下文传递信息。
 
 `apply(Translatable)` 包装为单元素集合后走同一三阶段；`applyDeep` 先收集完整对象图，再按收集顺序批量执行，翻译阶段写出的对象不进入本次收集。
 

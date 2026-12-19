@@ -1,12 +1,14 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.core.resolver.TransResolver;
+
 import java.util.*;
 
 /**
- * 翻译任务的执行上下文：与领域无关的命名空间键值缓存。
+ * 翻译任务的执行上下文：命名空间键值缓存，并负责本次任务的批量解析。
  * <p>
- * 收集阶段按命名空间登记待解析键，预取阶段由执行编排层对每个命名空间批量解析并写入结果，
- * 回填阶段按命名空间与键查结果。命名空间与键/值的含义由调用方决定，本类只负责存储与隔离。
+ * 构造时按命名空间登记待解析键，每个命名空间对应一个 {@link TransResolver}，对其全部键批量解析一次后写入结果；
+ * 回填阶段按命名空间与键查结果。命名空间即解析器实例，按身份区分；键与值的具体含义由调用方决定。
  * 由 {@code TransKit} 每次调用时创建，并作为 try-with-resources 资源随任务结束关闭；非线程安全，任务内单线程使用。
  *
  * @author : LiXin
@@ -23,15 +25,32 @@ public final class TransContext implements AutoCloseable {
     }
 
     /**
-     * 由收集阶段产出的码值创建上下文：分配任务标识后并入待解析集合，构造完成即持有本次任务的全部待解析键。
-     * 命名空间按实例身份区分，键按 equals 区分；同一命名空间与键只保留一次。
+     * 由收集阶段产出的码值创建上下文：装入待解析键后立即批量解析，返回时已持有本次任务的全部译文快照。
+     * 命名空间按实例身份区分，键按 equals 区分；同一命名空间与键只保留一次，每个命名空间只解析一次。
      *
      * @throws NullPointerException data 为 null，或其中的 namespace、key 为 null
      */
     public static TransContext of(Map<Object, Set<Object>> data) {
         final TransContext context = new TransContext(UUID.randomUUID().toString());
         context.load(data);
+        context.resolve();
         return context;
+    }
+
+    /**
+     * 批量解析：每个命名空间对应一个解析器，按该命名空间下已登记的键调用一次 {@code resolveAll}，
+     * 结果写入任务快照；任一次解析抛异常则构造失败，本次任务无任何字段被写入。
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void resolve() {
+        for (Object namespace : pending.keySet()) {
+            final Set<Object> keys = keysOf(namespace);
+            if (keys.isEmpty()) {
+                continue;
+            }
+            final TransResolver resolver = (TransResolver) namespace;
+            putAll(namespace, resolver.resolveAll(keys));
+        }
     }
 
     public String contextId() {
