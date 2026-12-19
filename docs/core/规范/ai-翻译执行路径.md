@@ -36,7 +36,7 @@ TransKit.applyDeep(root)
 | :--- | :--- |
 | `TransKit` | 单对象包装为集合，判空、建上下文、编排三步（收集 → 上下文构造 → 回填），不持有缓存 |
 | `TransContext` | 按解析器分组的正/反两张解析结果表；由 `TransKit.createContext` 解析后装载，`of` 不解析、不拷贝，返回即密封；只在类型上依赖解析器作命名空间；公开面只有 `of`/`getValueByKey`/`getKeyByValue`/`close` |
-| `TransObjectWalker` | 解包容器（同一容器只解包一次）、遍历实例字段、去重，返回 `Translatable` 列表，不执行翻译 |
+| `TransObjectWalker` | 解包容器（同一容器只解包一次，容器自身实现 `Translatable` 时一并收集）、遍历实例字段、去重，返回 `Translatable` 列表，不执行翻译 |
 | `TransExecutor` | 按运行时类型缓存一组 `TransAction`，收集阶段按方向产出待解析键（不接触上下文），回填阶段执行动作 |
 | `TransAction` | 只做查表回填：FORWARD 查正向表写 target，REVERSE 查反向表写 origin；不收集、不登记 |
 | `TransRegistry` | 提供类型已注册的 `TransMeta`，执行器构建时读取 |
@@ -69,8 +69,8 @@ flowchart TD
     VNull -->|"是"| VReturn["结束当前分支"]
     VNull -->|"否"| VKind{"运行时形态"}
     VKind -->|"数组"| VArray["元素类型不可承载翻译声明时跳过<br/>否则 Array.get 逐个取元素"]
-    VKind -->|"Map"| VMap["只遍历 map.values()"]
-    VKind -->|"Iterable"| VIterable["逐个取元素"]
+    VKind -->|"Map"| VMap["自身是 Translatable 时先收集自身<br/>再遍历 map.values()"]
+    VKind -->|"Iterable"| VIterable["自身是 Translatable 时先收集自身<br/>再逐个取元素"]
     VKind -->|"Optional"| VOptional["有值时取出"]
     VArray --> Visit
     VMap --> Visit
@@ -92,7 +92,7 @@ flowchart TD
     VReturn --> Done["收集完成，返回 found → apply(collection)"]
 ```
 
-`apply(Translatable)` 不读取嵌套字段。`applyDeep` 对每个非容器对象先去重；首次访问时，若对象实现 `Translatable`，只加入返回列表，不执行翻译；收集完成后统一按列表顺序批量执行。容器只负责拆值，不进入 `walk`，也不会因容器自身实现 `Translatable` 而被收集。
+`apply(Translatable)` 不读取嵌套字段。`applyDeep` 对每个非容器对象先去重；首次访问时，若对象实现 `Translatable`，只加入返回列表，不执行翻译；收集完成后统一按列表顺序批量执行。容器只负责拆值，不进入 `walk`：`Map` / `Iterable` 自身实现 `Translatable`（仅业务自定义实现可能，数组与 `Optional` 语义上不可能）时先收集自身再解包，其自身字段不参与下钻。
 
 去重集合在每次 `walker.apply` 内独立创建，不跨调用复用；`walk` 与容器分支都按对象身份去重（含数组、Map、Iterable），不使用业务对象的 `equals` / `hashCode`。容器在拆值前写入该集合，同一容器被多处引用时只解包一次，自引用容器第二次进入即返回。`visit` 按递归深度计数，超过 `MAX_DEPTH = 1000` 时抛 `IllegalStateException`；该阈值只防栈溢出，正常业务图不触及。
 
