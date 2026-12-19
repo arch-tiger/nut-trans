@@ -1,16 +1,17 @@
-package io.github.archtiger.nut.trans.core;
+package io.github.archtiger.nut.trans.core.internal;
+
+import io.github.archtiger.nut.trans.core.TransResolver;
 
 import java.util.Collection;
 import java.util.Map;
 
 /**
- * 翻译任务的执行上下文：按解析器分组的正/反两张解析结果表，构造后只读。
+ * 翻译任务的执行上下文：按解析器分组的正/反两张已解析结果表，装载后只读。
  * <p>
- * 构造时把收集阶段产出的正/反键按解析器分组，每个解析器各调用一次
- * {@link TransResolver#resolveAll(Collection)} 与 {@link TransResolver#reverseResolveAll(Collection)}，
- * 结果留在同一张表里：正向为「码值 → 译文」，反向为「译文 → 码值」。返回后即密封，一端生产（构造）、
- * 一端消费（回填），回填阶段不再触碰解析器。命名空间即解析器实例，按身份区分。
+ * 表由 {@code TransKit} 批量解析后传入，{@link #of} 只持有引用、不解析不拷贝：正向为「码值 → 译文」，
+ * 反向为「译文 → 码值」。返回后即密封，回填阶段只查表、不再触碰解析器。命名空间即解析器实例，按身份区分。
  * 由 {@code TransKit} 每次调用时创建，并作为 try-with-resources 资源随任务结束关闭；非线程安全，任务内单线程使用。
+ * {@code internal} 包不导出，本类不属于对外 API。
  *
  * @author : LiXin
  * @date : 2026/12/19
@@ -31,13 +32,13 @@ public final class TransContext implements AutoCloseable {
      * forward 为「解析器 → 码值 → 译文」，reverse 为「解析器 → 译文 → 码值」。
      * 命名空间即解析器实例，按身份区分（入参需为身份语义的 Map）；表内键按 equals 区分。
      * <p>
-     * 包内可见：只由 {@code TransKit} 在任务内调用，不对外暴露装载入口。
+     * 包内不导出：只由 {@code TransKit} 在任务内调用，不对外暴露装载入口。
      *
      * @param forward 正向解析结果表：解析器 → 码值 → 译文
      * @param reverse 反向解析结果表：解析器 → 译文 → 码值
      */
-    static TransContext of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
-                           Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
+    public static TransContext of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
+                                  Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
         return new TransContext(forward, reverse);
     }
 

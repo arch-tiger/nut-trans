@@ -1,5 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.core.internal.TransContext;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 import org.junit.jupiter.api.Test;
 

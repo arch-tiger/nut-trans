@@ -1,7 +1,6 @@
 package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
-import io.github.archtiger.nut.trans.core.TransContext;
 import io.github.archtiger.nut.trans.core.TransMeta;
 import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
@@ -18,7 +17,7 @@ import java.util.Objects;
  * @author : LiXin
  * @date : 2026/12/11
  */
-public record TransAction(
+record TransAction(
         int originIndex,
         int targetIndex,
         TransMeta<?, ?> meta

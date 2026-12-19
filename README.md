@@ -48,7 +48,7 @@ TransKit.apply(order);
 - 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、对象图遍历、执行器构建与执行入口。
 - 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
 - 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
-- 模块：`trans-core` 是 JPMS 模块 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（核心 API，含 `TransMeta`）、`.policy`、`.dict`；执行器、动作、遍历器与解析器缓存在 `.internal` 包，不导出。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
+- 模块：`trans-core` 是 JPMS 模块 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（核心 API，含 `TransMeta`）、`.policy`、`.dict`；执行上下文、执行器、动作、遍历器、解析器缓存与 `DictResolver` 都在不导出的 `.internal` 包。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
 
 ## 核心组件
 
@@ -89,7 +89,7 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它按解析器分组保存正/反两张解析结果表：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TransKit` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果再交由 `TransContext.of(forward, reverse)` 装载——`of` 只持有入参，不解析也不拷贝；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
 
-- 对外只有 `getValueByKey`、`getKeyByValue`、`close` 三个方法；`of` 仅包内可见，装载、解析与内部集合都不对外暴露。
+- `TransContext` 位于不导出的 `internal` 包，不是对外类型；外部只能经 `TransKit` 触发创建与关闭。
 - `getValueByKey(namespace, code)`：正向取值，码值 → 译文，未命中返回 null。
 - `getKeyByValue(namespace, value)`：反向取值，译文 → 码值，未命中返回 null。
 - 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在每个方向上只批量解析一次。
