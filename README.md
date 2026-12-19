@@ -87,7 +87,7 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 ### TransContext
 
-翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它按解析器分组保存正/反两张解析结果表：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TransKit` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果再交由 `TransContext.of(forward, reverse)` 装载——`of` 只持有入参，不解析也不拷贝；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
+翻译任务的执行上下文，一次任务创建一个：有可解析键时由 `apply` 或 `applyDeep` 在收集完成后创建，全程没有待解析键时任务直接结束、不创建上下文。它按解析器分组保存正/反两张解析结果表：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TransKit` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果再交由 `TransContext.of(forward, reverse)` 装载——`of` 只持有入参，不解析也不拷贝；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
 
 - `TransContext` 位于不导出的 `internal` 包，不是对外类型；外部只能经 `TransKit` 触发创建与关闭。
 - `getValueByKey(namespace, code)`：正向取值，码值 → 译文，未命中返回 null。

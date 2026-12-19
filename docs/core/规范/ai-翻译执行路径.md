@@ -201,7 +201,7 @@ flowchart TD
 | 字段穿透计划 | `TransObjectWalker.PLANS`，按运行时类保存，首次处理该类时构建，不失效 |
 | 可穿透判定 | `TransObjectWalker.DESCENDABLE`，按运行时类保存，首次判定后不变 |
 | 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，对象与容器共用，调用结束随栈回收，不跨调用复用 |
-| 执行上下文 | `TransKit.createContext` 在 `TransKit.applyAll(Collection)` 内、阶段1 收集之后创建：先对每个解析器分方向各批量解析一次，再由 `TransContext.of(forward, reverse)` 装载；一次任务一个实例，返回后只读；`close()` 只丢弃对两张结果表的引用，不清理解析器返回的表；解析器接口不接收它 |
+| 执行上下文 | `TransKit.createContext` 在 `TransKit.applyAll(Collection)` 内、阶段1 收集之后创建：先对每个解析器分方向各批量解析一次，再由 `TransContext.of(forward, reverse)` 装载；一次任务一个实例，返回后只读；`close()` 只丢弃对两张结果表的引用，不清理解析器返回的表；解析器接口不接收它。阶段1 未收集到任何待解析键时直接结束，不创建上下文、不回填 |
 | 数组元素判定 | `TransObjectWalker.OPAQUE_ARRAY_COMPONENTS`，按数组运行时类缓存，首次判定后不变 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |
 

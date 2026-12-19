@@ -66,7 +66,11 @@ public final class TransKit {
             return;
         }
 
-        try (TransContext context = createContext(instances)) {
+        final TransContext context = createContext(instances);
+        if (context == null) {
+            return;
+        }
+        try (context) {
             for (Translatable instance : instances) {
                 if (instance == null) {
                     continue;
@@ -80,20 +84,24 @@ public final class TransKit {
      * 为一次批量任务创建上下文：逐对象收集待解析键并按 resolver 并集合并（null 元素跳过），
      * 再按方向对每个 resolver 各做一次批量解析，正/反结果建表后交给 {@link TransContext}；上下文返回后即只读。
      *
+     * @return 上下文；全程没有收集到任何待解析键时返回 null，调用方直接结束（无键可解析，回填必然全部跳过）
      * @throws UnsupportedOperationException REVERSE 策略下 resolver 未实现反向解析
      */
     private static TransContext createContext(Collection<? extends Translatable> translatableCollection) {
-        final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>();
-        final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>();
+        final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>(2);
+        final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>(2);
         for (Translatable translatable : translatableCollection) {
             if (translatable == null) {
                 continue;
             }
             TransExecutor.collectKeys(translatable, codes, values);
         }
+        if (codes.isEmpty() && values.isEmpty()) {
+            return null;
+        }
 
-        final Map<TransResolver<?, ?>, Map<Object, Object>> forward = new IdentityHashMap<>();
-        final Map<TransResolver<?, ?>, Map<Object, Object>> reverse = new IdentityHashMap<>();
+        final Map<TransResolver<?, ?>, Map<Object, Object>> forward = new IdentityHashMap<>(codes.size());
+        final Map<TransResolver<?, ?>, Map<Object, Object>> reverse = new IdentityHashMap<>(values.size());
         codes.forEach((resolver, keys)
                 -> forward.put(resolver, resolve(resolver, keys, true)));
         values.forEach((resolver, keys)

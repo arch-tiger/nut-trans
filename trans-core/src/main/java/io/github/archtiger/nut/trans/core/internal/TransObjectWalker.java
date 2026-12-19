@@ -96,7 +96,7 @@ public final class TransObjectWalker {
      * @throws IllegalStateException 实例字段不可读
      */
     public List<Translatable> apply(Object root) {
-        final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>(1));
         final List<Translatable> found = new ArrayList<>();
         visit(root, visited, found, 0);
         return found;

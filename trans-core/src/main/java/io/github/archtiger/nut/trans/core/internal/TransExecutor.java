@@ -53,18 +53,31 @@ public final class TransExecutor {
         Objects.requireNonNull(translatable, "translatable is null");
         final TransExecutor executor = get(translatable.getClass());
         for (TransAction action : executor.actions) {
+            final TransResolver<?, ?> resolver = action.meta().resolver();
             if (action.forward()) {
                 final Object code = executor.accessors.get(action.originIndex(), translatable);
                 if (code != null) {
-                    forward.computeIfAbsent(action.meta().resolver(), ignored -> new HashSet<>()).add(code);
+                    keysOf(forward, resolver).add(code);
                 }
             } else {
                 final Object value = executor.accessors.get(action.targetIndex(), translatable);
                 if (value != null) {
-                    reverse.computeIfAbsent(action.meta().resolver(), ignored -> new HashSet<>()).add(value);
+                    keysOf(reverse, resolver).add(value);
                 }
             }
         }
+    }
+
+    /**
+     * 取解析器对应的聚合集合，缺省时新建；不用 computeIfAbsent，IdentityHashMap 未覆写它，默认实现会多一次探测。
+     */
+    private static Set<Object> keysOf(Map<TransResolver<?, ?>, Set<Object>> table, TransResolver<?, ?> resolver) {
+        Set<Object> keys = table.get(resolver);
+        if (keys == null) {
+            keys = new HashSet<>(4);
+            table.put(resolver, keys);
+        }
+        return keys;
     }
 
     /**
