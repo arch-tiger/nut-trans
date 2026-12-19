@@ -9,7 +9,8 @@ import java.util.*;
  * <p>
  * 执行方向由声明端（TransMeta / TransBinding）指定。单对象入口包装为单元素集合后统一走批量路径；
  * 批量路径分三步：执行器逐对象收集待解析键并按 resolver 合并 → 按方向批量解析建表 → 执行器消费上下文回填字段。
- * {@link #applyDeep(Object)} 先收集对象图再批量执行。
+ * {@link #applyDeep(Object)} 先收集对象图再批量执行。批量入口命名为 {@link #applyAll(Collection)} 而非重载，
+ * 因为同时实现 {@link Translatable} 与 {@code Collection<? extends Translatable>} 的类型会让两个重载无法区分。
  *
  * @author : LiXin
  * @date : 2026-12-11
@@ -31,12 +32,12 @@ public final class TransKit {
         if (root == null) {
             return;
         }
-        apply(TransObjectWalker.instance().apply(root));
+        applyAll(TransObjectWalker.instance().apply(root));
     }
 
     /**
      * 翻译当前对象，不解包容器，也不遍历嵌套字段；null 时零动作。
-     * 包装为单元素集合后委托 {@link #apply(Collection)}，与批量路径共用同一执行流程。
+     * 包装为单元素集合后委托 {@link #applyAll(Collection)}，与批量路径共用同一执行流程。
      *
      * @param instance 待翻译对象，null 时零动作
      * @throws IllegalStateException         字段不可读、不可写或声明非法
@@ -46,7 +47,7 @@ public final class TransKit {
         if (instance == null) {
             return;
         }
-        apply(Collections.singletonList(instance));
+        applyAll(Collections.singletonList(instance));
     }
 
     /**
@@ -58,7 +59,7 @@ public final class TransKit {
      * @throws IllegalStateException         字段不可读、不可写或声明非法
      * @throws UnsupportedOperationException REVERSE 策略下 resolver 未实现反向解析
      */
-    public static void apply(Collection<? extends Translatable> instances) {
+    public static void applyAll(Collection<? extends Translatable> instances) {
         if (instances == null || instances.isEmpty()) {
             return;
         }

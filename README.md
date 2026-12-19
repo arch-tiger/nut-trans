@@ -165,19 +165,19 @@ TransRegistry.register(Order.class, TransMeta.of(
 Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 ```
 
-### TransKit.apply / applyDeep
+### TransKit.apply / applyAll / applyDeep
 
 唯一的执行入口，执行期只按字段索引按策略读写，不反射、不查注册表；收集与回填共用的执行器计划由 `TransExecutor` 自持，深度遍历的字段访问计划由 `TransObjectWalker` 自持，`TransKit` 不持有缓存。
 
 ```java
 TransKit.apply(order);              // 只翻译当前 Order 对象
-TransKit.apply(orders);             // 批量翻译集合，一次任务共享执行上下文
+TransKit.applyAll(orders);          // 批量翻译集合，一次任务共享执行上下文
 TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 ```
 
 - `apply(Translatable)`：参数必须是 `Translatable`，包装为单元素集合后走批量路径，同样创建执行上下文；不解包容器，也不遍历嵌套字段；null 时零动作。
-- `apply(Collection<? extends Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分三步执行——先按解析器收集全部待解析键（FORWARD 码值与 REVERSE 译文分别归组），创建上下文时按方向各批量解析一次并锁定结果，最后逐对象回填字段；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复收集与回填；元素类型未注册翻译声明时不翻译、不抛异常；同一任务内只按本批开始前的字段值翻译，不基于本次写入结果再次翻译。
-- `applyDeep`：由 `TransObjectWalker` 收集对象图中的全部 `Translatable` 对象，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；收集完成后调用 `apply(Collection)` 批量翻译。收集阶段只发现不翻译，翻译阶段写出的对象不再进入本次收集。同一对象与同一容器在一次遍历中只处理一次，共享容器不重复解包；容器自身实现 `Translatable` 时（仅业务自定义的 `Map` / `Iterable` 可能），先收集容器自身再解包，其自身字段不参与下钻。
+- `applyAll(Collection<? extends Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分三步执行——先按解析器收集全部待解析键（FORWARD 码值与 REVERSE 译文分别归组），创建上下文时按方向各批量解析一次并锁定结果，最后逐对象回填字段；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复收集与回填；元素类型未注册翻译声明时不翻译、不抛异常；同一任务内只按本批开始前的字段值翻译，不基于本次写入结果再次翻译。批量入口不重载 `apply`，因为同时实现 `Translatable` 与 `Collection<? extends Translatable>` 的类型会让两个重载无法区分。
+- `applyDeep`：由 `TransObjectWalker` 收集对象图中的全部 `Translatable` 对象，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；收集完成后调用 `applyAll(Collection)` 批量翻译。收集阶段只发现不翻译，翻译阶段写出的对象不再进入本次收集。同一对象与同一容器在一次遍历中只处理一次，共享容器不重复解包；容器自身实现 `Translatable` 时（仅业务自定义的 `Map` / `Iterable` 可能），先收集容器自身再解包，其自身字段不参与下钻。
 - `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
 - `TransObjectWalker` 不按声明类型预剪枝；同一实例只收集一次，按 DFS 先序返回列表。遍历深度超过 1000 层时抛异常。
 - `TransExecutor`、`TransAction`、`TransObjectWalker` 不属于独立对外执行入口，外部通过 `TransKit` 执行。
@@ -191,7 +191,7 @@ TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 flowchart TD
     A1[TransKit.apply 单对象] --> S1[包装为单元素集合]
     S1 --> COL[阶段1 TransExecutor.collectKeys 逐实例收集<br/>复用执行计划、跳过 null<br/>产出按 resolver 分组、按方向分开的待解析键]
-    A2[TransKit.apply Collection] --> COL
+    A2[TransKit.applyAll Collection] --> COL
     A3[TransKit.applyDeep] --> W[TransObjectWalker 收集]
     W --> B{发现 Translatable 实例?}
     B -- 否 --> W
