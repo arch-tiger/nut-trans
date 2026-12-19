@@ -9,17 +9,16 @@ TransKit.apply(instance)
 └─ 包装为单元素集合 → TransKit.apply(collection)
 
 TransKit.apply(collection)
-└─ 阶段1 收集：TransExecutor.collect(collection, forward, reverse)
-   │  产出两组 Map<resolver, Set<键>>：FORWARD 码值、REVERSE 译文
-   │  └─ collect 跳过 null 元素，按类型取执行计划，按方向读 origin 或 target
-   ├─ 阶段2 TransContext.of(codes, values) 创建上下文   ← 一次任务一个上下文，返回即密封
-   │  ├─ collect 把两组键分别装入正向表与反向表（值先占位 null）
-   │  └─ resolve 遍历两张表的命名空间：正向一次 resolveAll、反向一次 reverseResolveAll
-   │     → putAll 写回同一张表（collect/resolve/lookup 均私有）
+└─ 阶段1 收集：TransExecutor.collect(instance, forward, reverse)
+   │  直接把待解析键并入两组聚合表 Map<resolver, Set<键>>：FORWARD 码值、REVERSE 译文
+   │  └─ 逐实例跳过 null，按类型取执行计划，按方向读 origin 或 target
+   ├─ 阶段2 TransKit.createContext 解析并建表                 ← 一次任务一个上下文，返回即密封
+   │  ├─ 每个解析器正向一次 resolveAll、反向一次 reverseResolveAll
+   │  └─ TransContext.of(forward, reverse) 只装载：不解析、不拷贝（lookup 私有）
    └─ 阶段3 只读回填：逐个 TransExecutor.get(type).apply(instance, context)
       └─ TransAction.apply(accessors, instance, context)
-         ├─ FORWARD：读 origin → context.get(resolver, code) → 写 target
-         └─ REVERSE：读 target → context.getReverse(resolver, value) → 写 origin
+         ├─ FORWARD：读 origin → context.getValueByKey(resolver, code) → 写 target
+         └─ REVERSE：读 target → context.getKeyByValue(resolver, value) → 写 origin
 
 首次遍历到某类型时 TransExecutor.get(type) 触发 build(type)，收集与回填共用这份计划：
 ├─ TransRegistry.get(type)
@@ -56,8 +55,8 @@ flowchart TD
 
     Kit -->|"apply(collection)"| L0{"集合 == null 或空?"}
     L0 -->|"是"| End0
-    L0 -->|"否"| Collect["阶段1：TransExecutor.collect(collection, forward, reverse)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin、REVERSE 读 target，各自产出待解析键"]
-    Collect --> Load["阶段2：TransContext.of(codes, values)<br/>创建上下文、装入正反两组键<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>返回即密封，只读"]
+    L0 -->|"否"| Collect["阶段1：TransExecutor.collect(instance, forward, reverse)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin、REVERSE 读 target，直接并入聚合表"]
+    Collect --> Load["阶段2：TransKit.createContext<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>TransContext.of(forward, reverse) 只装载<br/>返回即密封，只读"]
     Load --> Backfill["阶段3：只读回填，逐个 executor.apply(instance, context)<br/>跳过 null；FORWARD 查正向表、REVERSE 查反向表"]
     Backfill --> LEnd(["apply 返回"])
 
@@ -147,11 +146,11 @@ flowchart TD
 
 ## 5. 单个翻译动作
 
-收集由 `TransExecutor.collect` 按方向产出两组待解析键，`TransContext.of(codes, values)` 在创建上下文时装入并完成两个方向的批量解析，`TransAction` 只做查表写入。collect 不接触上下文，生产方与消费方只通过上下文传递信息。
+收集由 `TransExecutor.collect` 按方向把待解析键直接并入聚合表，`TransKit.createContext` 对每个解析器各批量解析一次后由 `TransContext.of(forward, reverse)` 装载，`TransAction` 只做查表写入。collect 不接触上下文，生产方与消费方只通过上下文传递信息。
 
 ```mermaid
 flowchart TD
-    Collect["TransExecutor.collect(collection, forward, reverse)"] --> Inst["遍历集合，跳过 null 元素"]
+    Collect["TransExecutor.collect(instance, forward, reverse)"] --> Inst["逐个实例，跳过 null 元素"]
     Inst --> Each["按类型取执行计划，遍历全部动作"]
     Each --> Policy{"action.forward()"}
     Policy -->|"是"| CRead["按 originIndex 读码值"]
@@ -162,7 +161,7 @@ flowchart TD
     VNull -->|"是"| CSkip
     CNull -->|"否"| Register["并入 Map&lt;resolver, Set&lt;code&gt;&gt;"]
     VNull -->|"否"| RegisterRev["并入 Map&lt;resolver, Set&lt;value&gt;&gt;"]
-    Register --> Load["TransKit 调 TransContext.of(codes, values)<br/>创建、装入并分方向批量解析"]
+    Register --> Load["TransKit.createContext 对每个 resolver 分方向批量解析<br/>再交 TransContext.of(forward, reverse) 装载"]
     RegisterRev --> Load
 
     Apply["TransAction.apply(accessors, instance, context)"] --> APolicy{"meta.policy()"}
@@ -179,7 +178,7 @@ flowchart TD
     Reverse --> OWrite["将反向表的值写入 originIndex<br/>未命中写入 null"]
 ```
 
-批量解析在 `TransContext.of(codes, values)` 内完成：命名空间即解析器实例，构造时对正向表每个命名空间调用一次 `resolveAll`、对反向表每个命名空间调用一次 `reverseResolveAll`，结果写回同一张表（正向「码值 → 译文」，反向「译文 → 码值」）。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。上下文因此认识 `TransResolver`（根包依赖 `resolver` 包），但不认识策略。`of` 返回后上下文密封：装载、解析与内部集合全部私有，对外只剩取值与关闭，回填阶段无法再改动结果。
+批量解析在 `TransKit.createContext` 内完成：对每个解析器正向调用一次 `resolveAll`、反向调用一次 `reverseResolveAll`，结果表按解析器实例放进 `forward`/`reverse`，再交给 `TransContext.of(forward, reverse)` 装载——`of` 不解析、不拷贝。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。上下文因此只在类型上依赖 `TransResolver`（作为命名空间），不调用其方法、也不认识策略。`of` 返回后上下文密封：装载、解析与内部集合全部私有，对外只剩取值与关闭，回填阶段无法再改动结果。
 
 两个方向的解析输入都来自任务内的工作集，回填期不访问解析器：FORWARD 查 `get`，REVERSE 查 `getReverse`。未实现 `reverseResolveAll` 的解析器在构造期抛 `UnsupportedOperationException`，因早于任何写入，不会留下部分写入。
 
@@ -194,7 +193,7 @@ flowchart TD
 | 字段穿透计划 | `TransObjectWalker.PLANS`，按运行时类保存，首次处理该类时构建，不失效 |
 | 可穿透判定 | `TransObjectWalker.DESCENDABLE`，按运行时类保存，首次判定后不变 |
 | 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，调用结束随栈回收，不跨调用复用 |
-| 执行上下文 | `TransContext.of(codes, values)` 在 `TransKit.apply(Collection)` 内、阶段1 收集之后创建，一次任务一个实例，构造时装入正反两组键并完成分方向批量解析，返回后只读；正反两张结果表由 try-with-resources 的 `close()` 显式清空；解析器接口不接收它 |
+| 执行上下文 | `TransKit.createContext` 在 `TransKit.apply(Collection)` 内、阶段1 收集之后创建：先对每个解析器分方向各批量解析一次，再由 `TransContext.of(forward, reverse)` 装载；一次任务一个实例，返回后只读；`close()` 只丢弃对两张结果表的引用，不清理解析器返回的表；解析器接口不接收它 |
 | 数组元素判定 | `TransObjectWalker.OPAQUE_ARRAY_COMPONENTS`，按数组运行时类缓存，首次判定后不变 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |
 

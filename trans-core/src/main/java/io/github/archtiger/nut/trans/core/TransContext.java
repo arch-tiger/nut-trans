@@ -18,14 +18,12 @@ import java.util.UUID;
  */
 public final class TransContext implements AutoCloseable {
 
-    private final String contextId;
     private final Map<TransResolver<?, ?>, Map<Object, Object>> forward;
     private final Map<TransResolver<?, ?>, Map<Object, Object>> reverse;
+    private String contextId;
 
-    private TransContext(String contextId,
-                         Map<TransResolver<?, ?>, Map<Object, Object>> forward,
+    private TransContext(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
                          Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
-        this.contextId = contextId;
         this.forward = forward;
         this.reverse = reverse;
     }
@@ -40,14 +38,16 @@ public final class TransContext implements AutoCloseable {
      */
     public static TransContext of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
                                   Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
-        return new TransContext(
-                UUID.randomUUID().toString(),
-                forward,
-                reverse
-        );
+        return new TransContext(forward, reverse);
     }
 
+    /**
+     * 返回本次任务的唯一标识；首次调用时生成并缓存，任务内多次调用返回同一值。
+     */
     public String contextId() {
+        if (contextId == null) {
+            contextId = UUID.randomUUID().toString();
+        }
         return contextId;
     }
 

@@ -1,6 +1,5 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.support.model.TransResolverData;
 import io.github.archtiger.nut.trans.core.support.utils.TransObjectWalker;
 
 import java.util.*;
@@ -87,9 +86,7 @@ public final class TransKit {
             if (translatable == null) {
                 continue;
             }
-            final TransResolverData transResolverData = TransExecutor.collect(translatable);
-            mergeKeys(transResolverData.forward(), codes);
-            mergeKeys(transResolverData.reverse(), values);
+            TransExecutor.collect(translatable, codes, values);
         }
 
         final Map<TransResolver<?, ?>, Map<Object, Object>> forward = new IdentityHashMap<>();
@@ -114,15 +111,6 @@ public final class TransKit {
                 ? ((TransResolver) resolver).resolveAll(keys)
                 : ((TransResolver) resolver).reverseResolveAll(keys);
         return resolved == null ? Map.of() : resolved;
-    }
-
-    /**
-     * 按 resolver 并集合并待解析键：同一 resolver 已存在时只做集合追加，不覆盖先前收集的键。
-     */
-    private static void mergeKeys(Map<TransResolver<?, ?>, Set<Object>> source,
-                                  Map<TransResolver<?, ?>, Set<Object>> target) {
-        source.forEach((resolver, keys) ->
-                target.computeIfAbsent(resolver, r -> new HashSet<>()).addAll(keys));
     }
 
 }

@@ -87,16 +87,16 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 ### TransContext
 
-翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它按解析器分组保存正/反两张解析结果表：收集方产出按命名空间分组、按方向分开的待解析键，由 `TransContext.of(codes, values)` 在创建时装入，FORWARD 侧每个解析器调一次 `resolveAll`、REVERSE 侧调一次 `reverseResolveAll`，结果分别写入「码值 → 译文」与「译文 → 码值」两张表；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
+翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它按解析器分组保存正/反两张解析结果表：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TransKit` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果再交由 `TransContext.of(forward, reverse)` 装载——`of` 只持有入参，不解析也不拷贝；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
 
-- 对外只有 `of`、`contextId`、`get`、`getReverse`、`close`；装载、解析与内部集合都不对外暴露。
-- `contextId()`：返回本次任务的唯一标识。
-- `get(namespace, key)`：正向取值，码值 → 译文，未命中返回 null。
-- `getReverse(namespace, value)`：反向取值，译文 → 码值，未命中返回 null。
+- 对外只有 `of`、`contextId`、`getValueByKey`、`getKeyByValue`、`close`；装载、解析与内部集合都不对外暴露。
+- `contextId()`：返回本次任务的唯一标识，首次调用时生成并在任务内保持不变。
+- `getValueByKey(namespace, code)`：正向取值，码值 → 译文，未命中返回 null。
+- `getKeyByValue(namespace, value)`：反向取值，译文 → 码值，未命中返回 null。
 - 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在每个方向上只批量解析一次。
-- 解析在上下文构造时完成、早于任何字段写入：解析器抛异常时本次任务零写入。
-- REVERSE 同样在构造时批量解析，回填查反向表写码值字段，不再逐条回源。
-- 上下文非线程安全，任务内单线程使用；执行结束（含异常）时由框架显式清空，使批量结果尽早可回收。
+- 解析在创建上下文的过程中完成、早于任何字段写入：解析器抛异常时本次任务零写入。
+- REVERSE 同样批量解析，回填查反向表写码值字段，不再逐条回源。
+- 上下文非线程安全，任务内单线程使用；执行结束（含异常）时由框架丢弃对结果表的引用，使批量结果尽早可回收，解析器返回的表不被清理。
 - `TransContext` 实现 `AutoCloseable`，由框架在任务结束时关闭；业务代码不要关闭或复用，关闭后上下文不可再用。
 
 ### Dict<K, V>
@@ -199,12 +199,12 @@ flowchart TD
     B -- 是 --> L[加入返回列表]
     L --> W
     W -->|收集完成| COL
-    COL --> LOAD[阶段2 TransContext.of(codes, values)<br/>创建上下文、装入正反待解析键<br/>每方向每 resolver 一次批量解析<br/>返回即密封]
+    COL --> LOAD[阶段2 TransKit.createContext<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>TransContext.of(forward, reverse) 只装载<br/>返回即密封]
     LOAD --> AP[阶段3 只读回填<br/>FORWARD 查正向表<br/>REVERSE 查反向表]
     AP --> Z[结束]
 ```
 
-执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出正/反两组待解析键、由 `TransContext.of(codes, values)` 在创建上下文时按方向批量解析，返回即密封；回填阶段只读两张表写字段，生产方与消费方只通过上下文传递信息。
+执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集把待解析键直接并入正/反两组聚合表，由 `TransKit.createContext` 按方向批量解析后交给 `TransContext.of(forward, reverse)` 装载，返回即密封；回填阶段只读两张表写字段，生产方与消费方只通过上下文传递信息。
 
 `apply(Translatable)` 包装为单元素集合后走同一三阶段；`applyDeep` 先收集完整对象图，再按收集顺序批量执行，翻译阶段写出的对象不进入本次收集。
 
