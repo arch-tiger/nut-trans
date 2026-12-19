@@ -22,9 +22,9 @@ import java.util.*;
 public final class TransObjectWalker {
 
     /**
-     * 收集器实例；无状态，字段计划由类级缓存维护。
+     * 收集器实例；无状态，字段计划由类级缓存维护，外部经 {@link #instance()} 取用。
      */
-    public static final TransObjectWalker INSTANCE = new TransObjectWalker();
+    private static final TransObjectWalker INSTANCE = new TransObjectWalker();
 
     private static final FieldTraversalPlan NO_EDGES = new FieldTraversalPlan(null, new int[0]);
 
@@ -75,6 +75,13 @@ public final class TransObjectWalker {
     };
 
     private TransObjectWalker() {
+    }
+
+    /**
+     * 返回收集器实例；无状态，可跨调用复用。
+     */
+    public static TransObjectWalker instance() {
+        return INSTANCE;
     }
 
     /**
