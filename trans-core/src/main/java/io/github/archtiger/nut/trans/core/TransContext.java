@@ -30,12 +30,14 @@ public final class TransContext implements AutoCloseable {
      * 由已解析的正/反结果表创建上下文，本方法不再触发解析、也不拷贝入参：
      * forward 为「解析器 → 码值 → 译文」，reverse 为「解析器 → 译文 → 码值」。
      * 命名空间即解析器实例，按身份区分（入参需为身份语义的 Map）；表内键按 equals 区分。
+     * <p>
+     * 包内可见：只由 {@code TransKit} 在任务内调用，不对外暴露装载入口。
      *
      * @param forward 正向解析结果表：解析器 → 码值 → 译文
      * @param reverse 反向解析结果表：解析器 → 译文 → 码值
      */
-    public static TransContext of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
-                                  Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
+    static TransContext of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
+                           Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
         return new TransContext(forward, reverse);
     }
 

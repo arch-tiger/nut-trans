@@ -37,7 +37,7 @@ public record TransAction(
 
     /**
      * 回填阶段：FORWARD 从正向快照取译文写入 target；REVERSE 从反向快照取码值写入 origin。
-     * 输入值为 null 时跳过；解析结果为 null 时写入 null。
+     * 输入值为 null 时跳过；解析结果为 null（含未命中）时不写，保留字段原值。
      *
      * @throws IllegalStateException 字段写入失败，异常信息带字段名
      */
@@ -47,15 +47,21 @@ public record TransAction(
             if (code == null) {
                 return;
             }
-            write(accessors, targetIndex, instance,
-                    context.getValueByKey(meta.resolver(), code), meta.targetName());
+            final Object translated = context.getValueByKey(meta.resolver(), code);
+            if (translated == null) {
+                return;
+            }
+            write(accessors, targetIndex, instance, translated, meta.targetName());
         } else {
             final Object value = accessors.get(targetIndex, instance);
             if (value == null) {
                 return;
             }
-            write(accessors, originIndex, instance,
-                    context.getKeyByValue(meta.resolver(), value), meta.originName());
+            final Object code = context.getKeyByValue(meta.resolver(), value);
+            if (code == null) {
+                return;
+            }
+            write(accessors, originIndex, instance, code, meta.originName());
         }
     }
 

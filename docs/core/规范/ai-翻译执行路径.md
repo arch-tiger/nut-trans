@@ -173,13 +173,13 @@ flowchart TD
     ORead --> ONull{"code == null?"}
     ONull -->|"是"| Skip["跳过：不查表、不写入"]
     ONull -->|"否"| Lookup["context.get(resolver, code)"]
-    Lookup --> TWrite["将正向表的值写入 targetIndex<br/>未命中写入 null"]
+    Lookup --> TWrite["将正向表的值写入 targetIndex<br/>未命中不写入，保留原值"]
 
     APolicy -->|"REVERSE"| TRead["读取 targetIndex"]
     TRead --> TNull{"value == null?"}
     TNull -->|"是"| Skip
     TNull -->|"否"| Reverse["context.getReverse(resolver, value)"]
-    Reverse --> OWrite["将反向表的值写入 originIndex<br/>未命中写入 null"]
+    Reverse --> OWrite["将反向表的值写入 originIndex<br/>未命中不写入，保留原值"]
 ```
 
 批量解析在 `TransKit.createContext` 内完成：对每个解析器正向调用一次 `resolveAll`、反向调用一次 `reverseResolveAll`，结果表按解析器实例放进 `forward`/`reverse`，再交给 `TransContext.of(forward, reverse)` 装载——`of` 不解析、不拷贝。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。上下文因此只在类型上依赖 `TransResolver`（作为命名空间），不调用其方法、也不认识策略。`of` 返回后上下文密封：装载、解析与内部集合全部私有，对外只剩取值与关闭，回填阶段无法再改动结果。
