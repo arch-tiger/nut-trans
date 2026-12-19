@@ -87,14 +87,16 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 ### TransContext
 
-翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它是命名空间键值缓存，并承担本次任务的批量解析：收集方产出按命名空间分组的码值，由 `TransContext.of(collected)` 在创建时装入，随即对每个解析器调用一次 `resolveAll`，结果作为任务快照；回填时只查快照、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。解析器接口不接收上下文，业务代码不直接调用上下文方法。
+翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它是命名空间键值缓存，并承担本次任务的批量解析：收集方产出按命名空间分组的码值，由 `TransContext.of(collected)` 在创建时装入，随即对每个解析器调用一次 `resolveAll`，结果作为任务快照；回填时只查快照、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
 
+- 对外只有 `of`、`contextId`、`get`、`close`；装载、解析与内部集合都不对外暴露。
 - `contextId()`：返回本次任务的唯一标识。
+- `get(namespace, key)`：按命名空间与键取译文，未命中返回 null；构造完成后这是唯一的取值入口。
 - 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在一批中只批量解析一次。
 - 解析在上下文构造时完成、早于任何字段写入：解析器抛异常时本次任务零写入。
-- REVERSE 不参与预取，回填时逐条调用 `reverseResolveOne`。
+- REVERSE 不参与批量解析，回填时逐条调用 `reverseResolveOne`。
 - 上下文非线程安全，任务内单线程使用；执行结束（含异常）时由框架显式清空，使批量结果尽早可回收。
-- `TransContext` 实现 `AutoCloseable`，由框架在任务结束时关闭；业务代码不要关闭或复用。
+- `TransContext` 实现 `AutoCloseable`，由框架在任务结束时关闭；业务代码不要关闭或复用，关闭后上下文不可再用。
 
 ### Dict<K, V>
 
@@ -196,12 +198,12 @@ flowchart TD
     B -- 是 --> L[加入返回列表]
     L --> W
     W -->|收集完成| COL
-    COL --> LOAD[阶段2 TransContext.of(collected)<br/>创建上下文、装入码值<br/>每个 resolver 一次 resolveAll 写入快照]
-    LOAD --> AP[阶段3 逐个 executor.apply<br/>FORWARD 查快照回填<br/>REVERSE 逐条 reverseResolveOne]
+    COL --> LOAD[阶段2 TransContext.of(collected)<br/>创建上下文、装入码值<br/>每个 resolver 一次 resolveAll 写快照<br/>返回即密封]
+    LOAD --> AP[阶段3 只读回填<br/>FORWARD 查快照回填<br/>REVERSE 逐条 reverseResolveOne]
     AP --> Z[结束]
 ```
 
-执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出码值、由 `TransContext.of(collected)` 在创建上下文时装入并完成批量解析写快照，回填阶段查快照写字段；生产方与消费方只通过上下文传递信息。
+执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出码值、由 `TransContext.of(collected)` 在创建上下文时装入并完成批量解析写快照，返回即密封；回填阶段只读快照写字段，生产方与消费方只通过上下文传递信息。
 
 `apply(Translatable)` 包装为单元素集合后走同一三阶段；`applyDeep` 先收集完整对象图，再按收集顺序批量执行，翻译阶段写出的对象不进入本次收集。
 

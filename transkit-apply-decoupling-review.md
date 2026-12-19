@@ -62,7 +62,7 @@
 final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 ```
 
-命名空间的领域语义只存活在这个未检查强转里，没有编译期约束，也没有类型化的收窄。README 第 90 行"业务代码不直接调用上下文方法"同样只能靠约定——`TransContext` 的 `load/putAll/get/namespaces/keysOf` 全部 public（[TransContext.java#L39-L80](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransContext.java#L39-L80)）。
+命名空间的领域语义只存活在这个未检查强转里，没有编译期约束，也没有类型化的收窄。README 第 90 行"业务代码不直接调用上下文方法"评审时只能靠约定——当时 `TransContext` 的 `load/putAll/get/namespaces/keysOf` 全部 public（[TransContext.java#L39-L80](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransContext.java#L39-L80)）；现已收口为 `of`/`contextId`/`get`/`close`，其余私有。
 
 判定：是，执行期存在服务定位器式隐式查找；调用方不需要写装配代码，但**必须感知装配顺序与完整性**，这与 README 第 46-49 行"core 只提供能力、不负责装配"的分工自洽，却与"门面唯一入口、调用方无需感知内部"的直觉不符。
 
@@ -118,7 +118,7 @@ final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 
 - `TransExecutor.collect(Collection<Translatable>)` 与 `get(Class<? extends Translatable>)` 是 public，且 `get` 内部对入参做强转（[TransExecutor.java#L23-L25](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L23-L25)）；`apply(Translatable, TransContext)` 也 public（[#L62](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L62)）。README 第 180 行说它们"不属于独立对外执行入口"，只能靠文档约束，可见性没有兜住。
 - `TransResolver` 接口同时是**能力接口**（`resolveAll` / `resolveOne`）和**服务定位器**（静态 `of` / `register`，[TransResolver.java#L24-L38](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/resolver/TransResolver.java#L24-L38)）。实现类被迫与全局缓存同生共死，无法做到"一个任务一套解析器实例"。
-- `TransContext` 的写接口（`load` / `putAll`）对包外公开，README 第 90 行"业务代码不直接调用"无机制保障。
+- `TransContext` 的写接口评审时（`load` / `putAll`）对包外公开，与 README 第 90 行"业务代码不直接调用"冲突；现已全部降为私有，公开面剩 `of`/`contextId`/`get`/`close`。
 - `TransExecutor` 存在隐式不变量 `accessors == null ⇔ actions.length == 0`（[TransExecutor.java#L78](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L78) 与 `collect` 第 49 行直接使用 `accessors`），靠构造路径保证，没有类型保证。
 
 判定：扩展点是"名义齐全、实质单一"。`resolver` 可替换但来源全局；`policy` / `executor` / `context` 是封闭实现；`dict` 退化为枚举专用捷径。
@@ -128,7 +128,7 @@ final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 **做对的部分：**
 
 - 上下文一次调用一个实例，`finally` 显式释放（[TransKit.java#L69-L81](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L69-L81)），含异常路径；
-- 上下文非线程安全已被 javadoc 与 README 第 96 行明确声明（[TransContext.java#L10](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransContext.java#L10)），任务内单线程使用，`namespaces()` 遍历与 `putAll` 写的是两个不同 Map，无 CME 风险；
+- 上下文非线程安全已被 javadoc 与 README 第 96 行明确声明（[TransContext.java#L10](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransContext.java#L10)），任务内单线程使用，`pending.keySet()` 遍历与 `snapshots` 写入是两个不同 Map，无 CME 风险；
 - 执行器与动作构建后不可变（`final` 字段 + record），`ClassValue` 保证单次构建与安全发布。
 
 **未声明的隐含约束（按风险排序）：**
