@@ -1,8 +1,8 @@
-package io.github.archtiger.nut.trans.core.executor;
+package io.github.archtiger.nut.trans.core.support.model;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.core.TransContext;
-import io.github.archtiger.nut.trans.core.support.model.TransMeta;
+import io.github.archtiger.nut.trans.core.TransExecutor;
 import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 
@@ -18,20 +18,20 @@ import java.util.Objects;
  * @author : LiXin
  * @date : 2026/12/11
  */
-record TransAction(
+public record TransAction(
         int originIndex,
         int targetIndex,
         TransMeta<?, ?> meta
 ) {
 
-    TransAction {
+    public TransAction {
         Objects.requireNonNull(meta, "meta must not be null");
     }
 
     /**
      * 解析方向是否为正向：FORWARD 查正向表回填，REVERSE 查反向表回填。
      */
-    boolean forward() {
+    public boolean forward() {
         return meta.policy() == TransPolicy.FORWARD;
     }
 
@@ -39,7 +39,7 @@ record TransAction(
      * 回填阶段：FORWARD 从正向快照取译文写入 target；REVERSE 从反向快照取码值写入 origin。
      * 输入值为 null 时跳过；解析结果为 null 时写入 null。
      */
-    void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
+    public void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
         if (forward()) {
             final Object code = accessors.get(originIndex, instance);
             if (code == null) {

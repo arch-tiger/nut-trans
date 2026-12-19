@@ -1,7 +1,5 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.resolver.TransResolver;
-
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;

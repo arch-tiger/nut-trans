@@ -1,9 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.executor.TransExecutor;
-import io.github.archtiger.nut.trans.core.resolver.TransResolver;
 import io.github.archtiger.nut.trans.core.support.model.TransResolverData;
-import io.github.archtiger.nut.trans.core.walker.TransObjectWalker;
+import io.github.archtiger.nut.trans.core.support.utils.TransObjectWalker;
 
 import java.util.*;
 

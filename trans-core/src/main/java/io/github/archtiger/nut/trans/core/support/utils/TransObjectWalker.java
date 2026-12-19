@@ -1,4 +1,4 @@
-package io.github.archtiger.nut.trans.core.walker;
+package io.github.archtiger.nut.trans.core.support.utils;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.core.Translatable;
