@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TC-EXEC-020 ~ 028：对象图深度遍历。
+ * TC-EXEC-020 ~ 028、031：对象图深度遍历。
  */
 class TransObjectWalkerTest {
 
@@ -82,6 +82,10 @@ class TransObjectWalkerTest {
         BigDecimal amount = BigDecimal.ONE;
         Status status = Status.PAID;
         Item item = new Item();
+    }
+
+    public static class ObjectHolder {
+        Object payload = new Item();
     }
 
     @BeforeAll
@@ -192,5 +196,14 @@ class TransObjectWalkerTest {
 
         assertEquals("已支付", holder.item.text);
         assertEquals("x", holder.text);
+    }
+
+    @Test
+    void objectDeclaredField_stillTraversed() {
+        final ObjectHolder holder = new ObjectHolder();
+
+        TransKit.applyDeep(holder);
+
+        assertEquals("已支付", ((Item) holder.payload).text);
     }
 }

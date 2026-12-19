@@ -77,7 +77,7 @@ flowchart TD
     VIterable --> Visit
     VOptional --> Visit
 
-    VKind -->|"JDK 标量"| Skip["DESCENDABLE 为 false，返回"]
+    VKind -->|"JDK 标量"| Skip["KIND 判定为 SCALAR，返回"]
     VKind -->|"其他对象"| Walk["walk(instance, visited, found, depth)"]
     Walk --> Seen{"visited.add(instance)"}
     Seen -->|"false"| VReturn
@@ -96,7 +96,7 @@ flowchart TD
 
 去重集合在每次 `walker.apply` 内独立创建，不跨调用复用；`walk` 与容器分支都按对象身份去重（含数组、Map、Iterable），不使用业务对象的 `equals` / `hashCode`。容器在拆值前写入该集合，同一容器被多处引用时只解包一次，自引用容器第二次进入即返回。`visit` 按递归深度计数，超过 `MAX_DEPTH = 1000` 时抛 `IllegalStateException`；该阈值只防栈溢出，正常业务图不触及。
 
-`visit` 在容器分发之后、`walk` 之前按运行时类查 `DESCENDABLE`：基本类型及 `java.` / `javax.` / `jakarta.` 命名空间的类型直接返回，不进入去重、`instanceof Translatable` 判定与字段计划查询。该判定与 `buildPlan` 开头共用，按类用 `ClassValue` 缓存。数组元素沿维度下钻到叶子后，若为基本类型或 JDK final 非容器类型则整支跳过，其余逐个 `Array.get` 解包。
+`visit` 按运行时类查 `KIND` 一次得到分发类别（数组 / Map / Iterable / Optional / 对象 / 标量），不再逐值做接口 `instanceof`：标量直接返回，不进入去重、`instanceof Translatable` 判定与字段计划查询。数组元素沿维度下钻到叶子后，若为基本类型或 JDK final 非容器类型则整支跳过，其余逐个 `Array.get` 解包。字段计划同样跳过声明类型可证明不可承载的字段（基本类型、JDK final 非容器类型），`Object`、接口与非 final 类型照常穿透。
 
 收集列表按 DFS 先序排列，同一实例只出现一次；`TransKit.applyAll(collection)` 按该顺序分三阶段处理，元素为 null 时跳过，同一元素重复出现会重复收集与回填。
 
