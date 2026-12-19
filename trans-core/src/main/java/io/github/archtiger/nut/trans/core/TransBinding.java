@@ -24,7 +24,7 @@ public @interface TransBinding {
     String into();
 
     /**
-     * 翻译器实现类。FORWARD 时调 resolveOne，REVERSE 时调 reverseResolveOne。
+     * 翻译器实现类。FORWARD 批量预取调 resolveAll，REVERSE 批量预取调 reverseResolveAll。
      */
     Class<? extends TransResolver<?, ?>> resolver();
 

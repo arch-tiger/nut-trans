@@ -22,7 +22,7 @@ public record TransMeta<K, V>(
         String originName,
         // 配对的目标字段名，FORWARD 时写入译文，REVERSE 时从中读译文。
         String targetName,
-        // 翻译器，FORWARD 调 resolveOne，REVERSE 调 reverseResolveOne。
+        // 翻译器，FORWARD 批量预取调 resolveAll，REVERSE 批量预取调 reverseResolveAll。
         TransResolver<K, V> resolver,
         // 执行策略，默认 FORWARD。
         TransPolicy policy

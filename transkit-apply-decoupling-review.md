@@ -32,7 +32,7 @@
 
 | 位置 | 依赖 | 性质 |
 | :--- | :--- | :--- |
-| [TransKit.java#L69](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L69) | `TransContext.of(collected)` | 具体 `final` 类，无接口；无法替换为自定义上下文 |
+| [TransKit.java#L70](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L70) | `TransContext.of(codes, values)` | 具体 `final` 类，无接口；无法替换为自定义上下文 |
 | [TransKit.java#L71](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L71) | `TransExecutor.collect(...)` | 静态方法，绑定具体执行器 |
 | [TransKit.java#L77](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L77) | `TransExecutor.get(type).apply(...)` | 静态服务定位 + 逐元素分发 |
 | [TransKit.java#L38](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransKit.java#L38) | `TransObjectWalker.instance()` | 单例访问器（实例字段 private，[TransObjectWalker.java#L27](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/walker/TransObjectWalker.java#L27)） |
@@ -78,7 +78,7 @@ final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 
 1. 任务生命周期（建上下文、`finally` 释放）；
 2. 阶段编排（收集 → 上下文构造（含批量解析）→ 回填）；
-3. 预取实现——**评审后已迁入 `TransContext.of`**（遍历命名空间、调 `resolveAll`、写快照），门面不再承担，但该职责仍是领域语义，只是换了归属。
+3. 预取实现——**评审后已迁入 `TransContext.of`**（遍历正/反两张表的命名空间、分别调 `resolveAll` / `reverseResolveAll`、写回同一张表），门面不再承担，但该职责仍是领域语义，只是换了归属。
 
 `TransAction` 的类注释原先写着"码值收集与预取由**预取器**负责"（[TransAction.java#L17](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransAction.java#L17)），而库里从未存在独立的"预取器"类型；评审时它是门面私有方法 `prefetch`，现随本次调整迁入 `TransContext#resolve`。文档承诺的组件始终没有落地，只是搬运了实现位置。
 
@@ -118,7 +118,7 @@ final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 
 - `TransExecutor.collect(Collection<Translatable>)` 与 `get(Class<? extends Translatable>)` 是 public，且 `get` 内部对入参做强转（[TransExecutor.java#L23-L25](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L23-L25)）；`apply(Translatable, TransContext)` 也 public（[#L62](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L62)）。README 第 180 行说它们"不属于独立对外执行入口"，只能靠文档约束，可见性没有兜住。
 - `TransResolver` 接口同时是**能力接口**（`resolveAll` / `resolveOne`）和**服务定位器**（静态 `of` / `register`，[TransResolver.java#L24-L38](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/resolver/TransResolver.java#L24-L38)）。实现类被迫与全局缓存同生共死，无法做到"一个任务一套解析器实例"。
-- `TransContext` 的写接口评审时（`load` / `putAll`）对包外公开，与 README 第 90 行"业务代码不直接调用"冲突；现已全部降为私有，公开面剩 `of`/`contextId`/`get`/`close`。
+- `TransContext` 的写接口评审时（`load` / `putAll` / `keysOf` / `namespaces`）对包外公开，与 README 第 90 行"业务代码不直接调用"冲突；现已全部降为私有，公开面剩 `of`/`contextId`/`get`/`getReverse`/`close`。
 - `TransExecutor` 存在隐式不变量 `accessors == null ⇔ actions.length == 0`（[TransExecutor.java#L78](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L78) 与 `collect` 第 49 行直接使用 `accessors`），靠构造路径保证，没有类型保证。
 
 判定：扩展点是"名义齐全、实质单一"。`resolver` 可替换但来源全局；`policy` / `executor` / `context` 是封闭实现；`dict` 退化为枚举专用捷径。
@@ -141,7 +141,7 @@ final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 附带两点并发-可见性瑕疵（不构成 bug，但削弱一致性）：
 
 - `TransRegistry.get` 返回的是 `ConcurrentHashMap` 的 **live 视图**而非快照（[TransRegistry.java#L39-L41](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransRegistry.java#L39-L41)），执行器构建与并发注册交错时，动作集取决于遍历时刻；
-- `REVERSE` 路径逐条 `reverseResolveOne`（[TransAction.java#L57](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransAction.java#L57)），默认实现又退化为单元素 `singleton` + `reverseResolveAll`（[TransResolver.java#L55-L65](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/resolver/TransResolver.java#L55-L65)）——每元素一次 Map 分配、一次查找，与 FORWARD 的批量预取不对称，是"策略混在动作里"的连带性能代价。
+- ~~`REVERSE` 路径逐条 `reverseResolveOne`~~：评审时为每元素一次 `singleton` + `reverseResolveAll`，与 FORWARD 的批量预取不对称。现 `TransContext` 持有正/反两张结果表，`collect` 同时抽取 REVERSE 的译文，构造时按方向各批量解析一次，回填只查表，不对称已消除。
 
 判定：任务级生命周期管理合格；跨任务共享部分（解析器实例、类型缓存）没有任何并发契约。
 
@@ -167,7 +167,10 @@ public static void apply(Collection<? extends Translatable> source) {
     if (instances.isEmpty()) {
         return;
     }
-    try (TransContext context = TransContext.of(TransExecutor.collect(instances))) {
+    final Map<Object, Set<Object>> codes = new IdentityHashMap<>();
+    final Map<Object, Set<Object>> values = new IdentityHashMap<>();
+    TransExecutor.collect(instances, codes, values);
+    try (TransContext context = TransContext.of(codes, values)) {
         for (Translatable instance : instances) {
             TransExecutor.get(instance.getClass()).apply(instance, context);
         }

@@ -34,11 +34,12 @@ public final class TransExecutor {
     }
 
     /**
-     * 收集阶段：遍历集合，复用各实例类型的执行计划，产出按 resolver 分组的 FORWARD 码值；
+     * 收集阶段：遍历集合，复用各实例类型的执行计划，按方向产出按 resolver 分组的待解析键；
      * 跳过 null 元素，不解析、不写字段、不接触上下文。命名空间按实例身份区分，键去重且保留迭代顺序。
      */
-    public static Map<Object, Set<Object>> collect(Collection<Translatable> instances) {
-        final Map<Object, Set<Object>> data = new IdentityHashMap<>();
+    public static void collect(Collection<Translatable> instances,
+                               Map<Object, Set<Object>> forward,
+                               Map<Object, Set<Object>> reverse) {
         for (Translatable instance : instances) {
             if (instance == null) {
                 continue;
@@ -48,12 +49,16 @@ public final class TransExecutor {
                 if (action.forward()) {
                     final Object code = executor.accessors.get(action.originIndex(), instance);
                     if (code != null) {
-                        data.computeIfAbsent(action.meta().resolver(), ignored -> new LinkedHashSet<>()).add(code);
+                        forward.computeIfAbsent(action.meta().resolver(), ignored -> new LinkedHashSet<>()).add(code);
+                    }
+                } else {
+                    final Object value = executor.accessors.get(action.targetIndex(), instance);
+                    if (value != null) {
+                        reverse.computeIfAbsent(action.meta().resolver(), ignored -> new LinkedHashSet<>()).add(value);
                     }
                 }
             }
         }
-        return data;
     }
 
     /**
