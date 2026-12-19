@@ -2,7 +2,7 @@ package io.github.archtiger.nut.trans.core.executor;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.core.TransContext;
-import io.github.archtiger.nut.trans.core.TransMeta;
+import io.github.archtiger.nut.trans.core.support.model.TransMeta;
 import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 
@@ -39,20 +39,19 @@ record TransAction(
      * 回填阶段：FORWARD 从正向快照取译文写入 target；REVERSE 从反向快照取码值写入 origin。
      * 输入值为 null 时跳过；解析结果为 null 时写入 null。
      */
-    @SuppressWarnings("unchecked")
     void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
         if (forward()) {
             final Object code = accessors.get(originIndex, instance);
             if (code == null) {
                 return;
             }
-            accessors.set(targetIndex, instance, context.get(meta.resolver(), code));
+            accessors.set(targetIndex, instance, context.getValueByKey(meta.resolver(), code));
         } else {
             final Object value = accessors.get(targetIndex, instance);
             if (value == null) {
                 return;
             }
-            accessors.set(originIndex, instance, context.getReverse(meta.resolver(), value));
+            accessors.set(originIndex, instance, context.getKeyByValue(meta.resolver(), value));
         }
     }
 }

@@ -1,7 +1,9 @@
-package io.github.archtiger.nut.trans.core;
+package io.github.archtiger.nut.trans.core.support.model;
 
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
+import io.github.archtiger.nut.trans.core.TransBinding;
+import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 import io.github.archtiger.nut.trans.core.resolver.TransResolver;
 
