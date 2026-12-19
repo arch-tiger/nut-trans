@@ -7,12 +7,12 @@ import java.util.*;
  * <p>
  * 收集阶段按命名空间登记待解析键，预取阶段由执行编排层对每个命名空间批量解析并写入结果，
  * 回填阶段按命名空间与键查结果。命名空间与键/值的含义由调用方决定，本类只负责存储与隔离。
- * 由 {@code TransKit} 每次调用时创建，在 {@code finally} 中清空；非线程安全，任务内单线程使用。
+ * 由 {@code TransKit} 每次调用时创建，并作为 try-with-resources 资源随任务结束关闭；非线程安全，任务内单线程使用。
  *
  * @author : LiXin
  * @date : 2026/12/19
  */
-public final class TransContext {
+public final class TransContext implements AutoCloseable {
 
     private final String contextId;
     private final Map<Object, Set<Object>> pending = new IdentityHashMap<>();
@@ -80,9 +80,10 @@ public final class TransContext {
     }
 
     /**
-     * 清空待解析键与任务快照；由 TransKit 在 finally 中调用，使大结果集尽早可回收。
+     * 清空待解析键与任务快照，使大结果集尽早可回收；幂等，重复关闭无副作用，不抛异常。
      */
-    void release() {
+    @Override
+    public void close() {
         pending.clear();
         snapshots.clear();
     }

@@ -167,15 +167,12 @@ public static void apply(Collection<? extends Translatable> source) {
     if (instances.isEmpty()) {
         return;
     }
-    final TransContext context = TransContext.of();
-    try {
+    try (TransContext context = TransContext.of()) {
         context.load(TransExecutor.collect(instances));
         prefetch(context);
         for (Translatable instance : instances) {
             TransExecutor.get(instance.getClass()).apply(instance, context);
         }
-    } finally {
-        context.release();
     }
 }
 ```

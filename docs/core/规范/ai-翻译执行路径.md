@@ -190,7 +190,7 @@ FORWARD 的解析输入来自任务快照，回填期不访问解析器；REVERS
 | 字段穿透计划 | `TransObjectWalker.PLANS`，按运行时类保存，首次处理该类时构建，不失效 |
 | 可穿透判定 | `TransObjectWalker.DESCENDABLE`，按运行时类保存，首次判定后不变 |
 | 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，调用结束随栈回收，不跨调用复用 |
-| 执行上下文 | `TransContext.of()` 在 `TransKit.apply(Collection)` 内创建，一次任务一个实例；`load` 装载收集数据，待解析码值与预取快照由 `finally` 中的 `release()` 显式清空；解析器接口不接收它 |
+| 执行上下文 | `TransContext.of()` 在 `TransKit.apply(Collection)` 内创建，一次任务一个实例；`load` 装载收集数据，待解析码值与预取快照由 try-with-resources 的 `close()` 显式清空；解析器接口不接收它 |
 | 数组元素判定 | `TransObjectWalker.OPAQUE_ARRAY_COMPONENTS`，按数组运行时类缓存，首次判定后不变 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |
 
