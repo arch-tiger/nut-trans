@@ -58,7 +58,7 @@ public final class TransKit {
      * @throws IllegalStateException         字段不可读、不可写或声明非法
      * @throws UnsupportedOperationException REVERSE 策略下 resolver 未实现反向解析
      */
-    public static void apply(Collection<Translatable> instances) {
+    public static void apply(Collection<? extends Translatable> instances) {
         if (instances == null || instances.isEmpty()) {
             return;
         }
@@ -79,7 +79,7 @@ public final class TransKit {
      *
      * @throws UnsupportedOperationException REVERSE 策略下 resolver 未实现反向解析
      */
-    private static TransContext createContext(Collection<Translatable> translatableCollection) {
+    private static TransContext createContext(Collection<? extends Translatable> translatableCollection) {
         final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>();
         final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>();
         for (Translatable translatable : translatableCollection) {
@@ -95,6 +95,12 @@ public final class TransKit {
                 -> forward.put(resolver, resolve(resolver, keys, true)));
         values.forEach((resolver, keys)
                 -> reverse.put(resolver, resolve(resolver, keys, false)));
+        forward.forEach((resolver, table) -> {
+            if (table == reverse.get(resolver) && !table.isEmpty()) {
+                throw new IllegalStateException("Resolver " + resolver.getClass().getName()
+                        + " returns the same Map for resolveAll and reverseResolveAll");
+            }
+        });
 
         return TransContext.of(forward, reverse);
     }

@@ -132,7 +132,11 @@ flowchart TD
     OriginCheck -->|"否"| Target["setterIndexOfName(targetName)"]
     Target --> TargetCheck{"targetIndex < 0?"}
     TargetCheck -->|"是"| Fail3["抛出 IllegalStateException"]
-    TargetCheck -->|"否"| Action["创建 TransAction<br/>originIndex + targetIndex + meta"]
+    TargetCheck -->|"否"| Unique{"targetIndex 已出现?"}
+    Unique -->|"是"| Fail4["抛出 IllegalStateException<br/>同一目标字段被多条声明写入"]
+    Unique -->|"否"| RevCheck{"REVERSE 且 origin 不可写?"}
+    RevCheck -->|"是"| Fail5["抛出 IllegalStateException"]
+    RevCheck -->|"否"| Action["创建 TransAction<br/>originIndex + targetIndex + meta"]
     Action --> More{"还有 meta?"}
     More -->|"是"| Each
     More -->|"否"| NewExecutor["创建 TransExecutor"]
@@ -142,7 +146,7 @@ flowchart TD
 
 `TransExecutor.CACHE` 按 `Translatable` 的实际类型缓存执行器。没有元数据的类型也会得到空动作执行器，调用时只进行一次空循环。
 
-动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列。执行器及其动作数组构建后不再读取注册表；缓存不失效，因此某类型首次构建后新增的 `TransMeta` 不会进入已有执行器。
+动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列。构建期还校验 targetIndex 唯一与 REVERSE 动作的 origin 可写，违反即抛 `IllegalStateException`。执行器及其动作数组构建后不再读取注册表；缓存不失效，因此某类型首次构建后新增的 `TransMeta` 不会进入已有执行器。
 
 ## 5. 单个翻译动作
 

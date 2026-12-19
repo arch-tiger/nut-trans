@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
+import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 import io.github.archtiger.nut.trans.core.support.model.TransAction;
 import io.github.archtiger.nut.trans.core.support.model.TransMeta;
 
@@ -93,6 +94,7 @@ public final class TransExecutor {
         final FieldAccessors accessors = holder.get();
 
         final List<TransAction> actions = new ArrayList<>(metas.size());
+        final Set<Integer> targets = new HashSet<>(metas.size());
         for (TransMeta<?, ?> meta : metas.values()) {
             final int originIndex = accessors.getterIndexOfName(meta.originName());
             if (originIndex < 0) {
@@ -103,6 +105,14 @@ public final class TransExecutor {
             if (targetIndex < 0) {
                 throw new IllegalStateException(
                         "Target field " + meta.targetName() + " not writable in " + type.getName());
+            }
+            if (!targets.add(targetIndex)) {
+                throw new IllegalStateException(
+                        "Duplicate target field " + meta.targetName() + " in " + type.getName());
+            }
+            if (meta.policy() == TransPolicy.REVERSE && accessors.setterIndexOfName(meta.originName()) < 0) {
+                throw new IllegalStateException(
+                        "Origin field " + meta.originName() + " not writable in " + type.getName());
             }
             actions.add(new TransAction(originIndex, targetIndex, meta));
         }

@@ -176,7 +176,7 @@ TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 ```
 
 - `apply(Translatable)`：参数必须是 `Translatable`，包装为单元素集合后走批量路径，同样创建执行上下文；不解包容器，也不遍历嵌套字段；null 时零动作。
-- `apply(Collection<Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分三步执行——先按解析器收集全部待解析键（FORWARD 码值与 REVERSE 译文分别归组），创建上下文时按方向各批量解析一次并锁定结果，最后逐对象回填字段；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复收集与回填。
+- `apply(Collection<? extends Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分三步执行——先按解析器收集全部待解析键（FORWARD 码值与 REVERSE 译文分别归组），创建上下文时按方向各批量解析一次并锁定结果，最后逐对象回填字段；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复收集与回填；元素类型未注册翻译声明时不翻译、不抛异常；同一任务内只按本批开始前的字段值翻译，不基于本次写入结果再次翻译。
 - `applyDeep`：由 `TransObjectWalker` 收集对象图中的全部 `Translatable` 对象，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；收集完成后调用 `apply(Collection)` 批量翻译。收集阶段只发现不翻译，翻译阶段写出的对象不再进入本次收集。
 - `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
 - `TransObjectWalker` 不按声明类型预剪枝；同一实例只收集一次，按 DFS 先序返回列表。遍历深度超过 1000 层时抛异常。
@@ -269,6 +269,8 @@ void batchSave(SaveRequest request);
 - 非 static、非 final，可写。
 - 不是码值字段自身。
 - 类型能够容纳译文。
+- 只被一条声明写入；同一目标字段不允许被两个码值字段同时映射。
+- 策略为 REVERSE 时，码值字段同样必须非 static、非 final、可写。
 
 任一不满足即视为声明非法或翻译失败，不得静默跳过。
 
@@ -281,6 +283,7 @@ void batchSave(SaveRequest request);
 
 - `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册（字典枚举经 `Dict.register` 自动注册）。未注册时翻译失败并抛出异常。
 - 策略为 REVERSE 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），在创建上下文、批量反向解析时抛出，不静默跳过，也不会留下部分写入。
+- 同一 resolver 的 `resolveAll` 与 `reverseResolveAll` 须返回不同的 Map 实例；共用同一对象时创建上下文即抛 IllegalStateException，不静默写 null。
 
 ### 规则 7 公开 API 命名遵循统一术语
 

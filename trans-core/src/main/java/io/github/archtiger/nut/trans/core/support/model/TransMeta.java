@@ -9,6 +9,7 @@ import io.github.archtiger.nut.trans.core.TransResolver;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Objects;
 
 /**
  * 翻译元数据：翻译关系的手动声明入口，绑定字段对、翻译器与执行策略。
@@ -31,6 +32,7 @@ public record TransMeta<K, V>(
 ) {
 
     public TransMeta {
+        Objects.requireNonNull(resolver, "resolver must not be null");
         if (policy == null) {
             policy = TransPolicy.FORWARD;
         }
