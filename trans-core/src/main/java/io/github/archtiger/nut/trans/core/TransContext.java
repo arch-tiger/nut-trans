@@ -1,0 +1,89 @@
+package io.github.archtiger.nut.trans.core;
+
+import java.util.*;
+
+/**
+ * 翻译任务的执行上下文：与领域无关的命名空间键值缓存。
+ * <p>
+ * 收集阶段按命名空间登记待解析键，预取阶段由执行编排层对每个命名空间批量解析并写入结果，
+ * 回填阶段按命名空间与键查结果。命名空间与键/值的含义由调用方决定，本类只负责存储与隔离。
+ * 由 {@code TransKit} 每次调用时创建，在 {@code finally} 中清空；非线程安全，任务内单线程使用。
+ *
+ * @author : LiXin
+ * @date : 2026/12/19
+ */
+public final class TransContext {
+
+    private final String contextId;
+    private final Map<Object, Set<Object>> pending = new IdentityHashMap<>();
+    private final Map<Object, Map<Object, Object>> snapshots = new IdentityHashMap<>();
+
+    private TransContext(String contextId) {
+        this.contextId = Objects.requireNonNull(contextId, "contextId must not be null");
+    }
+
+    public static TransContext of() {
+        return new TransContext(UUID.randomUUID().toString());
+    }
+
+    public String contextId() {
+        return contextId;
+    }
+
+    /**
+     * 装载收集阶段产出的码值：把每个命名空间下的键并入待解析集合，同一命名空间与键只保留一次。
+     * 命名空间按实例身份区分，键按 equals 区分；由门面在收集后、预取前调用。
+     *
+     * @throws NullPointerException namespace 或 key 为 null
+     */
+    public void load(Map<Object, Set<Object>> data) {
+        for (Map.Entry<Object, Set<Object>> entry : data.entrySet()) {
+            final Object namespace = Objects.requireNonNull(entry.getKey(), "namespace must not be null");
+            for (Object key : entry.getValue()) {
+                Objects.requireNonNull(key, "key must not be null");
+                pending.computeIfAbsent(namespace, ignored -> new java.util.LinkedHashSet<>()).add(key);
+            }
+        }
+    }
+
+    /**
+     * 返回已登记键的命名空间集合；调用方不得修改该集合。
+     */
+    public Set<Object> namespaces() {
+        return pending.keySet();
+    }
+
+    /**
+     * 返回某命名空间下已登记的键集合；调用方不得修改该集合。未登记时返回空集合。
+     */
+    public Set<Object> keysOf(Object namespace) {
+        final Set<Object> keys = pending.get(namespace);
+        return keys == null ? Set.of() : keys;
+    }
+
+    /**
+     * 把一个命名空间的批量解析结果写入任务快照；result 为 null 时按空结果处理。
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void putAll(Object namespace, Map<?, ?> result) {
+        Objects.requireNonNull(namespace, "namespace must not be null");
+        snapshots.put(namespace, result == null ? Map.of() : new HashMap<>((Map) result));
+    }
+
+    /**
+     * 按命名空间与键查快照；未命中返回 null。
+     */
+    @SuppressWarnings("unchecked")
+    public <V> V get(Object namespace, Object key) {
+        final Map<Object, Object> snapshot = snapshots.get(namespace);
+        return snapshot == null ? null : (V) snapshot.get(key);
+    }
+
+    /**
+     * 清空待解析键与任务快照；由 TransKit 在 finally 中调用，使大结果集尽早可回收。
+     */
+    void release() {
+        pending.clear();
+        snapshots.clear();
+    }
+}

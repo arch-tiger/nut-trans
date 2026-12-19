@@ -63,4 +63,5 @@ public interface TransResolver<K, V> {
     default K reverseResolveOne(V value) {
         return reverseResolveAll(Collections.singleton(value)).get(value);
     }
+
 }

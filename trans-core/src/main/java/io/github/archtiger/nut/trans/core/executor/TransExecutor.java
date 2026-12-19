@@ -1,24 +1,16 @@
 package io.github.archtiger.nut.trans.core.executor;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
-import io.github.archtiger.bytebean.core.support.model.Holder;
-import io.github.archtiger.nut.trans.core.TransKit;
-import io.github.archtiger.nut.trans.core.TransMeta;
-import io.github.archtiger.nut.trans.core.TransRegistry;
-import io.github.archtiger.nut.trans.core.Translatable;
-import io.github.archtiger.nut.trans.core.walker.TransObjectWalker;
+import io.github.archtiger.nut.trans.core.*;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * 翻译执行器：一个类型全部翻译动作的执行序列。
  * <p>
  * 构建期读取注册表元数据，借 {@link FieldAccessors} 把字段名解析为统一索引并校验；
- * 执行期只按索引按策略读写，resolver 与策略直接透传 {@link TransMeta}。
- * 同一类型的执行器由本类缓存并被多个实例共享，构建结果不可变；
- * {@link TransKit} 与 {@link TransObjectWalker} 只取用与执行。
+ * 收集阶段复用同一份动作与索引登记 FORWARD 码值，回填阶段按索引查快照写字段。
+ * 同一类型的执行器由本类缓存并被多个实例共享，构建结果不可变，由 {@link TransKit} 编排取用。
  *
  * @author : LiXin
  * @date : 2026/12/11
@@ -42,11 +34,34 @@ public final class TransExecutor {
     }
 
     /**
-     * 对实例执行全部动作。策略由各动作 meta 指定，执行端不关心。
+     * 收集阶段：遍历集合，复用各实例类型的执行计划，产出按 resolver 分组的 FORWARD 码值；
+     * 跳过 null 元素，不解析、不写字段、不接触上下文。命名空间按实例身份区分，键去重且保留迭代顺序。
      */
-    public void apply(Translatable instance) {
+    public static Map<Object, Set<Object>> collect(Collection<Translatable> instances) {
+        final Map<Object, Set<Object>> data = new IdentityHashMap<>();
+        for (Translatable instance : instances) {
+            if (instance == null) {
+                continue;
+            }
+            final TransExecutor executor = get(instance.getClass());
+            for (TransAction action : executor.actions) {
+                if (action.forward()) {
+                    final Object code = executor.accessors.get(action.originIndex(), instance);
+                    if (code != null) {
+                        data.computeIfAbsent(action.meta().resolver(), ignored -> new LinkedHashSet<>()).add(code);
+                    }
+                }
+            }
+        }
+        return data;
+    }
+
+    /**
+     * 回填阶段：对实例执行全部动作，从上下文快照取结果写字段。策略由各动作 meta 指定，执行端不关心。
+     */
+    public void apply(Translatable instance, TransContext context) {
         for (TransAction action : actions) {
-            action.apply(accessors, instance);
+            action.apply(accessors, instance, context);
         }
     }
 
@@ -63,11 +78,11 @@ public final class TransExecutor {
             return new TransExecutor(null, new TransAction[0]);
         }
 
-        final Holder<FieldAccessors> holder = FieldAccessors.of(type);
+        final Optional<FieldAccessors> holder = FieldAccessors.of(type);
         if (holder.isEmpty()) {
             throw new IllegalStateException("No accessible field in " + type.getName());
         }
-        final FieldAccessors accessors = holder.value();
+        final FieldAccessors accessors = holder.get();
 
         final List<TransAction> actions = new ArrayList<>(metas.size());
         for (TransMeta<?, ?> meta : metas.values()) {

@@ -85,6 +85,16 @@ UserResolver resolver = TransResolver.register(UserResolver.class, UserResolver:
 UserResolver cached = TransResolver.of(UserResolver.class);
 ```
 
+### TransContext
+
+翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它是与领域无关的命名空间键值缓存，是生产方与消费方之间传递信息的载体：收集方产出按命名空间分组的码值交给 `load` 装载，随后每个解析器只调用一次 `resolveAll`，结果写回该命名空间的快照，回填时只查快照、不再访问解析器。解析器接口不接收上下文，业务代码不直接调用上下文方法。
+
+- `contextId()`：返回本次任务的唯一标识。
+- 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在一批中只批量解析一次。
+- 预取发生在任何字段写入之前：解析器抛异常时本次任务零写入。
+- REVERSE 不参与预取，回填时逐条调用 `reverseResolveOne`。
+- 上下文非线程安全，任务内单线程使用；执行结束（含异常）时由框架显式清空，使批量结果尽早可回收。
+
 ### Dict<K, V>
 
 字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），解析委托注册的 `DictResolver`，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
@@ -136,7 +146,7 @@ TransMeta.of(Order::getStatusText, Order::getCode, resolver, TransPolicy.REVERSE
 @TransBinding(into = "code", resolver = StatusDict.class, policy = TransPolicy.REVERSE)
 ```
 
-策略在声明时确定后，执行端只按声明执行——FORWARD 时：读 origin → `resolveOne` → 写 target；REVERSE 时：读 target → `reverseResolveOne` → 写 origin。
+策略在声明时确定后，执行端只按声明执行——FORWARD 时：收集全部 origin 码值 → 每个解析器一次 `resolveAll` 预取 → 从任务快照查译文写入 target；REVERSE 时：读 target → `reverseResolveOne` 逐条反查 → 写 origin。
 
 ### TransRegistry + TransMeta
 
@@ -154,59 +164,47 @@ Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 
 ### TransKit.apply / applyDeep
 
-唯一的执行入口，执行期只按字段索引按策略读写，不反射、不查注册表；执行器缓存由 `TransExecutor` 自持，深度遍历的字段访问计划由 `TransObjectWalker` 自持，`TransKit` 不持有缓存。
+唯一的执行入口，执行期只按字段索引按策略读写，不反射、不查注册表；收集与回填共用的执行器计划由 `TransExecutor` 自持，深度遍历的字段访问计划由 `TransObjectWalker` 自持，`TransKit` 不持有缓存。
 
 ```java
-TransKit.apply(order);         // 只翻译当前 Order 对象
-TransKit.applyDeep(result);    // 解包容器并翻译对象图中全部可翻译对象
+TransKit.apply(order);              // 只翻译当前 Order 对象
+TransKit.apply(orders);             // 批量翻译集合，一次任务共享执行上下文
+TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 ```
 
-- `apply`：参数必须是 `Translatable`，直接交给该运行时类型的执行器；不解包容器，也不遍历嵌套字段；null 时零动作。
-- `applyDeep`：由 `TransObjectWalker` 探路，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；遇到 `Translatable` 实例即交给执行器，随后继续遍历其字段，直到整张对象图。
+- `apply(Translatable)`：参数必须是 `Translatable`，包装为单元素集合后走批量路径，同样创建执行上下文；不解包容器，也不遍历嵌套字段；null 时零动作。
+- `apply(Collection<Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分三阶段执行——先按解析器收集全部 FORWARD 码值，再对每个解析器调用一次 `resolveAll` 把结果锁定为任务快照，最后逐对象回填字段；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复收集与回填。
+- `applyDeep`：由 `TransObjectWalker` 收集对象图中的全部 `Translatable` 对象，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；收集完成后调用 `apply(Collection)` 批量翻译。收集阶段只发现不翻译，翻译阶段写出的对象不再进入本次收集。
 - `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
-- `TransObjectWalker` 不按声明类型预剪枝；同一实例只翻译一次。遍历深度超过 1000 层时抛异常。
+- `TransObjectWalker` 不按声明类型预剪枝；同一实例只收集一次，按 DFS 先序返回列表。遍历深度超过 1000 层时抛异常。
 - `TransExecutor`、`TransAction`、`TransObjectWalker` 不属于独立对外执行入口，外部通过 `TransKit` 执行。
 - 字段不可读或声明非法时立即抛出，不静默跳过。
-- 不保证原子性：执行期异常可能留下部分已翻译对象。
+- 不保证原子性：REVERSE 逐条回填时异常可能留下部分已翻译对象；FORWARD 的批量预取在回填前完成，解析器异常时本次任务零写入。
 - 字段访问计划与执行器的缓存按运行时类型各自维护且不失效，首次使用后注册的元数据不生效。
 
 ### 执行流程
 
 ```mermaid
 flowchart TD
-    A1[TransKit.apply] --> E[TransExecutor.get 类.apply]
-    A2[TransKit.applyDeep] --> W[TransObjectWalker 探路]
-    W --> B{遇到 Translatable 实例?}
+    A1[TransKit.apply 单对象] --> S1[包装为单元素集合]
+    S1 --> C[创建 TransContext]
+    A2[TransKit.apply Collection] --> C
+    A3[TransKit.applyDeep] --> W[TransObjectWalker 收集]
+    W --> B{发现 Translatable 实例?}
     B -- 否 --> W
-    B -- 是 --> E
-    E --> S{applyDeep 入口?}
-    S -- 是 --> W
-    S -- 否 --> Z[结束]
-
-    subgraph 执行器内部
-      E --> F{执行器已缓存?}
-      F -- 是 --> P{遍历每个 TransAction}
-      F -- 否 --> C[TransRegistry 取元数据<br/>FieldAccessors 解析字段索引]
-      C --> C3[生成 TransAction 数组<br/>每个 action 带 originIndex targetIndex policy]
-      C3 --> D[ClassValue 缓存]
-      D --> P
-      P --> G{policy}
-      G -- FORWARD --> H[读 originIndex]
-      H --> I{code == null?}
-      I -- 是 --> P
-      I -- 否 --> J[resolver.resolveOne code]
-      J --> K[写 targetIndex]
-      K --> P
-      G -- REVERSE --> L[读 targetIndex]
-      L --> M{value == null?}
-      M -- 是 --> P
-      M -- 否 --> N[resolver.reverseResolveOne value]
-      N --> O[写 originIndex]
-      O --> P
-    end
+    B -- 是 --> L[加入返回列表]
+    L --> W
+    W -->|收集完成| C
+    C --> COL[阶段1 TransExecutor.collect 遍历集合<br/>复用执行计划、跳过 null，产出按 resolver 分组的码值]
+    COL --> LOAD[context.load 装载码值到待解析集合]
+    LOAD --> PF[阶段2 TransKit 私有 prefetch<br/>每个 resolver 一次 resolveAll<br/>结果写入任务快照]
+    PF --> AP[阶段3 逐个 executor.apply<br/>FORWARD 查快照回填<br/>REVERSE 逐条 reverseResolveOne]
+    AP --> Z[结束]
 ```
 
-`apply` 执行完当前对象后结束；`applyDeep` 每执行一个节点后回到探路流程，继续穿透该对象的字段。
+执行器计划在 `TransExecutor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。收集与回填复用同一份计划：收集产出码值、由 `TransContext.load` 装载，预取阶段由 `TransKit` 批量解析并写快照，回填阶段查快照写字段；生产方与消费方只通过上下文传递信息。
+
+`apply(Translatable)` 包装为单元素集合后走同一三阶段；`applyDeep` 先收集完整对象图，再按收集顺序批量执行，翻译阶段写出的对象不进入本次收集。
 
 ### @Trans
 
@@ -258,9 +256,9 @@ void batchSave(SaveRequest request);
 
 ### 规则 3 执行策略由声明端决定，执行端不关心
 
-- FORWARD（默认）：读码值字段 → `resolver.resolveOne` → 写 `into` 字段。
-- REVERSE：读 `into` 字段 → `resolver.reverseResolveOne` → 写码值字段。
-- 执行端只有一个 `apply` 入口，策略不可在执行时切换。
+- FORWARD（默认）：读码值字段 → 任务内一次 `resolver.resolveAll` 预取 → 从任务快照查译文 → 写 `into` 字段。
+- REVERSE：读 `into` 字段 → `resolver.reverseResolveOne` 逐条反查 → 写码值字段。
+- 执行端按策略分两条路径处理，策略不可在执行时切换。
 
 ### 规则 4 into 指向的字段必须可用
 
@@ -286,11 +284,11 @@ void batchSave(SaveRequest request);
 ### 规则 7 公开 API 命名遵循统一术语
 
 - 同一概念全库只用一个术语。
-- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransExecutor`、`TransAction`、`TransKit`、`TransObjectWalker`、`TransMeta`、`TransBinding`、`TransPolicy`。
+- 翻译域类型统一以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransExecutor`、`TransAction`、`TransKit`、`TransContext`、`TransObjectWalker`、`TransMeta`、`TransBinding`、`TransPolicy`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
 - 方法名以动词开头；同一方法名不得用重载承载不同语义；除 `Supplier` 外，不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
 
 ## 尚未纳入契约的范围
 
-批量翻译、事务与回滚、译文缓存、继承组合、翻译器注册表的线程安全尚未定义，不属于本契约。
+事务与回滚、跨任务译文缓存、继承组合、翻译器注册表的线程安全、批量预取的分批大小上限尚未定义，不属于本契约。任务内的一次性批量预取与快照已在 `TransContext` 章节定义。
