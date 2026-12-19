@@ -35,8 +35,8 @@ public final class TransExecutor {
     }
 
     /**
-     * 收集阶段：按实例类型的执行计划逐动作读取字段（FORWARD 读 origin 码值、REVERSE 读 target 译文），
-     * 直接把待解析键并入任务级聚合表，不产生每实例的中间集合；空值跳过，键按 equals 去重，
+     * 收集这个实例的待解析键：按执行计划逐动作读取字段（FORWARD 读 origin 码值、REVERSE 读 target 译文），
+     * 直接并入任务级聚合表，不产生每实例的中间集合；空值跳过，键按 equals 去重，
      * 不解析、不写字段、不接触上下文。
      *
      * @param translatable 待收集实例
@@ -44,9 +44,9 @@ public final class TransExecutor {
      * @param reverse     反向聚合表：解析器 → 译文集合
      * @throws NullPointerException 入参为 null
      */
-    public static void collect(Translatable translatable,
-                               Map<TransResolver<?, ?>, Set<Object>> forward,
-                               Map<TransResolver<?, ?>, Set<Object>> reverse) {
+    public static void collectKeys(Translatable translatable,
+                                   Map<TransResolver<?, ?>, Set<Object>> forward,
+                                   Map<TransResolver<?, ?>, Set<Object>> reverse) {
         Objects.requireNonNull(translatable, "translatable is null");
         final TransExecutor executor = get(translatable.getClass());
         for (TransAction action : executor.actions) {

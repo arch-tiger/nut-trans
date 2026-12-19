@@ -9,7 +9,7 @@ TransKit.apply(instance)
 └─ 包装为单元素集合 → TransKit.apply(collection)
 
 TransKit.apply(collection)
-└─ 阶段1 收集：TransExecutor.collect(instance, forward, reverse)
+└─ 阶段1 收集：TransExecutor.collectKeys(instance, forward, reverse)
    │  直接把待解析键并入两组聚合表 Map<resolver, Set<键>>：FORWARD 码值、REVERSE 译文
    │  └─ 逐实例跳过 null，按类型取执行计划，按方向读 origin 或 target
    ├─ 阶段2 TransKit.createContext 解析并建表                 ← 一次任务一个上下文，返回即密封
@@ -55,7 +55,7 @@ flowchart TD
 
     Kit -->|"apply(collection)"| L0{"集合 == null 或空?"}
     L0 -->|"是"| End0
-    L0 -->|"否"| Collect["阶段1：TransExecutor.collect(instance, forward, reverse)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin、REVERSE 读 target，直接并入聚合表"]
+    L0 -->|"否"| Collect["阶段1：TransExecutor.collectKeys(instance, forward, reverse)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin、REVERSE 读 target，直接并入聚合表"]
     Collect --> Load["阶段2：TransKit.createContext<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>TransContext.of(forward, reverse) 只装载<br/>返回即密封，只读"]
     Load --> Backfill["阶段3：只读回填，逐个 executor.apply(instance, context)<br/>跳过 null；FORWARD 查正向表、REVERSE 查反向表"]
     Backfill --> LEnd(["apply 返回"])
@@ -146,11 +146,11 @@ flowchart TD
 
 ## 5. 单个翻译动作
 
-收集由 `TransExecutor.collect` 按方向把待解析键直接并入聚合表，`TransKit.createContext` 对每个解析器各批量解析一次后由 `TransContext.of(forward, reverse)` 装载，`TransAction` 只做查表写入。collect 不接触上下文，生产方与消费方只通过上下文传递信息。
+收集由 `TransExecutor.collectKeys` 按方向把待解析键直接并入聚合表，`TransKit.createContext` 对每个解析器各批量解析一次后由 `TransContext.of(forward, reverse)` 装载，`TransAction` 只做查表写入。collectKeys 不接触上下文，生产方与消费方只通过上下文传递信息。
 
 ```mermaid
 flowchart TD
-    Collect["TransExecutor.collect(instance, forward, reverse)"] --> Inst["逐个实例，跳过 null 元素"]
+    Collect["TransExecutor.collectKeys(instance, forward, reverse)"] --> Inst["逐个实例，跳过 null 元素"]
     Inst --> Each["按类型取执行计划，遍历全部动作"]
     Each --> Policy{"action.forward()"}
     Policy -->|"是"| CRead["按 originIndex 读码值"]

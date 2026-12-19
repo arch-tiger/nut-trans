@@ -190,7 +190,7 @@ TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 ```mermaid
 flowchart TD
     A1[TransKit.apply 单对象] --> S1[包装为单元素集合]
-    S1 --> COL[阶段1 TransExecutor.collect 遍历集合<br/>复用执行计划、跳过 null<br/>产出按 resolver 分组、按方向分开的待解析键]
+    S1 --> COL[阶段1 TransExecutor.collectKeys 逐实例收集<br/>复用执行计划、跳过 null<br/>产出按 resolver 分组、按方向分开的待解析键]
     A2[TransKit.apply Collection] --> COL
     A3[TransKit.applyDeep] --> W[TransObjectWalker 收集]
     W --> B{发现 Translatable 实例?}

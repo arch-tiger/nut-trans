@@ -86,7 +86,7 @@ public final class TransKit {
             if (translatable == null) {
                 continue;
             }
-            TransExecutor.collect(translatable, codes, values);
+            TransExecutor.collectKeys(translatable, codes, values);
         }
 
         final Map<TransResolver<?, ?>, Map<Object, Object>> forward = new IdentityHashMap<>();
