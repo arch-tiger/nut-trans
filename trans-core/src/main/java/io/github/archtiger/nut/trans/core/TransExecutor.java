@@ -94,7 +94,8 @@ public final class TransExecutor {
         final FieldAccessors accessors = holder.get();
 
         final List<TransAction> actions = new ArrayList<>(metas.size());
-        final Set<Integer> targets = new HashSet<>(metas.size());
+        final Map<Integer, String> writes = new HashMap<>(metas.size());
+        final Map<Integer, String> reads = new HashMap<>(metas.size());
         for (TransMeta<?, ?> meta : metas.values()) {
             final int originIndex = accessors.getterIndexOfName(meta.originName());
             if (originIndex < 0) {
@@ -106,16 +107,36 @@ public final class TransExecutor {
                 throw new IllegalStateException(
                         "Target field " + meta.targetName() + " not writable in " + type.getName());
             }
-            if (!targets.add(targetIndex)) {
+            if (originIndex == targetIndex) {
                 throw new IllegalStateException(
-                        "Duplicate target field " + meta.targetName() + " in " + type.getName());
+                        "Origin and target must differ: " + meta.originName() + " in " + type.getName());
             }
-            if (meta.policy() == TransPolicy.REVERSE && accessors.setterIndexOfName(meta.originName()) < 0) {
+            final boolean reverse = meta.policy() == TransPolicy.REVERSE;
+            final int writeIndex;
+            if (reverse) {
+                writeIndex = accessors.setterIndexOfName(meta.originName());
+                if (writeIndex < 0) {
+                    throw new IllegalStateException(
+                            "Origin field " + meta.originName() + " not writable in " + type.getName());
+                }
+            } else {
+                writeIndex = targetIndex;
+            }
+            final String writeField = reverse ? meta.originName() : meta.targetName();
+            if (writes.putIfAbsent(writeIndex, writeField) != null) {
                 throw new IllegalStateException(
-                        "Origin field " + meta.originName() + " not writable in " + type.getName());
+                        "Field " + writeField + " written by more than one declaration in " + type.getName());
             }
+            reads.put(reverse ? targetIndex : originIndex, reverse ? meta.targetName() : meta.originName());
             actions.add(new TransAction(originIndex, targetIndex, meta));
         }
+        writes.forEach((index, field) -> {
+            final String readField = reads.get(index);
+            if (readField != null) {
+                throw new IllegalStateException("Field " + field + " written by one declaration and read by "
+                        + "another, so the result depends on action order: " + type.getName());
+            }
+        });
         return new TransExecutor(accessors, actions.toArray(new TransAction[0]));
     }
 }
