@@ -1,7 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
-import io.github.archtiger.nut.trans.core.support.model.TransMeta;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

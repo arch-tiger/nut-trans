@@ -1,8 +1,8 @@
-package io.github.archtiger.nut.trans.core.support.model;
+package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.core.TransContext;
-import io.github.archtiger.nut.trans.core.TransExecutor;
+import io.github.archtiger.nut.trans.core.TransMeta;
 import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 

@@ -1,5 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.core.internal.TransResolverCache;
+
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;

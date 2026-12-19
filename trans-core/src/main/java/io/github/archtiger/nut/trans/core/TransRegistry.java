@@ -1,8 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
 
-import io.github.archtiger.nut.trans.core.support.model.TransMeta;
-
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

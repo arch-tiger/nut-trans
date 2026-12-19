@@ -48,7 +48,7 @@ TransKit.apply(order);
 - 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、对象图遍历、执行器构建与执行入口。
 - 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
 - 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
-- 核心 API 位于 `io.github.archtiger.nut.trans`；字典功能位于 `io.github.archtiger.nut.trans.dict`，入口为 `Dict`。
+- 模块：`trans-core` 是 JPMS 模块 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（核心 API，含 `TransMeta`）、`.policy`、`.dict`；执行器、动作、遍历器与解析器缓存在 `.internal` 包，不导出。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
 
 ## 核心组件
 
