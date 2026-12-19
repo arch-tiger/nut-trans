@@ -2,7 +2,6 @@ package io.github.archtiger.nut.trans.core;
 
 import java.util.Collection;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * 翻译任务的执行上下文：按解析器分组的正/反两张解析结果表，构造后只读。
@@ -20,7 +19,6 @@ public final class TransContext implements AutoCloseable {
 
     private final Map<TransResolver<?, ?>, Map<Object, Object>> forward;
     private final Map<TransResolver<?, ?>, Map<Object, Object>> reverse;
-    private String contextId;
 
     private TransContext(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
                          Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
@@ -39,16 +37,6 @@ public final class TransContext implements AutoCloseable {
     public static TransContext of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
                                   Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
         return new TransContext(forward, reverse);
-    }
-
-    /**
-     * 返回本次任务的唯一标识；首次调用时生成并缓存，任务内多次调用返回同一值。
-     */
-    public String contextId() {
-        if (contextId == null) {
-            contextId = UUID.randomUUID().toString();
-        }
-        return contextId;
     }
 
 

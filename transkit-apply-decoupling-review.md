@@ -62,7 +62,7 @@
 final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 ```
 
-命名空间的领域语义只存活在这个未检查强转里，没有编译期约束，也没有类型化的收窄。README 第 90 行"业务代码不直接调用上下文方法"评审时只能靠约定——当时 `TransContext` 的 `load/putAll/get/namespaces/keysOf` 全部 public（[TransContext.java#L39-L80](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransContext.java#L39-L80)）；现已收口为 `of`/`contextId`/`get`/`close`，其余私有。
+命名空间的领域语义只存活在这个未检查强转里，没有编译期约束，也没有类型化的收窄。README 第 90 行"业务代码不直接调用上下文方法"评审时只能靠约定——当时 `TransContext` 的 `load/putAll/get/namespaces/keysOf` 全部 public（[TransContext.java#L39-L80](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/TransContext.java#L39-L80)）；现已收口为 `of`/`getValueByKey`/`getKeyByValue`/`close`，其余私有。
 
 判定：是，执行期存在服务定位器式隐式查找；调用方不需要写装配代码，但**必须感知装配顺序与完整性**，这与 README 第 46-49 行"core 只提供能力、不负责装配"的分工自洽，却与"门面唯一入口、调用方无需感知内部"的直觉不符。
 
@@ -118,7 +118,7 @@ final TransResolver resolver = (TransResolver) namespace;   // TransKit.java#L95
 
 - `TransExecutor.collect(Collection<Translatable>)` 与 `get(Class<? extends Translatable>)` 是 public，且 `get` 内部对入参做强转（[TransExecutor.java#L23-L25](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L23-L25)）；`apply(Translatable, TransContext)` 也 public（[#L62](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L62)）。README 第 180 行说它们"不属于独立对外执行入口"，只能靠文档约束，可见性没有兜住。
 - `TransResolver` 接口同时是**能力接口**（`resolveAll` / `resolveOne`）和**服务定位器**（静态 `of` / `register`，[TransResolver.java#L24-L38](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/resolver/TransResolver.java#L24-L38)）。实现类被迫与全局缓存同生共死，无法做到"一个任务一套解析器实例"。
-- `TransContext` 的写接口评审时（`load` / `putAll` / `keysOf` / `namespaces`）对包外公开，与 README 第 90 行"业务代码不直接调用"冲突；现已全部降为私有，公开面剩 `of`/`contextId`/`get`/`getReverse`/`close`。
+- `TransContext` 的写接口评审时（`load` / `putAll` / `keysOf` / `namespaces`）对包外公开，与 README 第 90 行"业务代码不直接调用"冲突；现已全部降为私有，公开面剩 `of`/`getValueByKey`/`getKeyByValue`/`close`。
 - `TransExecutor` 存在隐式不变量 `accessors == null ⇔ actions.length == 0`（[TransExecutor.java#L78](file:///workspace/nut-trans-qnq2490g/trans-core/src/main/java/io/github/archtiger/nut/trans/core/executor/TransExecutor.java#L78) 与 `collect` 第 49 行直接使用 `accessors`），靠构造路径保证，没有类型保证。
 
 判定：扩展点是"名义齐全、实质单一"。`resolver` 可替换但来源全局；`policy` / `executor` / `context` 是封闭实现；`dict` 退化为枚举专用捷径。

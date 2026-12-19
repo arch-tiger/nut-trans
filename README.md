@@ -89,8 +89,7 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 翻译任务的执行上下文，每次 `apply` 或 `applyDeep` 调用创建一个，单对象也创建。它按解析器分组保存正/反两张解析结果表：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TransKit` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果再交由 `TransContext.of(forward, reverse)` 装载——`of` 只持有入参，不解析也不拷贝；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
 
-- 对外只有 `of`、`contextId`、`getValueByKey`、`getKeyByValue`、`close`；装载、解析与内部集合都不对外暴露。
-- `contextId()`：返回本次任务的唯一标识，首次调用时生成并在任务内保持不变。
+- 对外只有 `of`、`getValueByKey`、`getKeyByValue`、`close`；装载、解析与内部集合都不对外暴露。
 - `getValueByKey(namespace, code)`：正向取值，码值 → 译文，未命中返回 null。
 - `getKeyByValue(namespace, value)`：反向取值，译文 → 码值，未命中返回 null。
 - 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在每个方向上只批量解析一次。
