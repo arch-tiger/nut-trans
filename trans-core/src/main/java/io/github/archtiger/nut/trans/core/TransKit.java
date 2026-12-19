@@ -2,7 +2,7 @@ package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.core.executor.TransExecutor;
 import io.github.archtiger.nut.trans.core.resolver.TransResolver;
-import io.github.archtiger.nut.trans.core.support.model.TransResolveMeta;
+import io.github.archtiger.nut.trans.core.support.model.TransResolverData;
 import io.github.archtiger.nut.trans.core.walker.TransObjectWalker;
 
 import java.util.*;
@@ -89,9 +89,9 @@ public final class TransKit {
             if (translatable == null) {
                 continue;
             }
-            final TransResolveMeta transResolveMeta = TransExecutor.collect(translatable);
-            mergeKeys(transResolveMeta.forward(), codes);
-            mergeKeys(transResolveMeta.reverse(), values);
+            final TransResolverData transResolverData = TransExecutor.collect(translatable);
+            mergeKeys(transResolverData.forward(), codes);
+            mergeKeys(transResolverData.reverse(), values);
         }
 
         final Map<TransResolver<?, ?>, Map<Object, Object>> forward = new IdentityHashMap<>();

@@ -7,7 +7,7 @@ import io.github.archtiger.nut.trans.core.TransRegistry;
 import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.resolver.TransResolver;
 import io.github.archtiger.nut.trans.core.support.model.TransMeta;
-import io.github.archtiger.nut.trans.core.support.model.TransResolveMeta;
+import io.github.archtiger.nut.trans.core.support.model.TransResolverData;
 
 import java.util.*;
 
@@ -45,7 +45,7 @@ public final class TransExecutor {
      *
      * @throws NullPointerException 入参为 null
      */
-    public static TransResolveMeta collect(Translatable translatable) {
+    public static TransResolverData collect(Translatable translatable) {
         Objects.requireNonNull(translatable, "translatable is null");
         final TransExecutor executor = get(translatable.getClass());
         final Map<TransResolver<?, ?>, Set<Object>> forward = new LinkedHashMap<>();
@@ -64,7 +64,7 @@ public final class TransExecutor {
             }
         }
 
-        return new TransResolveMeta(forward, reverse);
+        return new TransResolverData(forward, reverse);
     }
 
     /**
