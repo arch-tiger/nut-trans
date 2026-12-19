@@ -36,7 +36,7 @@ TransKit.applyDeep(root)
 | :--- | :--- |
 | `TransKit` | 单对象包装为集合，判空、建上下文、编排三步（收集 → 上下文构造 → 回填），不持有缓存 |
 | `TransContext` | 按解析器分组的正/反两张解析结果表；由 `TransKit.createContext` 解析后装载，`of` 不解析、不拷贝，返回即密封；只在类型上依赖解析器作命名空间；公开面只有 `of`/`getValueByKey`/`getKeyByValue`/`close` |
-| `TransObjectWalker` | 解包容器、遍历实例字段、去重，返回 `Translatable` 列表，不执行翻译 |
+| `TransObjectWalker` | 解包容器（同一容器只解包一次）、遍历实例字段、去重，返回 `Translatable` 列表，不执行翻译 |
 | `TransExecutor` | 按运行时类型缓存一组 `TransAction`，收集阶段按方向产出待解析键（不接触上下文），回填阶段执行动作 |
 | `TransAction` | 只做查表回填：FORWARD 查正向表写 target，REVERSE 查反向表写 origin；不收集、不登记 |
 | `TransRegistry` | 提供类型已注册的 `TransMeta`，执行器构建时读取 |
@@ -94,7 +94,7 @@ flowchart TD
 
 `apply(Translatable)` 不读取嵌套字段。`applyDeep` 对每个非容器对象先去重；首次访问时，若对象实现 `Translatable`，只加入返回列表，不执行翻译；收集完成后统一按列表顺序批量执行。容器只负责拆值，不进入 `walk`，也不会因容器自身实现 `Translatable` 而被收集。
 
-去重集合在每次 `walker.apply` 内独立创建，不跨调用复用；`walk` 按对象身份去重，不使用业务对象的 `equals` / `hashCode`。容器在拆值前不写入该集合。`visit` 按递归深度计数，超过 `MAX_DEPTH = 1000` 时抛 `IllegalStateException`；该阈值只防栈溢出，正常业务图不触及。
+去重集合在每次 `walker.apply` 内独立创建，不跨调用复用；`walk` 与容器分支都按对象身份去重（含数组、Map、Iterable），不使用业务对象的 `equals` / `hashCode`。容器在拆值前写入该集合，同一容器被多处引用时只解包一次，自引用容器第二次进入即返回。`visit` 按递归深度计数，超过 `MAX_DEPTH = 1000` 时抛 `IllegalStateException`；该阈值只防栈溢出，正常业务图不触及。
 
 `visit` 在容器分发之后、`walk` 之前按运行时类查 `DESCENDABLE`：基本类型及 `java.` / `javax.` / `jakarta.` 命名空间的类型直接返回，不进入去重、`instanceof Translatable` 判定与字段计划查询。该判定与 `buildPlan` 开头共用，按类用 `ClassValue` 缓存。数组元素沿维度下钻到叶子后，若为基本类型或 JDK final 非容器类型则整支跳过，其余逐个 `Array.get` 解包。
 
@@ -196,7 +196,7 @@ flowchart TD
 | 执行器 | `TransExecutor.CACHE`，按运行时类型保存，首次 `get` 时构建，不失效 |
 | 字段穿透计划 | `TransObjectWalker.PLANS`，按运行时类保存，首次处理该类时构建，不失效 |
 | 可穿透判定 | `TransObjectWalker.DESCENDABLE`，按运行时类保存，首次判定后不变 |
-| 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，调用结束随栈回收，不跨调用复用 |
+| 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，对象与容器共用，调用结束随栈回收，不跨调用复用 |
 | 执行上下文 | `TransKit.createContext` 在 `TransKit.apply(Collection)` 内、阶段1 收集之后创建：先对每个解析器分方向各批量解析一次，再由 `TransContext.of(forward, reverse)` 装载；一次任务一个实例，返回后只读；`close()` 只丢弃对两张结果表的引用，不清理解析器返回的表；解析器接口不接收它 |
 | 数组元素判定 | `TransObjectWalker.OPAQUE_ARRAY_COMPONENTS`，按数组运行时类缓存，首次判定后不变 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |

@@ -61,7 +61,8 @@ public record TransMeta<K, V>(
      * 由码值字段上的 {@link TransBinding} 构建元数据。
      * 解析器实例由调用方提供，不在此处创建；数据源解析器需要外部依赖。
      *
-     * @throws IllegalArgumentException 字段未标注 {@link TransBinding} 或标注在 static 字段上
+     * @throws IllegalArgumentException 字段未标注 {@link TransBinding}、标注在 static 字段上，
+     *                                  或 {@code into} 未在本类中声明
      */
     public static <K, V> TransMeta<K, V> of(Field origin, TransResolver<K, V> resolver) {
         final TransBinding binding = origin.getAnnotation(TransBinding.class);
@@ -73,7 +74,26 @@ public record TransMeta<K, V>(
                     TransBinding.class.getName() + " field " + origin.getName()
                             + " in " + origin.getDeclaringClass().getName() + " must not be static");
         }
+        if (!declaredIn(origin.getDeclaringClass(), binding.into())) {
+            throw new IllegalArgumentException("Target field " + binding.into()
+                    + " not declared in " + origin.getDeclaringClass().getName());
+        }
         return new TransMeta<>(origin.getName(), binding.into(), resolver, binding.policy());
+    }
+
+    /**
+     * 目标字段是否由本类声明；父类同名字段不算，规则要求码值与目标字段在同一个类中。
+     */
+    private static boolean declaredIn(Class<?> type, String fieldName) {
+        if (fieldName == null || fieldName.isEmpty()) {
+            return false;
+        }
+        for (Field field : type.getDeclaredFields()) {
+            if (field.getName().equals(fieldName)) {
+                return true;
+            }
+        }
+        return false;
     }
 
 }

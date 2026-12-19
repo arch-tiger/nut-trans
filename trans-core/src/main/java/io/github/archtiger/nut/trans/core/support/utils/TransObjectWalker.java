@@ -13,8 +13,9 @@ import java.util.*;
  * <p>
  * 容器（数组、Iterable、Map 值、Optional）逐层解包；非 Translatable 实例视为包装层，继续穿透其实例字段。
  * 对象字段不按声明类型预剪枝；JDK 标量在 visit 入口直接跳过，数组仅在元素类型可证明不可能承载翻译声明时整支跳过。
- * 每次遍历中同一实例只收集一次，对象图成环不会重复。每个类的字段访问计划按运行时类缓存，不含翻译逻辑；
- * 去重集合每次调用独立创建，不跨调用复用。递归深度超过 {@link #MAX_DEPTH} 时快速失败。
+ * 每次遍历中同一对象与同一容器只处理一次：共享容器不会重复解包，成环不会重复；容器自身不进入收集结果。
+ * 每个类的字段访问计划按运行时类缓存，不含翻译逻辑；去重集合每次调用独立创建，不跨调用复用。
+ * 递归深度超过 {@link #MAX_DEPTH} 时快速失败。
  *
  * @author : LiXin
  * @date : 2026-12-12
@@ -134,14 +135,23 @@ public final class TransObjectWalker {
             if (Boolean.TRUE.equals(OPAQUE_ARRAY_COMPONENTS.get(value.getClass()))) {
                 return;
             }
+            if (!visited.add(value)) {
+                return;
+            }
             visitArray(value, visited, found, depth + 1);
             return;
         }
         if (value instanceof Map<?, ?> map) {
+            if (!visited.add(value)) {
+                return;
+            }
             visitMapValues(map, visited, found, depth + 1);
             return;
         }
         if (value instanceof Iterable<?> iterable) {
+            if (!visited.add(value)) {
+                return;
+            }
             visitIterable(iterable, visited, found, depth + 1);
             return;
         }

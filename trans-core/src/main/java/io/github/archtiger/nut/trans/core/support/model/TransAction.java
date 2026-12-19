@@ -38,6 +38,8 @@ public record TransAction(
     /**
      * 回填阶段：FORWARD 从正向快照取译文写入 target；REVERSE 从反向快照取码值写入 origin。
      * 输入值为 null 时跳过；解析结果为 null 时写入 null。
+     *
+     * @throws IllegalStateException 字段写入失败，异常信息带字段名
      */
     public void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
         if (forward()) {
@@ -45,13 +47,25 @@ public record TransAction(
             if (code == null) {
                 return;
             }
-            accessors.set(targetIndex, instance, context.getValueByKey(meta.resolver(), code));
+            write(accessors, targetIndex, instance,
+                    context.getValueByKey(meta.resolver(), code), meta.targetName());
         } else {
             final Object value = accessors.get(targetIndex, instance);
             if (value == null) {
                 return;
             }
-            accessors.set(originIndex, instance, context.getKeyByValue(meta.resolver(), value));
+            write(accessors, originIndex, instance,
+                    context.getKeyByValue(meta.resolver(), value), meta.originName());
+        }
+    }
+
+    private void write(FieldAccessors accessors, int index, Translatable instance, Object value, String field) {
+        try {
+            accessors.set(index, instance, value);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException(
+                    "Failed to write field " + field + " of " + instance.getClass().getName()
+                            + ": " + e.getMessage(), e);
         }
     }
 }
