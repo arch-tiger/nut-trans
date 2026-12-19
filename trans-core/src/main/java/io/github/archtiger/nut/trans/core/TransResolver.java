@@ -39,6 +39,8 @@ public interface TransResolver<K, V> {
 
     /**
      * 批量解析；未命中的码值不出现在结果中。入参集合的迭代顺序不作保证，实现不得依赖顺序。
+     * 返回值由框架按引用持有至本次任务结束：框架只丢弃引用、不修改其内容，也不要求返回副本；
+     * 实现须保证该 Map 在任务期间不被自身或其他线程改动，若复用内部缓存，应返回不可变视图或副本。
      */
     Map<K, V> resolveAll(Collection<K> codes);
 
@@ -51,6 +53,7 @@ public interface TransResolver<K, V> {
 
     /**
      * 批量反向解析；默认不支持反向，由实现类按需覆盖。入参集合的迭代顺序不作保证，实现不得依赖顺序。
+     * 返回值所有权与任务期约束同 {@link #resolveAll(Collection)}。
      */
     default Map<V, K> reverseResolveAll(Collection<V> values) {
         throw new UnsupportedOperationException(
