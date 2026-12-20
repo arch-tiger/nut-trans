@@ -47,7 +47,7 @@
 
 ### 4.1 改动点
 
-单点改动 `TransResolverCache.get`：未命中时若类型是「枚举且实现 `Dict`」，交给 `Dict.register` 建索引；否则维持原异常。`Dict#resolver`、`TransBindingScanner`、`TransMeta` 均无需改动。
+单点改动 `TransResolverCache.get`：未命中时若类型是「枚举且实现 `Dict`」，由缓存层用 `DictResolver` 建索引并写入缓存；否则维持原异常。`Dict#resolver`、`TransBindingScanner`、`TransMeta` 均无需改动。
 
 ```java
 package io.github.archtiger.nut.trans.base;
@@ -93,7 +93,7 @@ final class TransResolverCache {
         if (!type.isEnum() || !Dict.class.isAssignableFrom(type)) {
             return null;
         }
-        return Dict.register((Class) type);
+        return register(type, () -> DictResolver.of((Class) type));
     }
 
     /**
@@ -121,7 +121,7 @@ final class TransResolverCache {
 
 | 场景 | 现状 A | 方案 B |
 | :--- | :--- | :--- |
-| 枚举定义 | 必须写静态块 | 不写；写了也幂等无害 |
+| 枚举定义 | 必须写静态块 | 不写；`Dict.register` 已移除，旧写法不再编译 |
 | 枚举 `<clinit>` | 构建索引；键/值重复 → `ExceptionInInitializerError`，类永久不可用 | 只初始化常量，不做任何事 |
 | 首次 `TransResolver.of(Enum.class)` | 已注册返回，否则 `IllegalStateException` | 自动建索引返回 |
 | 首次 `dict.resolveOne(...)` | 同上，未注册即抛 | 自动建索引 |
@@ -146,11 +146,13 @@ final class TransResolverCache {
 
 ### 4.4 契约影响（只列出，不修改）
 
-`README.md` 需同步的位置：第 61 行（调用方）、第 65 行（硬性要求）、第 116-133 行（示例静态块）、第 138 行（「枚举类加载时自动注册」的注释）、第 264 行、第 297 行（「需提前注册」的表述）。`Dict#register` 的 javadoc 中「在枚举静态初始化块中、所有常量声明之后调用」不再是必须条件。
+`README.md` 的注册入口表、`Dict` 示例、规则 2 与规则 6 已同步为「首次取解析器自动注册」，并删除了 `Dict.register` 入口。
 
-向后兼容性：已写静态块的项目不受影响（`register` 幂等，返回同一实例）。变更属「放宽约束」，不是破坏性变更；但仍是对外行为契约变更，需你确认后单独提交 README + CHANGELOG。
+兼容性：`Dict.register` 已删除，写了该调用的存量代码需删掉这一行；自动注册本身不改变翻译结果，其余用法不受影响。
 
-### 4.5 需补的测试（采纳后，本次不写）
+### 4.5 落地测试
+
+见 `trans-base/src/test/java/.../DictAutoRegistrationTest.java`。
 
 ```java
 package io.github.archtiger.nut.trans.core;
@@ -413,7 +415,7 @@ public final class DictBootstrap {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void register(Class<?> type) {
         try {
-            Dict.register((Class) type);
+            TransResolver.of((Class) type);
         } catch (Throwable e) {
             throw new IllegalStateException("Failed to register dict enum " + type.getName(), e);
         }
@@ -438,14 +440,14 @@ public final class DictBootstrap {
 - **F 运行期 classpath 扫描**：零依赖意味着自写 class 文件解析（常量池 + `interfaces` 遍历）；命名模块下不可见；要判断 `implements Dict` 必须加载类，加载即初始化，顺序不可控、副作用提前；扫描成本随 classpath 线性增长。
 - **G 扫描塞进 `TransKit` 静态块**：库入口被下游枚举的静态初始化绑架，异常变成 `ExceptionInInitializerError` / `NoClassDefFoundError`，整个库在该加载器内不可用；且仍需 F 的扫描能力。
 
-补充：采纳 B 后，静态块锚点**不必删除**——它变成可选且幂等，存量代码继续工作。
+补充：B 已落地，静态块锚点与公开注册入口一并移除。
 
 ## 7. 推荐结论
 
 | 顺序 | 动作 | 理由 |
 | :--- | :--- | :--- |
 | 1 | 采纳 B：`TransResolverCache.get` 未命中时对「枚举 + `Dict`」自动注册 | 零依赖、零构建变化、幂等、无热路径开销，覆盖全部三条入口 |
-| 2 | 同步 README 六处与 `Dict#register` 的 javadoc，并登记 CHANGELOG | 属契约放宽，需授权后单独提交 |
+| 2 | 同步 README 并删除 `Dict#register` | 属契约放宽与入口删除，需授权后单独提交 |
 | 3 | 补 4.5 的用例 | 当前 `Dict` 路径无任何测试护栏 |
 | 4 | 仅当「必须启动期暴露非法字典」成为明确需求时再做 C | 接受 module path 人工配置与启动副作用前移 |
 
