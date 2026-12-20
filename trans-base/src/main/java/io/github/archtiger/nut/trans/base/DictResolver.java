@@ -4,11 +4,14 @@ package io.github.archtiger.nut.trans.base;
 import java.util.*;
 
 /**
+ * 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析。
+ * <p>
+ * 包内可见，只由 {@link Dict} 创建与使用；对外只暴露 {@link TransResolver} 接口。
+ *
  * @author : LiXin
- * @description : 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析
  * @date : 2026/12/12 17:40
  */
-public final class DictResolver<K, V> implements TransResolver<K, V> {
+final class DictResolver<K, V> implements TransResolver<K, V> {
     private final Map<Object, Dict<?, ?>> keyToDict;
     private final Map<Object, Dict<?, ?>> valueToDict;
 
@@ -37,7 +40,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
      * @param enumType 字典枚举类
      * @return 该枚举类对应的解析器
      */
-    public static <K, V, E extends Enum<E> & Dict<K, V>> DictResolver<K, V> of(Class<E> enumType) {
+    static <K, V, E extends Enum<E> & Dict<K, V>> DictResolver<K, V> of(Class<E> enumType) {
         return new DictResolver<>(resolveEnumClass(enumType));
     }
 
@@ -45,7 +48,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
      * 带常量专属类体的枚举常量，其 getClass() 是匿名子类，注册键必须归一到声明它的枚举类。
      */
     @SuppressWarnings("unchecked")
-    public static <D extends Dict<?, ?>> Class<D> resolveEnumClass(Class<?> clazz) {
+    static <D extends Dict<?, ?>> Class<D> resolveEnumClass(Class<?> clazz) {
         if (clazz.isEnum()) {
             return (Class<D>) clazz;
         }
