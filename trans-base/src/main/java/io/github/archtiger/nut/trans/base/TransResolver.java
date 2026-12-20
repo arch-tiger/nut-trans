@@ -17,17 +17,20 @@ import java.util.function.Supplier;
 public interface TransResolver<K, V> {
 
     /**
-     * 获取已注册的解析器实例。
+     * 获取解析器实例：字典枚举首次取用时按类建索引并注册，其余类型须先注册。
      *
-     * @throws IllegalStateException 该类型未注册
+     * @throws IllegalStateException 该类型未注册且非字典枚举
      */
     @SuppressWarnings({"unchecked"})
     static <R extends TransResolver<?, ?>> R get(Class<R> type) {
         final TransResolver<?, ?> resolver = TransResolverCache.get(type);
-        if (resolver == null) {
-            throw new IllegalStateException("Resolver " + type.getName() + " not registered");
+        if (resolver != null) {
+            return (R) resolver;
         }
-        return (R) resolver;
+        if (type.isEnum() && Dict.class.isAssignableFrom(type)) {
+            return (R) DictResolver.of(type);
+        }
+        throw new IllegalStateException("Resolver " + type.getName() + " not registered");
     }
 
     /**

@@ -61,7 +61,7 @@ TransKit.apply(order);
 | `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
 | `TransRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同码值字段重复即抛；同类二次注册即抛 |
 
-字典枚举不需要显式注册：枚举实现 `TransResolver` 时，首次取解析器以其首个常量自动注册；字典的键/值索引按枚举类缓存一份。其余类型未注册时解析抛 `IllegalStateException`。
+字典枚举不需要显式注册：枚举实现 `Dict`（继承 `TransResolver`）时，首次取解析器按枚举类建一份键/值索引并注册；其余类型未注册时解析抛 `IllegalStateException`。
 
 翻译声明有两种来源，共用一个注册表：
 
@@ -92,10 +92,10 @@ TransKit.apply(order);
 UserResolver resolver = TransResolver.register(UserResolver.class, UserResolver::new);
 
 // 获取已注册实例
-UserResolver cached = TransResolver.of(UserResolver.class);
+UserResolver cached = TransResolver.get(UserResolver.class);
 ```
 
-枚举解析器无需注册：首次 `of` 时以其首个常量自动注册，解析不得依赖常量自身状态；字典枚举的索引按枚举类缓存一份。
+字典枚举无需注册：首次取解析器时按枚举类建一份索引并注册，同一枚举类只建一份。
 
 ### TransContext
 
@@ -133,7 +133,7 @@ public enum OrderStatusDict implements Dict<Integer, String> {
 
 ```java
 // 首次取解析器时自动注册并缓存
-TransResolver<Integer, String> resolver = TransResolver.of(OrderStatusDict.class);
+TransResolver<Integer, String> resolver = TransResolver.get(OrderStatusDict.class);
 String translated = resolver.resolveOne(2);              // "已支付"
 Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 ```
@@ -258,7 +258,7 @@ void batchSave(SaveRequest request);
 `@TransBinding` 只能标注在非 static 的实例字段上，且必须同时声明：
 
 - `into`：配对的目标字段名。FORWARD 时译文写入此字段，REVERSE 时从此字段读译文反查码值。
-- `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；枚举解析器在首次取解析器时以其首个常量自动注册。
+- `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；字典枚举无需注册，首次取解析器时按枚举类建索引并注册。
 - `policy`：执行策略，默认 FORWARD。
 
 前两者无默认值，缺一即视为声明非法。
@@ -291,7 +291,7 @@ void batchSave(SaveRequest request);
 
 ### 规则 6 resolver 必须已注册且支持声明的策略
 
-- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为枚举解析器（首次取解析器时以其首个常量自动注册）。未注册时翻译失败并抛出异常。
+- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为字典枚举（首次取解析器时按枚举类建索引并注册）。未注册时翻译失败并抛出异常。
 - 策略为 REVERSE 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），在创建上下文、批量反向解析时抛出，不静默跳过，也不会留下部分写入。
 - 同一 resolver 的 `resolveAll` 与 `reverseResolveAll` 须返回不同的 Map 实例；共用同一对象时创建上下文即抛 IllegalStateException，不静默按方向覆盖。
 
