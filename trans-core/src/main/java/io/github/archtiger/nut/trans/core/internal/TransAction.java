@@ -6,6 +6,8 @@ import io.github.archtiger.nut.trans.core.TransResolver;
 import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -55,32 +57,45 @@ final class TransAction {
     }
 
     /**
-     * 回填阶段：FORWARD 从正向快照取译文写入 target；REVERSE 从反向快照取码值写入 origin。
-     * 输入值为 null 时跳过；解析结果为 null（含未命中）时不写，保留字段原值。
+     * 段内回填：结果表按动作取一次后逐对象复用，对象循环里只剩字段读写与一次表查找。
+     * 该方向没有已解析表时整段零动作；输入为 null 或未命中时不写，保留字段原值。
      *
      * @throws IllegalStateException 字段写入失败，异常信息带字段名
      */
-    void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
+    void applySegment(FieldAccessors accessors, List<? extends Translatable> list, int from, int to,
+                      TransContext context) {
         if (forward) {
-            final Object code = accessors.get(originIndex, instance);
-            if (code == null) {
+            final Map<Object, Object> table = context.forwardTable(resolver);
+            if (table == null) {
                 return;
             }
-            final Object translated = context.getValueByKey(resolver, code);
-            if (translated == null) {
-                return;
+            for (int i = from; i < to; i++) {
+                final Translatable instance = list.get(i);
+                final Object code = accessors.get(originIndex, instance);
+                if (code == null) {
+                    continue;
+                }
+                final Object translated = table.get(code);
+                if (translated != null) {
+                    write(accessors, targetIndex, instance, translated, meta.targetName());
+                }
             }
-            write(accessors, targetIndex, instance, translated, meta.targetName());
         } else {
-            final Object value = accessors.get(targetIndex, instance);
-            if (value == null) {
+            final Map<Object, Object> table = context.reverseTable(resolver);
+            if (table == null) {
                 return;
             }
-            final Object code = context.getKeyByValue(resolver, value);
-            if (code == null) {
-                return;
+            for (int i = from; i < to; i++) {
+                final Translatable instance = list.get(i);
+                final Object value = accessors.get(targetIndex, instance);
+                if (value == null) {
+                    continue;
+                }
+                final Object code = table.get(value);
+                if (code != null) {
+                    write(accessors, originIndex, instance, code, meta.originName());
+                }
             }
-            write(accessors, originIndex, instance, code, meta.originName());
         }
     }
 

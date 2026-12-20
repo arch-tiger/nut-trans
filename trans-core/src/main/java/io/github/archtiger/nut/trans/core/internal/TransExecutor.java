@@ -38,34 +38,6 @@ public final class TransExecutor {
     }
 
     /**
-     * 收集这个实例的待解析键：按执行计划逐动作读取字段（FORWARD 读 origin 码值、REVERSE 读 target 译文），
-     * 直接并入任务级聚合表，不产生每实例的中间集合；空值跳过，键按 equals 去重，
-     * 不解析、不写字段、不接触上下文。调用方按类型取执行器，可跨实例复用。
-     *
-     * @param translatable 待收集实例
-     * @param forward     正向聚合表：解析器 → 码值集合
-     * @param reverse     反向聚合表：解析器 → 译文集合
-     */
-    public void collectKeys(Translatable translatable,
-                            Map<TransResolver<?, ?>, Set<Object>> forward,
-                            Map<TransResolver<?, ?>, Set<Object>> reverse) {
-        for (TransAction action : actions) {
-            final TransResolver<?, ?> resolver = action.resolver();
-            if (action.forward()) {
-                final Object code = accessors.get(action.originIndex(), translatable);
-                if (code != null) {
-                    keysOf(forward, resolver).add(code);
-                }
-            } else {
-                final Object value = accessors.get(action.targetIndex(), translatable);
-                if (value != null) {
-                    keysOf(reverse, resolver).add(value);
-                }
-            }
-        }
-    }
-
-    /**
      * 取解析器对应的聚合集合，缺省时新建；不用 computeIfAbsent，IdentityHashMap 未覆写它，默认实现会多一次探测。
      */
     private static Set<Object> keysOf(Map<TransResolver<?, ?>, Set<Object>> table, TransResolver<?, ?> resolver) {
@@ -78,11 +50,55 @@ public final class TransExecutor {
     }
 
     /**
-     * 回填阶段：对实例执行全部动作，从上下文快照取结果写字段。策略由各动作 meta 指定，执行端不关心。
+     * 段内聚键：同类连续对象按动作主序推进——每个动作的解析器与聚合集合只取一次，
+     * 对象内层只做字段读取与集合写入。
+     *
+     * @param list  承载对象的列表
+     * @param from  段起点（含）
+     * @param to    段终点（不含）
+     * @param forward 正向聚合表：解析器 → 码值集合
+     * @param reverse 反向聚合表：解析器 → 译文集合
      */
-    public void apply(Translatable instance, TransContext context) {
+    public void collectSegment(List<? extends Translatable> list, int from, int to,
+                               Map<TransResolver<?, ?>, Set<Object>> forward,
+                               Map<TransResolver<?, ?>, Set<Object>> reverse) {
         for (TransAction action : actions) {
-            action.apply(accessors, instance, context);
+            final TransResolver<?, ?> resolver = action.resolver();
+            if (action.forward()) {
+                final Set<Object> keys = keysOf(forward, resolver);
+                final int index = action.originIndex();
+                for (int i = from; i < to; i++) {
+                    final Object code = accessors.get(index, list.get(i));
+                    if (code != null) {
+                        keys.add(code);
+                    }
+                }
+                if (keys.isEmpty()) {
+                    // 该动作整段无键：撤回空集合，避免解析器被空集合调用一次
+                    forward.remove(resolver);
+                }
+            } else {
+                final Set<Object> keys = keysOf(reverse, resolver);
+                final int index = action.targetIndex();
+                for (int i = from; i < to; i++) {
+                    final Object value = accessors.get(index, list.get(i));
+                    if (value != null) {
+                        keys.add(value);
+                    }
+                }
+                if (keys.isEmpty()) {
+                    reverse.remove(resolver);
+                }
+            }
+        }
+    }
+
+    /**
+     * 段内回填：同类连续对象按动作主序推进，每个动作的结果表只取一次、段内复用。
+     */
+    public void applySegment(List<? extends Translatable> list, int from, int to, TransContext context) {
+        for (TransAction action : actions) {
+            action.applySegment(accessors, list, from, to, context);
         }
     }
 

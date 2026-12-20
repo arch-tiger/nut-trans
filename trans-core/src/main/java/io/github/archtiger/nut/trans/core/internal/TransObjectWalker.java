@@ -3,17 +3,13 @@ package io.github.archtiger.nut.trans.core.internal;
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.core.Translatable;
 
-import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.Consumer;
 
 /**
  * 对象图收集器：在运行时实例对象图中找出全部 {@link Translatable} 对象并返回列表，不执行翻译。
@@ -51,6 +47,11 @@ public final class TransObjectWalker {
     private static final int SCALAR = 5;
 
     private static final int[] NO_EDGES = new int[0];
+
+    /**
+     * 身份去重表的占位值：写入即可判定是否首次，不承载信息。
+     */
+    private static final Object PRESENT = new Object();
 
     private static final Node SCALAR_NODE = new Node(SCALAR, false, null, NO_EDGES);
     private static final Node ARRAY_NODE = new Node(ARRAY, false, null, NO_EDGES);
@@ -100,20 +101,7 @@ public final class TransObjectWalker {
      * @throws IllegalStateException 实例字段不可读
      */
     public List<Translatable> apply(Object root) {
-        return apply(root, null);
-    }
-
-    /**
-     * 同上，并在发现可翻译对象的当场回调 {@code sink}，供调用方在同一次遍历中完成聚键等派生工作；
-     * {@code sink} 为 null 时只返回列表。回调顺序与返回列表一致。
-     *
-     * @param root 遍历起点，非 null
-     * @param sink 发现对象的回调，可为 null
-     * @return 已发现的可翻译对象，无匹配时为空列表
-     * @throws IllegalStateException 实例字段不可读
-     */
-    public List<Translatable> apply(Object root, Consumer<? super Translatable> sink) {
-        final Traversal traversal = new Traversal(sink);
+        final Traversal traversal = new Traversal();
         traversal.visit(root, 0);
         return traversal.found;
     }
@@ -123,16 +111,12 @@ public final class TransObjectWalker {
      */
     private static final class Traversal {
 
-        private final Consumer<? super Translatable> sink;
         private final List<Translatable> found = new ArrayList<>();
         /**
-         * 对象与容器共用的身份去重集合：不按 equals，成环与共享容器都靠它剪枝。
+         * 对象与容器共用的身份去重表，值为占位常量：不按 equals，成环与共享容器都靠它剪枝。
+         * 直接用 IdentityHashMap 而不用 Set 包装：包装层的 add 多一次不可内联的调用，每对象约多 5 ns。
          */
-        private final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>(1));
-
-        private Traversal(Consumer<? super Translatable> sink) {
-            this.sink = sink;
-        }
+        private final IdentityHashMap<Object, Object> visited = new IdentityHashMap<>(1);
 
         /**
          * 容器解包入口：按运行时类的节点元数据分发，非容器走 walk；JDK 标量与不可承载数组直接返回。
@@ -147,16 +131,16 @@ public final class TransObjectWalker {
             final Node node = NODES.get(value.getClass());
             switch (node.kind) {
                 case ARRAY -> {
-                    if (!visited.add(value)) {
+                    if (visited.put(value, PRESENT) != null) {
                         return;
                     }
-                    final int length = Array.getLength(value);
-                    for (int i = 0; i < length; i++) {
-                        visit(Array.get(value, i), depth + 1);
+                    // 能走到这里的数组只含引用：基本类型元素的数组已在判定阶段记为标量
+                    for (Object element : (Object[]) value) {
+                        visit(element, depth + 1);
                     }
                 }
                 case MAP -> {
-                    if (!visited.add(value)) {
+                    if (visited.put(value, PRESENT) != null) {
                         return;
                     }
                     collect(value);
@@ -166,7 +150,7 @@ public final class TransObjectWalker {
                     }
                 }
                 case ITERABLE -> {
-                    if (!visited.add(value)) {
+                    if (visited.put(value, PRESENT) != null) {
                         return;
                     }
                     collect(value);
@@ -189,18 +173,14 @@ public final class TransObjectWalker {
         private void walk(Object instance, Node node, int depth) {
             final int[] edges = node.edges;
             if (node.translatable) {
-                if (!visited.add(instance)) {
+                if (visited.put(instance, PRESENT) != null) {
                     return;
                 }
-                final Translatable translatable = (Translatable) instance;
-                found.add(translatable);
-                if (sink != null) {
-                    sink.accept(translatable);
-                }
+                found.add((Translatable) instance);
             } else if (edges.length == 0) {
                 // 叶子快路径：既收集不到也没有出边，跳过身份写入
                 return;
-            } else if (!visited.add(instance)) {
+            } else if (visited.put(instance, PRESENT) != null) {
                 return;
             }
 
@@ -216,9 +196,6 @@ public final class TransObjectWalker {
         private void collect(Object container) {
             if (container instanceof Translatable translatable) {
                 found.add(translatable);
-                if (sink != null) {
-                    sink.accept(translatable);
-                }
             }
         }
     }

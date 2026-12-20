@@ -65,6 +65,21 @@ public final class TransContext implements AutoCloseable {
     }
 
     /**
+     * 取该解析器的正向结果表；没有对应解析器时返回 null。
+     * 供回填阶段按动作取一次、在段内复用，省掉逐对象的外层查找。包内使用，调用方不得修改返回的表。
+     */
+    public Map<Object, Object> forwardTable(TransResolver<?, ?> transResolver) {
+        return forward.get(transResolver);
+    }
+
+    /**
+     * 取该解析器的反向结果表；没有对应解析器时返回 null。约束同 {@link #forwardTable}。
+     */
+    public Map<Object, Object> reverseTable(TransResolver<?, ?> transResolver) {
+        return reverse.get(transResolver);
+    }
+
+    /**
      * 丢弃正/反两张结果表的引用，使大结果集尽早可回收。只清外层映射（解析器 → 结果表），
      * 不遍历、不修改解析器返回的表，因此解析器自身持有的数据不受影响。
      * 调用后上下文不可再用，之后的取值不再有保证；幂等，重复关闭无副作用，不抛异常。
