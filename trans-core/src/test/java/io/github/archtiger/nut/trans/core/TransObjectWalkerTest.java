@@ -238,7 +238,7 @@ class TransObjectWalkerTest {
 
     @Test
     void inertLeafObject_nothingCollected() {
-        assertEquals(List.of(), TransObjectWalker.instance().apply(new ScalarOnly()),
+        assertEquals(List.of(), TransObjectWalker.apply(new ScalarOnly()),
                 "不可翻译且无出边的对象零收集");
     }
 }

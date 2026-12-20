@@ -27,7 +27,7 @@ TransKit.applyAll(collection)
 └─ FieldAccessors 解析 origin / target 字段索引，构建 TransAction 数组并缓存
 
 TransKit.applyDeep(root)
-└─ TransObjectWalker.instance().apply(root)            ← 只收集，不聚键
+└─ TransObjectWalker.apply(root)            ← 只收集，不聚键
    └─ visit / walk 递归遍历运行时对象图
       ├─ 遇到 Translatable：加入返回列表，不执行翻译
       └─ 按节点元数据 NODES 读取实例字段，继续 visit

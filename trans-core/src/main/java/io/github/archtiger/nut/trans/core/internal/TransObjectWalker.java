@@ -31,11 +31,6 @@ import java.util.Optional;
 public final class TransObjectWalker {
 
     /**
-     * 收集器实例；无状态，遍历状态每次调用独立创建，外部经 {@link #instance()} 取用。
-     */
-    private static final TransObjectWalker INSTANCE = new TransObjectWalker();
-
-    /**
      * 递归深度兜底；仅防栈溢出，正常业务图不会触及。
      */
     private static final int MAX_DEPTH = 1000;
@@ -87,13 +82,6 @@ public final class TransObjectWalker {
     }
 
     /**
-     * 返回收集器实例；无状态，可跨调用复用。
-     */
-    public static TransObjectWalker instance() {
-        return INSTANCE;
-    }
-
-    /**
      * 从根实例出发收集 Translatable 对象并返回，根实例本身是容器时先解包。
      * 按 DFS 先序去重，同一实例只出现一次；列表按发现顺序排列。
      *
@@ -101,7 +89,7 @@ public final class TransObjectWalker {
      * @return 已发现的可翻译对象，无匹配时为空列表
      * @throws IllegalStateException 实例字段不可读
      */
-    public List<Translatable> apply(Object root) {
+    public static List<Translatable> apply(Object root) {
         final Traversal traversal = new Traversal();
         traversal.visit(root, 0);
         return traversal.found;

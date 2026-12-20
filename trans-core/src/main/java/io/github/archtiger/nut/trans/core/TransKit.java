@@ -38,7 +38,7 @@ public final class TransKit {
         if (root == null) {
             return;
         }
-        applyAll(TransObjectWalker.instance().apply(root));
+        applyAll(TransObjectWalker.apply(root));
     }
 
     /**
