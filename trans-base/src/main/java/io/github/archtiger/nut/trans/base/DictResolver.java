@@ -6,7 +6,7 @@ import java.util.*;
 /**
  * 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析。
  * <p>
- * 包内可见，只由 {@link Dict} 创建与使用；对外只暴露 {@link TransResolver} 接口。
+ * 包内可见，由缓存层在首次取用时创建；对外只暴露 {@link TransResolver} 接口。
  *
  * @author : LiXin
  * @date : 2026/12/12 17:40

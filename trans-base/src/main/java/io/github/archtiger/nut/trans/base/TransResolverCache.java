@@ -24,19 +24,27 @@ final class TransResolverCache {
     }
 
     static TransResolver<?, ?> get(Class<?> type) {
-        final TransResolver<?, ?> resolver = find(type);
-        if (resolver == null) {
-            throw new IllegalStateException("Resolver " + type.getName() + " not registered");
+        Objects.requireNonNull(type, "type must not be null");
+        final TransResolver<?, ?> resolver = CACHE.get(type).get();
+        if (resolver != null) {
+            return resolver;
         }
-        return resolver;
+        final TransResolver<?, ?> registered = autoRegister(type);
+        if (registered != null) {
+            return registered;
+        }
+        throw new IllegalStateException("Resolver " + type.getName() + " not registered");
     }
 
     /**
-     * 取已注册的解析器实例；未注册时返回 null，不抛异常。
+     * 字典枚举无需显式注册：首次取用时按常量建索引并缓存；其余类型返回 null，由调用方抛未注册异常。
      */
-    static TransResolver<?, ?> find(Class<?> type) {
-        Objects.requireNonNull(type, "type must not be null");
-        return CACHE.get(type).get();
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static TransResolver<?, ?> autoRegister(Class<?> type) {
+        if (!type.isEnum() || !Dict.class.isAssignableFrom(type)) {
+            return null;
+        }
+        return register(type, () -> DictResolver.of((Class) type));
     }
 
     /**
