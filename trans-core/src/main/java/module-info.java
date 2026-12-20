@@ -6,6 +6,4 @@ module io.github.archtiger.nut.trans.core {
     requires io.github.archtiger.bytebean.core;
 
     exports io.github.archtiger.nut.trans.core;
-    exports io.github.archtiger.nut.trans.core.dict;
-    exports io.github.archtiger.nut.trans.core.policy;
 }

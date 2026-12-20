@@ -2,7 +2,6 @@ package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.nut.trans.core.TransResolver;
 
-import java.util.Collection;
 import java.util.Map;
 
 /**

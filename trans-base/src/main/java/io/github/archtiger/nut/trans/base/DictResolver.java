@@ -1,7 +1,5 @@
-package io.github.archtiger.nut.trans.core.internal;
+package io.github.archtiger.nut.trans.base;
 
-import io.github.archtiger.nut.trans.core.TransResolver;
-import io.github.archtiger.nut.trans.core.dict.Dict;
 
 import java.util.*;
 
@@ -10,7 +8,7 @@ import java.util.*;
  * @description : 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析
  * @date : 2026/12/12 17:40
  */
-public class DictResolver<K, V> implements TransResolver<K, V> {
+public final class DictResolver<K, V> implements TransResolver<K, V> {
     private final Map<Object, Dict<?, ?>> keyToDict;
     private final Map<Object, Dict<?, ?>> valueToDict;
 

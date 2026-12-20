@@ -1,6 +1,5 @@
-package io.github.archtiger.nut.trans.core;
+package io.github.archtiger.nut.trans.base;
 
-import io.github.archtiger.nut.trans.core.policy.TransPosition;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

@@ -1,6 +1,5 @@
-package io.github.archtiger.nut.trans.core.internal;
+package io.github.archtiger.nut.trans.base;
 
-import io.github.archtiger.nut.trans.core.TransResolver;
 
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
@@ -12,7 +11,7 @@ import java.util.function.Supplier;
  * @author : LiXin
  * @date : 2026/12/12
  */
-public final class TransResolverCache {
+final class TransResolverCache {
 
     private static final ClassValue<AtomicReference<TransResolver<?, ?>>> CACHE = new ClassValue<>() {
         @Override
@@ -24,7 +23,7 @@ public final class TransResolverCache {
     private TransResolverCache() {
     }
 
-    public static TransResolver<?, ?> get(Class<?> type) {
+    static TransResolver<?, ?> get(Class<?> type) {
         Objects.requireNonNull(type, "type must not be null");
         final TransResolver<?, ?> resolver = CACHE.get(type).get();
         if (resolver == null) {
@@ -38,7 +37,7 @@ public final class TransResolverCache {
      * <p>
      * 已注册时不调用工厂；并发首次创建可能多建实例，最终只缓存一个。
      */
-    public static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
+    static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         Objects.requireNonNull(type, "type must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
         final AtomicReference<TransResolver<?, ?>> ref = CACHE.get(type);
