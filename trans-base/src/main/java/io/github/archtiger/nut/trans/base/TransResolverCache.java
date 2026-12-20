@@ -2,19 +2,34 @@ package io.github.archtiger.nut.trans.base;
 
 
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.function.Supplier;
 
 /**
- * 解析器实例缓存：按解析器类型缓存实例，注册只发生一次，获取无锁。
+ * 解析器实例缓存：按解析器类型缓存实例，与类型同生共死。
+ * <p>
+ * 内部使用 ClassValue，ClassLoader 卸载时 entry 自动失效，不阻止 Class 被 GC。
+ * ClassValue 不允许缓存 null，用 Holder 做槽位占位，首次访问时由 computeValue 建空槽位，
+ * 注册时再把实例写入槽位内部 ref。
  *
  * @author : LiXin
  * @date : 2026/12/12
  */
 final class TransResolverCache {
 
-    private static final ConcurrentMap<Class<?>, TransResolver<?, ?>> CACHE = new ConcurrentHashMap<>();
+    /**
+     * ClassValue 的槽位占位对象：持有可变 ref 指向已注册的解析器；
+     * ref 为 null 表示该类型尚未注册；volatile 保证跨线程可见性。
+     */
+    private static final class Holder {
+        volatile TransResolver<?, ?> ref;
+    }
+
+    private static final ClassValue<Holder> CACHE = new ClassValue<>() {
+        @Override
+        protected Holder computeValue(Class<?> type) {
+            return new Holder();
+        }
+    };
 
     private TransResolverCache() {
     }
@@ -24,7 +39,7 @@ final class TransResolverCache {
      */
     static TransResolver<?, ?> get(Class<?> type) {
         Objects.requireNonNull(type, "type must not be null");
-        return CACHE.get(type);
+        return CACHE.get(type).ref;
     }
 
     /**
@@ -35,19 +50,20 @@ final class TransResolverCache {
     static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         Objects.requireNonNull(type, "type must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
-        // 快路径：已有实例直接复用，不调用工厂
-        TransResolver<?, ?> existing = CACHE.get(type);
+        final Holder holder = CACHE.get(type);
+        // 快路径：volatile 读，已有实例直接复用
+        final TransResolver<?, ?> existing = holder.ref;
         if (existing != null) {
             return existing;
         }
-        // 慢路径：全局锁内双检，确保工厂只被调用一次
-        synchronized (CACHE) {
-            existing = CACHE.get(type);
-            if (existing != null) {
-                return existing;
+        // 慢路径：以槽位对象为锁做双检，确保工厂只被调用一次
+        synchronized (holder) {
+            TransResolver<?, ?> current = holder.ref;
+            if (current != null) {
+                return current;
             }
             TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
-            CACHE.put(type, created);
+            holder.ref = created;
             return created;
         }
     }
