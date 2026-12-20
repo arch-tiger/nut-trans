@@ -6,12 +6,21 @@ import java.util.*;
 /**
  * 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析。
  * <p>
- * 包内可见，由 {@link TransResolver#of(Class)} 为未注册的字典枚举创建；对外只暴露 {@link TransResolver} 接口。
+ * 包内可见，由 {@link Dict} 默认方法经 {@link #shared(Class)} 取用；对外只暴露 {@link TransResolver} 接口。
  *
  * @author : LiXin
  * @date : 2026/12/12 17:40
  */
 final class DictResolver<K, V> implements TransResolver<K, V> {
+
+    private static final ClassValue<DictResolver<?, ?>> CACHE = new ClassValue<>() {
+        @Override
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        protected DictResolver<?, ?> computeValue(Class<?> type) {
+            return of((Class) type);
+        }
+    };
+
     private final Map<Object, Dict<?, ?>> keyToDict;
     private final Map<Object, Dict<?, ?>> valueToDict;
 
@@ -45,18 +54,11 @@ final class DictResolver<K, V> implements TransResolver<K, V> {
     }
 
     /**
-     * 字典枚举按其常量建索引并缓存；非枚举返回 null 交由调用方查缓存。
-     * 枚举解析器只支持 {@link Dict}，非字典枚举按未注册报错。
+     * 取枚举类共享的解析器；索引按类创建一次。
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    static TransResolver<?, ?> lookup(Class<?> type) {
-        if (!type.isEnum()) {
-            return null;
-        }
-        if (!Dict.class.isAssignableFrom(type)) {
-            throw new IllegalStateException("Resolver " + type.getName() + " not registered");
-        }
-        return TransResolver.register(type, () -> (TransResolver<?, ?>) of((Class) type));
+    @SuppressWarnings("unchecked")
+    static <K, V> DictResolver<K, V> shared(Class<?> enumType) {
+        return (DictResolver<K, V>) CACHE.get(enumType);
     }
 
     /**

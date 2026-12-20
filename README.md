@@ -61,7 +61,7 @@ TransKit.apply(order);
 | `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
 | `TransRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同码值字段重复即抛；同类二次注册即抛 |
 
-字典枚举不需要显式注册：首次取解析器时按枚举常量建立键/值索引并缓存，无需静态初始化块；未实现 `Dict` 的类型未注册时解析抛 `IllegalStateException`。
+字典枚举不需要显式注册：枚举实现 `TransResolver` 时，首次取解析器以其首个常量自动注册；字典的键/值索引按枚举类缓存一份。其余类型未注册时解析抛 `IllegalStateException`。
 
 翻译声明有两种来源，共用一个注册表：
 
@@ -95,6 +95,8 @@ UserResolver resolver = TransResolver.register(UserResolver.class, UserResolver:
 UserResolver cached = TransResolver.of(UserResolver.class);
 ```
 
+枚举解析器无需注册：首次 `of` 时以其首个常量自动注册，解析不得依赖常量自身状态；字典枚举的索引按枚举类缓存一份。
+
 ### TransContext
 
 翻译任务的执行上下文，一次任务创建一个：有可解析键时由 `apply` 或 `applyDeep` 在收集完成后创建，全程没有待解析键时任务直接结束、不创建上下文。它按解析器分组保存正/反两张解析结果表：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TransKit` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果再交由 `TransContext.of(forward, reverse)` 装载——`of` 只持有入参，不解析也不拷贝；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识策略。构造返回后上下文即密封：只读、只能按命名空间与键取值，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
@@ -110,7 +112,7 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 ### Dict<K, V>
 
-字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），解析委托首次取用时自动注册的 `DictResolver`，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
+字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），解析委托按枚举类缓存的 `DictResolver` 索引，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
 
 ```java
 public enum OrderStatusDict implements Dict<Integer, String> {
@@ -256,7 +258,7 @@ void batchSave(SaveRequest request);
 `@TransBinding` 只能标注在非 static 的实例字段上，且必须同时声明：
 
 - `into`：配对的目标字段名。FORWARD 时译文写入此字段，REVERSE 时从此字段读译文反查码值。
-- `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；字典枚举在首次取解析器时自动注册。
+- `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；枚举解析器在首次取解析器时以其首个常量自动注册。
 - `policy`：执行策略，默认 FORWARD。
 
 前两者无默认值，缺一即视为声明非法。
@@ -289,7 +291,7 @@ void batchSave(SaveRequest request);
 
 ### 规则 6 resolver 必须已注册且支持声明的策略
 
-- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为字典枚举（首次取解析器时自动注册）。未注册时翻译失败并抛出异常。
+- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为枚举解析器（首次取解析器时以其首个常量自动注册）。未注册时翻译失败并抛出异常。
 - 策略为 REVERSE 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），在创建上下文、批量反向解析时抛出，不静默跳过，也不会留下部分写入。
 - 同一 resolver 的 `resolveAll` 与 `reverseResolveAll` 须返回不同的 Map 实例；共用同一对象时创建上下文即抛 IllegalStateException，不静默按方向覆盖。
 

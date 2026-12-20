@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 字典枚举首次取解析器时的自动注册。
+ * 字典枚举：取解析器时自动注册，默认方法直接按类索引解析。
  */
 class DictAutoRegistrationTest {
 
@@ -93,7 +93,7 @@ class DictAutoRegistrationTest {
     }
 
     @Test
-    void dictMethod_registersOnFirstUse() {
+    void dictMethod_resolvesOnFirstUse() {
         assertEquals("甲", BodyDict.ONE.resolveOne(1));
         assertEquals(Integer.valueOf(1), BodyDict.ONE.reverseResolveOne("甲"));
     }
@@ -105,7 +105,8 @@ class DictAutoRegistrationTest {
     }
 
     @Test
-    void lookup_duplicateKey_throwsOnFirstUse() {
-        assertThrows(IllegalStateException.class, () -> TransResolver.of(DuplicateKeyDict.class));
+    void resolve_duplicateKey_throwsOnFirstUse() {
+        final TransResolver<Integer, String> resolver = TransResolver.of(DuplicateKeyDict.class);
+        assertThrows(IllegalStateException.class, () -> resolver.resolveOne(1));
     }
 }

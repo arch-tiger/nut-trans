@@ -7,7 +7,7 @@
 ## 0. 结论
 
 1. **严格目标不可达**：JDK 17 没有「JVM 启动时初始化全部枚举」的钩子，库也无法在自身启动时枚举下游模块中的枚举。任何看起来像「启动期自动注册」的实现，都必须引入一个外部触发点（应用显式调用、`-javaagent`、启动期扫描），注册者始终不是 JVM。
-2. **等价目标可达且推荐**：把注册时机从「枚举 `<clinit>` 末尾」挪到「首次取解析器」，使用方零调用、零侵入，对翻译结果没有任何可观察差异。改动落在 `TransResolver.of` 的未命中分支与包内 `DictResolver.lookup`，约 10 行。
+2. **等价目标可达且推荐**：把注册时机从「枚举 `<clinit>` 末尾」挪到「首次取解析器」，使用方零调用、零侵入，对翻译结果没有任何可观察差异。改动落在 `TransResolver.of` 的枚举分支与 `Dict`/`DictResolver` 的按类索引，约 20 行。
 3. **如坚持「启动即完成」**：可行路径是 APT 生成索引 + 装配层一次 `DictBootstrap.load()` 调用；在 module path 上还需逐模块补 `provides` 或逐模块读资源，且不覆盖依赖 jar 中的枚举。成本显著，仅当「必须在启动栈上暴露字典冲突」是明确需求时才值得。
 4. **否决**：`-javaagent` 改写 `<clinit>`、运行期 classpath 扫描、把扫描塞进 `TransKit` 静态块。三者都以复杂度、启动副作用和类初始化毒化风险，换取并不存在的收益。
 
@@ -47,45 +47,43 @@
 
 ### 4.1 改动点
 
-改动落在读取路径：`TransResolver.of` 把枚举交给包内 `DictResolver`，由它判定是否为字典枚举——是则建索引，非字典枚举按未注册报错；非枚举仍查缓存。缓存保持纯存储，读取只查、写入只经 `TransResolver.register`。`Dict#resolver`、`TransBindingScanner`、`TransMeta` 均无需改动。
+改动落在两处：`TransResolver.of` 对「枚举且实现 `TransResolver`」的类型以其首个常量自动注册；`Dict` 的默认方法改为直接取按类缓存的 `DictResolver`，不回查注册。`TransResolver` 不认识 `Dict`，缓存只存不建。
 
 ```java
-// TransResolverCache：get 只读，未命中抛异常；写入仍只有 register
-static TransResolver<?, ?> get(Class<?> type) {
-    Objects.requireNonNull(type, "type must not be null");
-    final TransResolver<?, ?> resolver = CACHE.get(type).get();
-    if (resolver == null) {
-        throw new IllegalStateException("Resolver " + type.getName() + " not registered");
-    }
-    return resolver;
-}
-```
-
-```java
-// TransResolver.of：字典判定与兜底都交给 DictResolver
-@SuppressWarnings("unchecked")
+// TransResolver.of：枚举解析器以其首个常量自动注册，其余类型查缓存
+@SuppressWarnings({"unchecked", "rawtypes"})
 static <R extends TransResolver<?, ?>> R of(Class<R> type) {
     Objects.requireNonNull(type, "type must not be null");
-    final TransResolver<?, ?> dict = DictResolver.lookup(type);
-    return (R) (dict != null ? dict : TransResolverCache.get(type));
+    if (type.isEnum() && TransResolver.class.isAssignableFrom(type)) {
+        return (R) TransResolverCache.register(type, () -> enumResolver(type));
+    }
+    return (R) TransResolverCache.get(type);
 }
 ```
 
 ```java
-// DictResolver：枚举归 Dict 域判定，注册仍经 TransResolver.register
-@SuppressWarnings({"unchecked", "rawtypes"})
-static TransResolver<?, ?> lookup(Class<?> type) {
-    if (!type.isEnum()) {
-        return null;
+// DictResolver：键/值索引按枚举类缓存一份
+private static final ClassValue<DictResolver<?, ?>> CACHE = new ClassValue<>() {
+    @Override
+    protected DictResolver<?, ?> computeValue(Class<?> type) {
+        return of((Class) type);
     }
-    if (!Dict.class.isAssignableFrom(type)) {
-        throw new IllegalStateException("Resolver " + type.getName() + " not registered");
-    }
-    return TransResolver.register(type, () -> (TransResolver<?, ?>) of((Class) type));
+};
+
+static <K, V> DictResolver<K, V> shared(Class<?> enumType) {
+    return (DictResolver<K, V>) CACHE.get(enumType);
 }
 ```
 
-为什么判定放在 `DictResolver`：`DictResolver` 的存在就是为了让枚举能作为 `Dict` 的代理完成注册，枚举与 `Dict` 的判别属于 Dict 域；缓存只负责按类型存取，`TransResolver.of` 只做转交，非字典枚举在 `DictResolver` 内直接按未注册报错，不返回空态。
+```java
+// Dict：默认方法直接取索引，不经过已注册实例
+private TransResolver<K, V> resolver() {
+    final Class<Dict<K, V>> enumClass = DictResolver.resolveEnumClass(getClass());
+    return DictResolver.shared(enumClass);
+}
+```
+
+为什么这样分工：注册进缓存的是 `Dict` 常量本身（枚举实例就是 `TransResolver`），`DictResolver` 只是它的委托索引。于是 `TransResolver` 只需一条通用规则——「枚举实现 `TransResolver` 时以首个常量代表」，不认识 `Dict`；`Dict` 默认方法直接取按类索引，避免「常量 → `of` → 常量」的自引用。缓存仍只做按类型存取，写入只经 `TransResolver.register`。
 
 ### 4.2 行为差异
 
@@ -93,10 +91,10 @@ static TransResolver<?, ?> lookup(Class<?> type) {
 | :--- | :--- | :--- |
 | 枚举定义 | 必须写静态块 | 不写；`Dict.register` 已移除，旧写法不再编译 |
 | 枚举 `<clinit>` | 构建索引；键/值重复 → `ExceptionInInitializerError`，类永久不可用 | 只初始化常量，不做任何事 |
-| 首次 `TransResolver.of(Enum.class)` | 已注册返回，否则 `IllegalStateException` | 自动建索引返回 |
-| 首次 `dict.resolveOne(...)` | 同上，未注册即抛 | 自动建索引 |
+| 首次 `TransResolver.of(Enum.class)` | 已注册返回，否则 `IllegalStateException` | 自动注册首个常量返回 |
+| 首次 `dict.resolveOne(...)` | 同上，未注册即抛 | 直接取按类索引，不查注册 |
 | 键/值重复 | 类初始化期，`ExceptionInInitializerError` | 首次使用期，`IllegalStateException`，可捕获，重试仍抛 |
-| 未实现 `Dict` 的枚举 | `IllegalStateException` | 不变 |
+| 未实现 `TransResolver` 的枚举 | `IllegalStateException` | 不变 |
 | 并发首次 | CAS 保留一个，可能多建 | 同（复用既有 `register` 语义） |
 | 翻译热路径 | 无额外开销 | 无额外开销；`isEnum` + `isAssignableFrom` 只在每类首次未命中时各一次 |
 
@@ -416,7 +414,7 @@ public final class DictBootstrap {
 
 | 顺序 | 动作 | 理由 |
 | :--- | :--- | :--- |
-| 1 | 采纳 B：`TransResolver.of` 未命中时对「枚举 + `Dict`」自动注册，缓存只存不建 | 零依赖、零构建变化、幂等、无热路径开销，覆盖全部三条入口 |
+| 1 | 采纳 B：「枚举 + `TransResolver`」由 `TransResolver.of` 以首个常量自动注册，Dict 索引按类缓存 | 零依赖、零构建变化、幂等、无热路径开销，覆盖全部三条入口 |
 | 2 | 同步 README 并删除 `Dict#register` | 属契约放宽与入口删除，需授权后单独提交 |
 | 3 | 补 4.5 的用例 | 当前 `Dict` 路径无任何测试护栏 |
 | 4 | 仅当「必须启动期暴露非法字典」成为明确需求时再做 C | 接受 module path 人工配置与启动副作用前移 |

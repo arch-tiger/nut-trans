@@ -18,15 +18,29 @@ import java.util.function.Supplier;
 public interface TransResolver<K, V> {
 
     /**
-     * 获取解析器实例；字典枚举未注册时按常量建索引并缓存。
+     * 获取解析器实例；枚举解析器未注册时以其首个常量注册。
      *
-     * @throws IllegalStateException 该类型未注册，且不是字典枚举
+     * @throws IllegalStateException 该类型未注册，且不是枚举解析器
      */
-    @SuppressWarnings("unchecked")
+    @SuppressWarnings({"unchecked", "rawtypes"})
     static <R extends TransResolver<?, ?>> R of(Class<R> type) {
         Objects.requireNonNull(type, "type must not be null");
-        final TransResolver<?, ?> dict = DictResolver.lookup(type);
-        return (R) (dict != null ? dict : TransResolverCache.get(type));
+        if (type.isEnum() && TransResolver.class.isAssignableFrom(type)) {
+            return (R) TransResolverCache.register(type, () -> enumResolver(type));
+        }
+        return (R) TransResolverCache.get(type);
+    }
+
+    /**
+     * 枚举解析器以其首个常量代表；枚举无常量时无法自解析。
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static TransResolver<?, ?> enumResolver(Class<?> type) {
+        final Object[] constants = type.getEnumConstants();
+        if (constants == null || constants.length == 0) {
+            throw new IllegalStateException("Enum " + type.getName() + " has no constant to act as resolver");
+        }
+        return (TransResolver<?, ?>) constants[0];
     }
 
     /**
