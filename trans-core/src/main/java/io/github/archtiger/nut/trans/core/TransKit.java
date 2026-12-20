@@ -3,6 +3,9 @@ package io.github.archtiger.nut.trans.core;
 import io.github.archtiger.nut.trans.core.internal.TransContext;
 import io.github.archtiger.nut.trans.core.internal.TransExecutor;
 import io.github.archtiger.nut.trans.core.internal.TransObjectWalker;
+import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransResolver;
+import io.github.archtiger.nut.trans.base.Translatable;
 
 import java.util.*;
 

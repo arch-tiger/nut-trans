@@ -2,7 +2,10 @@ package io.github.archtiger.nut.trans.core;
 
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
-import io.github.archtiger.nut.trans.core.policy.TransPolicy;
+import io.github.archtiger.nut.trans.base.TransPolicy;
+import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransResolver;
+import io.github.archtiger.nut.trans.base.Translatable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;

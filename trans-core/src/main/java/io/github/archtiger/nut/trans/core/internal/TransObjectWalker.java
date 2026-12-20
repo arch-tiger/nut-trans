@@ -2,7 +2,7 @@ package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.bytebean.core.ReflectUtil;
-import io.github.archtiger.nut.trans.core.Translatable;
+import io.github.archtiger.nut.trans.base.Translatable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;

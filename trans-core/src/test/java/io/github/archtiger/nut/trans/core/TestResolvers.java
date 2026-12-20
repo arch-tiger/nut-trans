@@ -1,5 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.base.TransResolver;
+
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;

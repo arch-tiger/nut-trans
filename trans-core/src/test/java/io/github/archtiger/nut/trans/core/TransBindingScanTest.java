@@ -1,7 +1,9 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.TransResolverCache;
-import io.github.archtiger.nut.trans.core.policy.TransPolicy;
+import io.github.archtiger.nut.trans.base.TransPolicy;
+import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransResolver;
+import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
@@ -119,7 +121,7 @@ class TransBindingScanTest {
 
     @Test
     void scan_manualRegisteredClass_skipsAnnotations() {
-        TransResolverCache.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         TransRegistry.register(MixedDeclared.class, List.of(new TransMeta<>(
                 "manualCode", "manualText", TestResolvers.forwardOnly(Map.of(3, "手动")), TransPolicy.FORWARD)));
 
@@ -131,7 +133,7 @@ class TransBindingScanTest {
 
     @Test
     void scan_parentField_applies() {
-        TransResolverCache.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
 
         final AnnotatedChild instance = new AnnotatedChild();
         TransKit.apply(instance);
@@ -140,7 +142,7 @@ class TransBindingScanTest {
 
     @Test
     void scan_childField_shadowsParent() {
-        TransResolverCache.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
 
         final ShadowChild instance = new ShadowChild();
         TransKit.apply(instance);
@@ -150,7 +152,7 @@ class TransBindingScanTest {
 
     @Test
     void scan_manualRegisteredClass_annotationIgnored() {
-        TransResolverCache.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         TransRegistry.register(ManualOverAnnotation.class, List.of(new TransMeta<>(
                 "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD)));
 

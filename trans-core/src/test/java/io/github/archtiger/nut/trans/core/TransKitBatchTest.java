@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.policy.TransPolicy;
+import io.github.archtiger.nut.trans.base.TransPolicy;
+import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 

@@ -1,7 +1,5 @@
 package io.github.archtiger.nut.trans.base;
 
-import io.github.archtiger.nut.trans.core.Trans;
-
 /**
  * 翻译位置：{@link Trans} 标记的方法边界上，翻译哪些对象。
  * <p>

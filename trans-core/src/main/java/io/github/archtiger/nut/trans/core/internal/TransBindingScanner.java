@@ -1,11 +1,11 @@
 package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.ReflectUtil;
-import io.github.archtiger.nut.trans.core.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.core.TransMeta;
 import io.github.archtiger.nut.trans.core.TransRegistry;
-import io.github.archtiger.nut.trans.core.TransResolver;
-import io.github.archtiger.nut.trans.core.Translatable;
+import io.github.archtiger.nut.trans.base.TransResolver;
+import io.github.archtiger.nut.trans.base.Translatable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -20,7 +20,7 @@ import java.util.Set;
  * 字段来源走 ByteBean {@link ReflectUtil#getFields}，顺序为子类在前、父类在后：
  * 继承链上的同名字段只取子类声明（遮蔽）。收集结果一次性交给 {@link TransRegistry#register}，
  * 该类此前已有手动注册时调用方不会触发扫描。static 与合成字段跳过。
- * 注解指定的解析器从 {@link TransResolverCache} 取已注册实例，未注册时立即抛出。
+ * 注解指定的解析器从 {@link TransResolver#of(Class)} 取已注册实例，未注册时立即抛出。
  * {@code internal} 包不导出，本类不属于对外 API。
  *
  * @author : LiXin
@@ -55,7 +55,7 @@ public final class TransBindingScanner {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static TransMeta<?, ?> transMeta(Field field, TransBinding binding) {
-        final TransResolver<?, ?> resolver = TransResolverCache.get(binding.resolver());
+        final TransResolver<?, ?> resolver = TransResolver.of(binding.resolver());
         return TransMeta.of(field, (TransResolver) resolver);
     }
 }

@@ -1,5 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.base.Translatable;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;

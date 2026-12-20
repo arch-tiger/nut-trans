@@ -7,8 +7,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 方法级翻译开关：由上层模块拦截后，对指定的翻译位置执行 {@link TransKit#apply(Translatable)}，
- * 深度搜索时执行 {@link TransKit#applyDeep(Object)}。
+ * 方法级翻译开关：由上层模块拦截后，对指定的翻译位置执行 {@code TransKit.apply(Translatable)}，
+ * 深度搜索时执行 {@code TransKit.applyDeep(Object)}。
  * <p>
  * 注解只声明翻译位置与深度开关；方向与解析器仍由声明端（TransMeta / TransBinding）决定。
  * 深度搜索默认关闭，开启后翻译对象图中全部可翻译对象。
