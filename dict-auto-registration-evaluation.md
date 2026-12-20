@@ -7,7 +7,7 @@
 ## 0. 结论
 
 1. **严格目标不可达**：JDK 17 没有「JVM 启动时初始化全部枚举」的钩子，库也无法在自身启动时枚举下游模块中的枚举。任何看起来像「启动期自动注册」的实现，都必须引入一个外部触发点（应用显式调用、`-javaagent`、启动期扫描），注册者始终不是 JVM。
-2. **等价目标可达且推荐**：把注册时机从「枚举 `<clinit>` 末尾」挪到「首次取解析器」，使用方零调用、零侵入，对翻译结果没有任何可观察差异。改动集中在 `TransResolverCache.get` 的未命中分支，约 10 行。
+2. **等价目标可达且推荐**：把注册时机从「枚举 `<clinit>` 末尾」挪到「首次取解析器」，使用方零调用、零侵入，对翻译结果没有任何可观察差异。改动落在 `TransResolver.of` 的枚举分支与 `Dict`/`DictResolver` 的按类索引，约 20 行。
 3. **如坚持「启动即完成」**：可行路径是 APT 生成索引 + 装配层一次 `DictBootstrap.load()` 调用；在 module path 上还需逐模块补 `provides` 或逐模块读资源，且不覆盖依赖 jar 中的枚举。成本显著，仅当「必须在启动栈上暴露字典冲突」是明确需求时才值得。
 4. **否决**：`-javaagent` 改写 `<clinit>`、运行期 classpath 扫描、把扫描塞进 `TransKit` 静态块。三者都以复杂度、启动副作用和类初始化毒化风险，换取并不存在的收益。
 
@@ -47,75 +47,43 @@
 
 ### 4.1 改动点
 
-单点改动 `TransResolverCache.get`：未命中时若类型是「枚举且实现 `Dict`」，由缓存层用 `DictResolver` 建索引并写入缓存；否则维持原异常。`Dict#resolver`、`TransBindingScanner`、`TransMeta` 均无需改动。
+改动落在两处：`TransResolver.of` 对「枚举且实现 `TransResolver`」的类型以其首个常量自动注册；`Dict` 的默认方法改为直接取按类缓存的 `DictResolver`，不回查注册。`TransResolver` 不认识 `Dict`，缓存只存不建。
 
 ```java
-package io.github.archtiger.nut.trans.base;
-
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
-
-/**
- * 解析器实例缓存：按解析器类型缓存实例，与类型同生共死。
- */
-final class TransResolverCache {
-
-    private static final ClassValue<AtomicReference<TransResolver<?, ?>>> CACHE = new ClassValue<>() {
-        @Override
-        protected AtomicReference<TransResolver<?, ?>> computeValue(Class<?> type) {
-            return new AtomicReference<>();
-        }
-    };
-
-    private TransResolverCache() {
+// TransResolver.of：枚举解析器以其首个常量自动注册，其余类型查缓存
+@SuppressWarnings({"unchecked", "rawtypes"})
+static <R extends TransResolver<?, ?>> R of(Class<R> type) {
+    Objects.requireNonNull(type, "type must not be null");
+    if (type.isEnum() && TransResolver.class.isAssignableFrom(type)) {
+        return (R) TransResolverCache.register(type, () -> enumResolver(type));
     }
-
-    static TransResolver<?, ?> get(Class<?> type) {
-        Objects.requireNonNull(type, "type must not be null");
-        final TransResolver<?, ?> resolver = CACHE.get(type).get();
-        if (resolver != null) {
-            return resolver;
-        }
-        final TransResolver<?, ?> registered = autoRegister(type);
-        if (registered != null) {
-            return registered;
-        }
-        throw new IllegalStateException("Resolver " + type.getName() + " not registered");
-    }
-
-    /**
-     * 字典枚举无需显式注册：首次取用时按常量建索引并缓存。
-     * 非枚举或未实现 Dict 的类型返回 null，由调用方抛未注册异常。
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static TransResolver<?, ?> autoRegister(Class<?> type) {
-        if (!type.isEnum() || !Dict.class.isAssignableFrom(type)) {
-            return null;
-        }
-        return register(type, () -> DictResolver.of((Class) type));
-    }
-
-    /**
-     * 获取解析器实例；未注册时调用工厂创建并缓存。
-     * <p>
-     * 已注册时不调用工厂；并发首次创建可能多建实例，最终只缓存一个。
-     */
-    static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
-        Objects.requireNonNull(type, "type must not be null");
-        Objects.requireNonNull(factory, "factory must not be null");
-        final AtomicReference<TransResolver<?, ?>> ref = CACHE.get(type);
-        final TransResolver<?, ?> registered = ref.get();
-        if (registered != null) {
-            return registered;
-        }
-        final TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
-        return ref.compareAndSet(null, created) ? created : ref.get();
-    }
+    return (R) TransResolverCache.get(type);
 }
 ```
 
-为什么放在缓存层而不是 `Dict`：`TransResolver.of` 是三条入口（注解扫描、手动 `of`、`Dict` 默认方法）的唯一汇合点，其未命中分支只在 `get` 里；放在这里不需要 `TransResolver` 反向依赖 `Dict`，也不改变 `of` 的成功/失败语义对非字典类型的结果。
+```java
+// DictResolver：键/值索引按枚举类缓存一份
+private static final ClassValue<DictResolver<?, ?>> CACHE = new ClassValue<>() {
+    @Override
+    protected DictResolver<?, ?> computeValue(Class<?> type) {
+        return of((Class) type);
+    }
+};
+
+static <K, V> DictResolver<K, V> shared(Class<?> enumType) {
+    return (DictResolver<K, V>) CACHE.get(enumType);
+}
+```
+
+```java
+// Dict：默认方法直接取索引，不经过已注册实例
+private TransResolver<K, V> resolver() {
+    final Class<Dict<K, V>> enumClass = DictResolver.resolveEnumClass(getClass());
+    return DictResolver.shared(enumClass);
+}
+```
+
+为什么这样分工：注册进缓存的是 `Dict` 常量本身（枚举实例就是 `TransResolver`），`DictResolver` 只是它的委托索引。于是 `TransResolver` 只需一条通用规则——「枚举实现 `TransResolver` 时以首个常量代表」，不认识 `Dict`；`Dict` 默认方法直接取按类索引，避免「常量 → `of` → 常量」的自引用。缓存仍只做按类型存取，写入只经 `TransResolver.register`。
 
 ### 4.2 行为差异
 
@@ -123,10 +91,10 @@ final class TransResolverCache {
 | :--- | :--- | :--- |
 | 枚举定义 | 必须写静态块 | 不写；`Dict.register` 已移除，旧写法不再编译 |
 | 枚举 `<clinit>` | 构建索引；键/值重复 → `ExceptionInInitializerError`，类永久不可用 | 只初始化常量，不做任何事 |
-| 首次 `TransResolver.of(Enum.class)` | 已注册返回，否则 `IllegalStateException` | 自动建索引返回 |
-| 首次 `dict.resolveOne(...)` | 同上，未注册即抛 | 自动建索引 |
+| 首次 `TransResolver.of(Enum.class)` | 已注册返回，否则 `IllegalStateException` | 自动注册首个常量返回 |
+| 首次 `dict.resolveOne(...)` | 同上，未注册即抛 | 直接取按类索引，不查注册 |
 | 键/值重复 | 类初始化期，`ExceptionInInitializerError` | 首次使用期，`IllegalStateException`，可捕获，重试仍抛 |
-| 未实现 `Dict` 的枚举 | `IllegalStateException` | 不变 |
+| 未实现 `TransResolver` 的枚举 | `IllegalStateException` | 不变 |
 | 并发首次 | CAS 保留一个，可能多建 | 同（复用既有 `register` 语义） |
 | 翻译热路径 | 无额外开销 | 无额外开销；`isEnum` + `isAssignableFrom` 只在每类首次未命中时各一次 |
 
@@ -134,7 +102,7 @@ final class TransResolverCache {
 
 ### 4.3 覆盖性论证
 
-三条可能取解析器的路径全部经过缓存未命中分支：
+三条可能取解析器的路径全部经过 `TransResolver.of`：
 
 | 入口 | 位置 | 是否覆盖 |
 | :--- | :--- | :--- |
@@ -446,12 +414,12 @@ public final class DictBootstrap {
 
 | 顺序 | 动作 | 理由 |
 | :--- | :--- | :--- |
-| 1 | 采纳 B：`TransResolverCache.get` 未命中时对「枚举 + `Dict`」自动注册 | 零依赖、零构建变化、幂等、无热路径开销，覆盖全部三条入口 |
+| 1 | 采纳 B：「枚举 + `TransResolver`」由 `TransResolver.of` 以首个常量自动注册，Dict 索引按类缓存 | 零依赖、零构建变化、幂等、无热路径开销，覆盖全部三条入口 |
 | 2 | 同步 README 并删除 `Dict#register` | 属契约放宽与入口删除，需授权后单独提交 |
 | 3 | 补 4.5 的用例 | 当前 `Dict` 路径无任何测试护栏 |
 | 4 | 仅当「必须启动期暴露非法字典」成为明确需求时再做 C | 接受 module path 人工配置与启动副作用前移 |
 
-一句话：**目标里的「启动期」可以放弃，「自动」可以保留；代价从「每枚举 3 行样板」降为「缓存层 10 行代码」。**
+一句话：**目标里的「启动期」可以放弃，「自动」可以保留；代价从「每枚举 3 行样板」降为「读取路径 10 行代码」。**
 
 ## 8. 需要你决定的分歧
 

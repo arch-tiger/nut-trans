@@ -6,12 +6,21 @@ import java.util.*;
 /**
  * 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析。
  * <p>
- * 包内可见，由缓存层在首次取用时创建；对外只暴露 {@link TransResolver} 接口。
+ * 包内可见，由 {@link Dict} 默认方法经 {@link #shared(Class)} 取用；对外只暴露 {@link TransResolver} 接口。
  *
  * @author : LiXin
  * @date : 2026/12/12 17:40
  */
 final class DictResolver<K, V> implements TransResolver<K, V> {
+
+    private static final ClassValue<DictResolver<?, ?>> CACHE = new ClassValue<>() {
+        @Override
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        protected DictResolver<?, ?> computeValue(Class<?> type) {
+            return of((Class) type);
+        }
+    };
+
     private final Map<Object, Dict<?, ?>> keyToDict;
     private final Map<Object, Dict<?, ?>> valueToDict;
 
@@ -42,6 +51,14 @@ final class DictResolver<K, V> implements TransResolver<K, V> {
      */
     static <K, V, E extends Enum<E> & Dict<K, V>> DictResolver<K, V> of(Class<E> enumType) {
         return new DictResolver<>(resolveEnumClass(enumType));
+    }
+
+    /**
+     * 取枚举类共享的解析器；索引按类创建一次。
+     */
+    @SuppressWarnings("unchecked")
+    static <K, V> DictResolver<K, V> shared(Class<?> enumType) {
+        return (DictResolver<K, V>) CACHE.get(enumType);
     }
 
     /**
