@@ -4,6 +4,7 @@ package io.github.archtiger.nut.trans.base;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -23,8 +24,11 @@ public interface TransResolver<K, V> {
      */
     @SuppressWarnings("unchecked")
     static <R extends TransResolver<?, ?>> R of(Class<R> type) {
-        final TransResolver<?, ?> dict = DictResolver.lookup(type);
-        return (R) (dict != null ? dict : TransResolverCache.get(type));
+        Objects.requireNonNull(type, "type must not be null");
+        final TransResolver<?, ?> resolver = type.isEnum() && Dict.class.isAssignableFrom(type)
+                ? DictResolver.lookup(type)
+                : TransResolverCache.get(type);
+        return (R) resolver;
     }
 
     /**

@@ -47,7 +47,7 @@
 
 ### 4.1 改动点
 
-改动落在读取路径：`TransResolver.of` 未命中时对「枚举且实现 `Dict`」的类型委托包内 `DictResolver.lookup` 建索引；缓存保持纯存储，读取只查、写入只经 `TransResolver.register`。`Dict#resolver`、`TransBindingScanner`、`TransMeta` 均无需改动。
+改动落在读取路径：`TransResolver.of` 判定类型，字典枚举交包内 `DictResolver.lookup` 建索引，其余类型查缓存、未注册即抛。缓存保持纯存储，读取只查、写入只经 `TransResolver.register`。`Dict#resolver`、`TransBindingScanner`、`TransMeta` 均无需改动。
 
 ```java
 // TransResolverCache：get 只读，未命中抛异常；写入仍只有 register
@@ -62,27 +62,26 @@ static TransResolver<?, ?> get(Class<?> type) {
 ```
 
 ```java
-// TransResolver.of：字典枚举先兜底，其余类型查缓存
+// TransResolver.of：字典枚举走兜底，其余类型查缓存（未注册即抛）
 @SuppressWarnings("unchecked")
 static <R extends TransResolver<?, ?>> R of(Class<R> type) {
-    final TransResolver<?, ?> dict = DictResolver.lookup(type);
-    return (R) (dict != null ? dict : TransResolverCache.get(type));
+    Objects.requireNonNull(type, "type must not be null");
+    final TransResolver<?, ?> resolver = type.isEnum() && Dict.class.isAssignableFrom(type)
+            ? DictResolver.lookup(type)
+            : TransResolverCache.get(type);
+    return (R) resolver;
 }
 ```
 
 ```java
-// DictResolver：包内兜底，注册仍经 TransResolver.register
+// DictResolver：只处理字典枚举，注册仍经 TransResolver.register
 @SuppressWarnings({"unchecked", "rawtypes"})
 static TransResolver<?, ?> lookup(Class<?> type) {
-    Objects.requireNonNull(type, "type must not be null");
-    if (!type.isEnum() || !Dict.class.isAssignableFrom(type)) {
-        return null;
-    }
     return TransResolver.register(type, () -> (TransResolver<?, ?>) of((Class) type));
 }
 ```
 
-为什么放在 `TransResolver.of` 而不是缓存：缓存只负责按类型存取，读路径不得写入；`of` 是三条入口（注解扫描、手动 `of`、`Dict` 默认方法）的唯一汇合点，字典兜底放这里，具体建索引交给包内 `DictResolver`，写入仍经 `TransResolver.register`，保持唯一写入口。
+为什么类型判定放在 `TransResolver.of`：非字典枚举没有兜底，直接查缓存并抛未注册异常，`lookup` 不表达空态；`of` 是三条入口（注解扫描、手动 `of`、`Dict` 默认方法）的唯一汇合点，具体建索引交给包内 `DictResolver`，写入仍经 `TransResolver.register`，保持唯一写入口。
 
 ### 4.2 行为差异
 
