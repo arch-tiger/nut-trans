@@ -62,7 +62,7 @@ public final class TransKit {
      * @throws IllegalStateException         字段不可读、不可写或声明非法
      * @throws UnsupportedOperationException REVERSE 策略下 resolver 未实现反向解析
      */
-    public static void applyAll(List<? extends Translatable> instances) {
+    public static void applyAll(Collection<? extends Translatable> instances) {
         if (instances == null || instances.isEmpty()) {
             return;
         }
@@ -83,7 +83,7 @@ public final class TransKit {
      * 逐段聚键：把集合切成同类连续非空对象段，每段由执行器按动作主序并入两组聚合表。
      * 切段只取下标、不复制元素：随机访问列表直接切片，其余集合先转 {@code ArrayList} 一次；null 作段边界跳过。
      */
-    private static void collect(List<? extends Translatable> instances,
+    private static void collect(Collection<? extends Translatable> instances,
                                 Map<TransResolver<?, ?>, Set<Object>> forward,
                                 Map<TransResolver<?, ?>, Set<Object>> reverse) {
         if (instances.size() == 1) {
@@ -94,10 +94,11 @@ public final class TransKit {
             }
             return;
         }
-        final int size = instances.size();
+        final List<? extends Translatable> list = asList(instances);
+        final int size = list.size();
         int start = 0;
         while (start < size) {
-            final Translatable first = instances.get(start);
+            final Translatable first = list.get(start);
             if (first == null) {
                 start++;
                 continue;
@@ -105,13 +106,13 @@ public final class TransKit {
             final Class<? extends Translatable> type = first.getClass();
             int end = start + 1;
             while (end < size) {
-                final Translatable next = instances.get(end);
+                final Translatable next = list.get(end);
                 if (next == null || next.getClass() != type) {
                     break;
                 }
                 end++;
             }
-            TransExecutor.get(type).collectSegment(instances, start, end, forward, reverse);
+            TransExecutor.get(type).collectSegment(list, start, end, forward, reverse);
             start = end;
         }
     }
@@ -119,7 +120,7 @@ public final class TransKit {
     /**
      * 逐段回填：上下文已解析完成，只按段查表写字段。
      */
-    private static void backfill(List<? extends Translatable> instances, TransContext context) {
+    private static void backfill(Collection<? extends Translatable> instances, TransContext context) {
         if (instances.size() == 1) {
             for (Translatable instance : instances) {
                 if (instance != null) {
@@ -128,10 +129,11 @@ public final class TransKit {
             }
             return;
         }
-        final int size = instances.size();
+        final List<? extends Translatable> list = asList(instances);
+        final int size = list.size();
         int start = 0;
         while (start < size) {
-            final Translatable first = instances.get(start);
+            final Translatable first = list.get(start);
             if (first == null) {
                 start++;
                 continue;
@@ -139,15 +141,25 @@ public final class TransKit {
             final Class<? extends Translatable> type = first.getClass();
             int end = start + 1;
             while (end < size) {
-                final Translatable next = instances.get(end);
+                final Translatable next = list.get(end);
                 if (next == null || next.getClass() != type) {
                     break;
                 }
                 end++;
             }
-            TransExecutor.get(type).applySegment(instances, start, end, context);
+            TransExecutor.get(type).applySegment(list, start, end, context);
             start = end;
         }
+    }
+
+    /**
+     * 随机访问列表直接切片，其余集合复制成 {@code ArrayList} 以支持下标与区间。
+     */
+    private static List<? extends Translatable> asList(Collection<? extends Translatable> instances) {
+        if (instances instanceof RandomAccess) {
+            return (List<? extends Translatable>) instances;
+        }
+        return new ArrayList<>(instances);
     }
 
     /**
