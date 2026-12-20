@@ -8,9 +8,9 @@ package io.github.archtiger.nut.trans.base;
  */
 public enum TransPolicy {
 
-    /** 码值字段 → 目标字段，批量预取调 resolver.resolveAll。 */
+    /** 码值字段 → 目标字段，批量解析调 resolver.resolveAll。 */
     FORWARD,
 
-    /** 目标字段 → 码值字段，批量预取调 resolver.reverseResolveAll。 */
+    /** 目标字段 → 码值字段，批量解析调 resolver.reverseResolveAll。 */
     REVERSE
 }

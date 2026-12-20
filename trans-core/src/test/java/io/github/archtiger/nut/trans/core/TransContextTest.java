@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TC-EXEC-029 ~ 030：上下文的解析器违约检测与关闭语义。
+ * 上下文的解析器违约检测与关闭语义。
  */
 class TransContextTest {
 
@@ -29,7 +29,7 @@ class TransContextTest {
         String text2 = "已支付";
     }
 
-    /** 正反两个方向返回同一个非空 Map 实例，违反规则 6 */
+    /** 正反两个方向返回同一个非空 Map 实例，解析器违反契约 */
     static class SharedMapResolver implements TransResolver<Integer, String> {
 
         private final Map<Object, Object> shared = new HashMap<>();

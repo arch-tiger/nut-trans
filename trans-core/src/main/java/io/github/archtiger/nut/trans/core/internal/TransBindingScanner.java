@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 注解声明扫描器：把字段上的 {@link TransBinding} 补注册到注册表，由执行器在首次构建时调用。
+ * 注解声明扫描器：把字段上的 {@link TransBinding} 登记到注册表，由执行器在首次构建时调用。
  * <p>
  * 字段来源走 ByteBean {@link ReflectUtil#getFields}，顺序为子类在前、父类在后：
  * 继承链上的同名字段只取子类声明（遮蔽）。收集结果一次性交给 {@link TransRegistry#register}，

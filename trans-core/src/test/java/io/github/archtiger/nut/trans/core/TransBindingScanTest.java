@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * TC-EXEC-036 ~ 042：类级注册语义与注解扫描。
+ * 类级注册语义与注解扫描。
  */
 class TransBindingScanTest {
 

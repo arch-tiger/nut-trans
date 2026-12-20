@@ -14,7 +14,8 @@ import java.util.*;
  * 在一次任务内创建上下文并向下传递，自身不持有缓存、不执行字段读写。
  * <p>
  * 执行方向由声明端（TransMeta / TransBinding）指定。单对象入口包装为单元素列表后统一走批量路径；
- * 批量路径依次做三件事：按同类连续段聚键 → 创建上下文（按方向批量解析并锁定结果）→ 按段回填。{@link #applyDeep(Object)} 先由 {@link TransObjectWalker} 收集对象图，再走同一条批量路径。
+ * 批量路径依次做三件事：按同类连续段聚键 → 创建上下文（按方向批量解析并锁定结果）→ 按段回填。
+ * {@link #applyDeep(Object)} 先由 {@link TransObjectWalker} 收集对象图，再走同一条批量路径。
  * 批量入口命名为 {@link #applyAll(List)} 而非重载，
  * 因为同时实现 {@link Translatable} 与 {@code List<? extends Translatable>} 的类型会让两个重载无法区分。
  *

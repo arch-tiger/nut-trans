@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TC-EXEC-001 ~ 007：构建期声明校验。
+ * 构建期声明校验的回归用例。
  */
 class TransExecutorValidationTest {
 

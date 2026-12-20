@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TC-EXEC-008 ~ 014：规则 5 的空字段与未命中、写入异常。
+ * 单对象回填的回归用例：空字段、未命中与写入异常。
  */
 class TransActionTest {
 

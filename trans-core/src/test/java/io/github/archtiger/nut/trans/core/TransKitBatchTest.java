@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * TC-EXEC-015 ~ 019、032 ~ 033：批量入口的解析次数、空值处理、未注册类型、同类复用与多解析器隔离。
+ * 批量入口的回归用例：解析次数、空值处理、未注册类型、同类复用与多解析器隔离。
  */
 class TransKitBatchTest {
 

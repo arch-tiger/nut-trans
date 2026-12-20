@@ -9,7 +9,7 @@ import java.util.function.Supplier;
 /**
  * 翻译解析器：把码值解析成译文数据。
  * <p>
- * 或用 {@link #register(Class, Supplier)} 按需创建。
+ * 实现类可直接实例化，或用 {@link #register(Class, Supplier)} 按需创建并复用。
  *
  * @author : LiXin
  * @date : 2026/12/11

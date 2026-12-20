@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TC-EXEC-020 ~ 028、031、034 ~ 035：对象图深度遍历。
+ * 对象图深度遍历的回归用例。
  */
 class TransObjectWalkerTest {
 

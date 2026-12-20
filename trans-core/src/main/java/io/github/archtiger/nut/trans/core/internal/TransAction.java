@@ -16,7 +16,7 @@ import java.util.Objects;
  * 索引由 {@link TransExecutor} 构建期解析为 int 以加速读写；方向与解析器在构建期一并展开成本地字段，
  * 回填与收集逐动作只读字段，不再回溯 {@link TransMeta}。
  * 只消费上下文：FORWARD 查正向快照写 target，REVERSE 查反向快照写 origin。
- * 待解析键由执行器收集、批量解析由 {@link TransContext} 构造时完成，本类不生产上下文；不反射、不查注册表，仅包内可见。
+ * 待解析键由执行器收集、批量解析在创建上下文之前完成，本类不生产上下文；不反射、不查注册表，仅包内可见。
  *
  * @author : LiXin
  * @date : 2026/12/11
