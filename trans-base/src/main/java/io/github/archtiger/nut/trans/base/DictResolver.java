@@ -41,10 +41,6 @@ final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     static <K, V> DictResolver<K, V> of(Class<?> enumType) {
         final Class<?> dictClass = resolveEnumClass(enumType);
-        final TransResolver<?, ?> cached = TransResolverCache.get(dictClass);
-        if (cached != null) {
-            return (DictResolver<K, V>) cached;
-        }
         return (DictResolver<K, V>) TransResolverCache.register(dictClass, () -> new DictResolver<>(dictClass));
     }
 

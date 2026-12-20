@@ -34,7 +34,7 @@ final class TransResolverCache {
     /**
      * 获取解析器实例；未注册时调用工厂创建并缓存。
      * <p>
-     * 已注册时不调用工厂；并发首次创建可能多建实例，最终只缓存一个。
+     * 已注册时不调用工厂；同一类型全进程只有一个解析器实例，工厂最多被调用一次。
      */
     static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         Objects.requireNonNull(type, "type must not be null");
@@ -46,9 +46,16 @@ final class TransResolverCache {
         if (registered != null) {
             return registered;
         }
-        // 槽位为空才创建新实例；工厂若返回 null 说明构建失败，抛 NPE 阻断把空值写进缓存
-        final TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
-        // CAS 占槽：成功则本次实例生效；并发下多个线程可能各建一个实例，输家重读槽位返回赢家，最终只缓存一个
-        return ref.compareAndSet(null, created) ? created : ref.get();
+        // 慢路径：以槽位对象为锁做双检，确保工厂只被调用一次
+        synchronized (ref) {
+            TransResolver<?, ?> current = ref.get();
+            if (current != null) {
+                return current;
+            }
+            // 槽位为空才创建新实例；工厂若返回 null 说明构建失败，抛 NPE 阻断把空值写进缓存
+            TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
+            ref.set(created);
+            return created;
+        }
     }
 }
