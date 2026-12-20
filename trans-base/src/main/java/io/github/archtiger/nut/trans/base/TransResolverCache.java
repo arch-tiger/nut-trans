@@ -24,12 +24,19 @@ final class TransResolverCache {
     }
 
     static TransResolver<?, ?> get(Class<?> type) {
-        Objects.requireNonNull(type, "type must not be null");
-        final TransResolver<?, ?> resolver = CACHE.get(type).get();
+        final TransResolver<?, ?> resolver = find(type);
         if (resolver == null) {
             throw new IllegalStateException("Resolver " + type.getName() + " not registered");
         }
         return resolver;
+    }
+
+    /**
+     * 取已注册的解析器实例；未注册时返回 null，不抛异常。
+     */
+    static TransResolver<?, ?> find(Class<?> type) {
+        Objects.requireNonNull(type, "type must not be null");
+        return CACHE.get(type).get();
     }
 
     /**
