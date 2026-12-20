@@ -199,7 +199,7 @@ flowchart TD
 
 两个方向的解析输入都来自任务内的工作集，回填期不访问解析器：FORWARD 查 `get`，REVERSE 查 `getReverse`。未实现 `reverseResolveAll` 的解析器在构造期抛 `UnsupportedOperationException`，因早于任何写入，不会留下部分写入。
 
-字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。若 `TransMeta` 持有的是 `Dict` 枚举常量，批量方法先经 `Dict.resolver()` 和 `TransResolver.of(enumClass)` 从 `TransResolverCache` 取得 `DictResolver`。自定义解析器是否经过 `TransResolverCache` 取决于其自身实现，不是执行链的统一行为。
+字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。若 `TransMeta` 持有的是 `Dict` 枚举常量，批量方法先经 `Dict.resolver()` 和 `TransResolver.get(enumClass)` 从 `TransResolverCache` 取得 `DictResolver`。自定义解析器是否经过 `TransResolverCache` 取决于其自身实现，不是执行链的统一行为。
 
 ## 6. 缓存、异常与中断
 

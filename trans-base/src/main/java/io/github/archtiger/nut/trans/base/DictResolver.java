@@ -13,13 +13,6 @@ import java.util.*;
  */
 final class DictResolver<K, V> implements TransResolver<K, V> {
 
-    private static final ClassValue<DictResolver<?, ?>> CACHE = new ClassValue<>() {
-        @Override
-        protected DictResolver<?, ?> computeValue(Class<?> type) {
-            return new DictResolver<>(resolveEnumClass(type));
-        }
-    };
-
     private final Map<Object, Dict<?, ?>> keyToDict;
     private final Map<Object, Dict<?, ?>> valueToDict;
 
@@ -43,11 +36,16 @@ final class DictResolver<K, V> implements TransResolver<K, V> {
     }
 
     /**
-     * 取枚举类共享的解析器；索引按类创建一次。
+     * 取枚举类共享的解析器；索引按枚举类懒建并注册进 {@link TransResolverCache}，一个类只建一份。
      */
     @SuppressWarnings("unchecked")
-    static <K, V> DictResolver<K, V> get(Class<?> enumType) {
-        return (DictResolver<K, V>) CACHE.get(enumType);
+    static <K, V> DictResolver<K, V> of(Class<?> enumType) {
+        final Class<?> dictClass = resolveEnumClass(enumType);
+        final TransResolver<?, ?> cached = TransResolverCache.get(dictClass);
+        if (cached != null) {
+            return (DictResolver<K, V>) cached;
+        }
+        return (DictResolver<K, V>) TransResolverCache.register(dictClass, () -> new DictResolver<>(dictClass));
     }
 
     /**

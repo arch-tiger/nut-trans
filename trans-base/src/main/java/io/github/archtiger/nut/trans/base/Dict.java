@@ -29,6 +29,6 @@ public interface Dict<K, V> extends TransResolver<K, V> {
      * 常量专属类体的 getClass() 是匿名子类，需归一到声明类。
      */
     private TransResolver<K, V> resolver() {
-        return DictResolver.get(getClass());
+        return DictResolver.of(getClass());
     }
 }

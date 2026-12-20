@@ -4,7 +4,6 @@ package io.github.archtiger.nut.trans.base;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -18,29 +17,17 @@ import java.util.function.Supplier;
 public interface TransResolver<K, V> {
 
     /**
-     * 获取解析器实例；枚举解析器未注册时以其首个常量注册。
+     * 获取已注册的解析器实例。
      *
-     * @throws IllegalStateException 该类型未注册，且不是枚举解析器
+     * @throws IllegalStateException 该类型未注册
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    static <R extends TransResolver<?, ?>> R of(Class<R> type) {
-        Objects.requireNonNull(type, "type must not be null");
-        if (type.isEnum() && TransResolver.class.isAssignableFrom(type)) {
-            return (R) TransResolverCache.register(type, () -> enumResolver(type));
+    @SuppressWarnings({"unchecked"})
+    static <R extends TransResolver<?, ?>> R get(Class<R> type) {
+        final TransResolver<?, ?> resolver = TransResolverCache.get(type);
+        if (resolver == null) {
+            throw new IllegalStateException("Resolver " + type.getName() + " not registered");
         }
-        return (R) TransResolverCache.get(type);
-    }
-
-    /**
-     * 枚举解析器以其首个常量代表；枚举无常量时无法自解析。
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static TransResolver<?, ?> enumResolver(Class<?> type) {
-        final Object[] constants = type.getEnumConstants();
-        if (constants == null || constants.length == 0) {
-            throw new IllegalStateException("Enum " + type.getName() + " has no constant to act as resolver");
-        }
-        return (TransResolver<?, ?>) constants[0];
+        return (R) resolver;
     }
 
     /**

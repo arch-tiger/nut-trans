@@ -7,7 +7,7 @@
 ## 0. 结论
 
 1. **严格目标不可达**：JDK 17 没有「JVM 启动时初始化全部枚举」的钩子，库也无法在自身启动时枚举下游模块中的枚举。任何看起来像「启动期自动注册」的实现，都必须引入一个外部触发点（应用显式调用、`-javaagent`、启动期扫描），注册者始终不是 JVM。
-2. **等价目标可达且推荐**：把注册时机从「枚举 `<clinit>` 末尾」挪到「首次取解析器」，使用方零调用、零侵入，对翻译结果没有任何可观察差异。改动落在 `TransResolver.of` 的枚举分支与 `Dict`/`DictResolver` 的按类索引，约 20 行。
+2. **等价目标可达且推荐**：把注册时机从「枚举 `<clinit>` 末尾」挪到「首次取解析器」，使用方零调用、零侵入，对翻译结果没有任何可观察差异。改动落在 `TransResolver.get` 的枚举分支与 `Dict`/`DictResolver` 的按类索引，约 20 行。
 3. **如坚持「启动即完成」**：可行路径是 APT 生成索引 + 装配层一次 `DictBootstrap.load()` 调用；在 module path 上还需逐模块补 `provides` 或逐模块读资源，且不覆盖依赖 jar 中的枚举。成本显著，仅当「必须在启动栈上暴露字典冲突」是明确需求时才值得。
 4. **否决**：`-javaagent` 改写 `<clinit>`、运行期 classpath 扫描、把扫描塞进 `TransKit` 静态块。三者都以复杂度、启动副作用和类初始化毒化风险，换取并不存在的收益。
 
@@ -15,7 +15,7 @@
 
 | 项 | 任务描述 | 工作区实际 |
 | :--- | :--- | :--- |
-| `Dict#resolver` | 先查 `TransResolverCache.find`，未命中再懒注册 | 无 `find`，也无懒注册：[Dict.java](file:///workspace/nut-trans-svl1c163/trans-base/src/main/java/io/github/archtiger/nut/trans/base/Dict.java#L40-L43) 直接 `TransResolver.of(enumClass)`；未命中由 [TransResolverCache.get](file:///workspace/nut-trans-svl1c163/trans-base/src/main/java/io/github/archtiger/nut/trans/base/TransResolverCache.java#L26-L33) 抛 `IllegalStateException` |
+| `Dict#resolver` | 先查 `TransResolverCache.find`，未命中再懒注册 | 无 `find`，也无懒注册：[Dict.java](file:///workspace/nut-trans-svl1c163/trans-base/src/main/java/io/github/archtiger/nut/trans/base/Dict.java#L40-L43) 直接 `TransResolver.get(enumClass)`；未命中由 [TransResolverCache.get](file:///workspace/nut-trans-svl1c163/trans-base/src/main/java/io/github/archtiger/nut/trans/base/TransResolverCache.java#L26-L33) 抛 `IllegalStateException` |
 | 测试护栏 | 42 个测试通过 | 42 个测试属实（7+7+2+7+7+12），但 `trans-core/src/test` 中**没有任何 `Dict` 引用**；`Dict`/`DictResolver` 位于 `trans-base`，该模块无 `src/test` |
 
 两点后果：
@@ -37,7 +37,7 @@
 | 方案 | 触发时机 | 失败形态 | 使用方侵入 | 构建/运行复杂度 | 判定 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | A. 静态块锚点（现状） | 枚举 `<clinit>` 末尾 | 忘记写 → 首次解析抛 `IllegalStateException`（可恢复） | 每个枚举 3 行 | 无 | 可用，但样板与遗漏风险常在 |
-| B. 首次取用即注册 | `TransResolver.of(enum)` 未命中 / `Dict` 默认方法首次调用 | 冲突在首次使用期抛 `IllegalStateException`，可捕获可重试 | 无 | 约 10 行，无构建变化 | **推荐** |
+| B. 首次取用即注册 | `TransResolver.get(enum)` 未命中 / `Dict` 默认方法首次调用 | 冲突在首次使用期抛 `IllegalStateException`，可捕获可重试 | 无 | 约 10 行，无构建变化 | **推荐** |
 | C. APT 索引 + 显式引导 | 装配层调用 `DictBootstrap.load()` | 启动栈上聚合抛出；索引缺失则静默漏注册 | 装配层一次调用；构建需挂 processor | 新模块 + 构建配置 + 模块路径人工 `provides` | 仅在必须启动期失败时采用 |
 | D. `ServiceLoader` | `ServiceLoader.load` 被调用时 | 同上，provider 初始化失败在加载时暴露 | 每个枚举加 provider 方法，或逐模块 `provides` | 中高 | 只能作为 C 在 module path 下的加载手段 |
 | E. `-javaagent` 改写 `<clinit>` | JVM `premain` | 改写错误 → 类初始化毒化，整库不可用 | 启动脚本加 `-javaagent` | 最高：新 jar、ASM 或手写 class 解析、模块可见性 | 否决 |
@@ -47,7 +47,7 @@
 
 ### 4.1 改动点
 
-改动落在两处：`TransResolver.of` 对「枚举且实现 `TransResolver`」的类型以其首个常量自动注册；`Dict` 的默认方法改为直接取按类缓存的 `DictResolver`，不回查注册。`TransResolver` 不认识 `Dict`，缓存只存不建。
+改动落在两处：`TransResolver.get` 对「枚举且实现 `TransResolver`」的类型以其首个常量自动注册；`Dict` 的默认方法改为直接取按类缓存的 `DictResolver`，不回查注册。`TransResolver` 不认识 `Dict`，缓存只存不建。
 
 ```java
 // TransResolver.of：枚举解析器以其首个常量自动注册，其余类型查缓存
@@ -91,7 +91,7 @@ private TransResolver<K, V> resolver() {
 | :--- | :--- | :--- |
 | 枚举定义 | 必须写静态块 | 不写；`Dict.register` 已移除，旧写法不再编译 |
 | 枚举 `<clinit>` | 构建索引；键/值重复 → `ExceptionInInitializerError`，类永久不可用 | 只初始化常量，不做任何事 |
-| 首次 `TransResolver.of(Enum.class)` | 已注册返回，否则 `IllegalStateException` | 自动注册首个常量返回 |
+| 首次 `TransResolver.get(Enum.class)` | 已注册返回，否则 `IllegalStateException` | 自动注册首个常量返回 |
 | 首次 `dict.resolveOne(...)` | 同上，未注册即抛 | 直接取按类索引，不查注册 |
 | 键/值重复 | 类初始化期，`ExceptionInInitializerError` | 首次使用期，`IllegalStateException`，可捕获，重试仍抛 |
 | 未实现 `TransResolver` 的枚举 | `IllegalStateException` | 不变 |
@@ -102,12 +102,12 @@ private TransResolver<K, V> resolver() {
 
 ### 4.3 覆盖性论证
 
-三条可能取解析器的路径全部经过 `TransResolver.of`：
+三条可能取解析器的路径全部经过 `TransResolver.get`：
 
 | 入口 | 位置 | 是否覆盖 |
 | :--- | :--- | :--- |
 | 注解扫描 | [TransBindingScanner.java#L58](file:///workspace/nut-trans-svl1c163/trans-core/src/main/java/io/github/archtiger/nut/trans/core/internal/TransBindingScanner.java#L58) `TransResolver.of(binding.resolver())` | 是 |
-| 手动声明 | `TransMeta.of(origin, target, resolver)`，调用方传入实例；若传 `TransResolver.of(...)` | 是 |
+| 手动声明 | `TransMeta.of(origin, target, resolver)`，调用方传入实例；若传 `TransResolver.get(...)` | 是 |
 | `Dict` 默认方法 | [Dict.java#L40-L43](file:///workspace/nut-trans-svl1c163/trans-base/src/main/java/io/github/archtiger/nut/trans/base/Dict.java#L40-L43) `resolver()` | 是 |
 
 注解声明 `resolver = OrderStatusDict.class` 的那一刻，等价于「该枚举即将被用作解析器」，注册没有理由再提前。启动期注册唯一能多给的是「未被任何翻译引用的字典也存在重复键」，这种校验价值有限，却是 C 方案全部成本的来源。
@@ -414,7 +414,7 @@ public final class DictBootstrap {
 
 | 顺序 | 动作 | 理由 |
 | :--- | :--- | :--- |
-| 1 | 采纳 B：「枚举 + `TransResolver`」由 `TransResolver.of` 以首个常量自动注册，Dict 索引按类缓存 | 零依赖、零构建变化、幂等、无热路径开销，覆盖全部三条入口 |
+| 1 | 采纳 B：「枚举 + `TransResolver`」由 `TransResolver.get` 以首个常量自动注册，Dict 索引按类缓存 | 零依赖、零构建变化、幂等、无热路径开销，覆盖全部三条入口 |
 | 2 | 同步 README 并删除 `Dict#register` | 属契约放宽与入口删除，需授权后单独提交 |
 | 3 | 补 4.5 的用例 | 当前 `Dict` 路径无任何测试护栏 |
 | 4 | 仅当「必须启动期暴露非法字典」成为明确需求时再做 C | 接受 module path 人工配置与启动副作用前移 |

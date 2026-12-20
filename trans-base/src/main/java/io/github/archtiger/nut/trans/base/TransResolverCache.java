@@ -23,13 +23,12 @@ final class TransResolverCache {
     private TransResolverCache() {
     }
 
+    /**
+     * 取已注册的解析器实例；未注册时返回 null。
+     */
     static TransResolver<?, ?> get(Class<?> type) {
         Objects.requireNonNull(type, "type must not be null");
-        final TransResolver<?, ?> resolver = CACHE.get(type).get();
-        if (resolver == null) {
-            throw new IllegalStateException("Resolver " + type.getName() + " not registered");
-        }
-        return resolver;
+        return CACHE.get(type).get();
     }
 
     /**
@@ -40,12 +39,16 @@ final class TransResolverCache {
     static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         Objects.requireNonNull(type, "type must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
+        // 取该类型独占的槽位；首次访问由 ClassValue 自动建一个空槽，与类加载器同生命周期
         final AtomicReference<TransResolver<?, ?>> ref = CACHE.get(type);
+        // 快路径：已有实例直接复用，不调用工厂，保证同一类型全进程只有一个解析器
         final TransResolver<?, ?> registered = ref.get();
         if (registered != null) {
             return registered;
         }
+        // 槽位为空才创建新实例；工厂若返回 null 说明构建失败，抛 NPE 阻断把空值写进缓存
         final TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
+        // CAS 占槽：成功则本次实例生效；并发下多个线程可能各建一个实例，输家重读槽位返回赢家，最终只缓存一个
         return ref.compareAndSet(null, created) ? created : ref.get();
     }
 }
