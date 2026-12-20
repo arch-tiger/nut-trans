@@ -45,11 +45,17 @@ final class DictResolver<K, V> implements TransResolver<K, V> {
     }
 
     /**
-     * 为字典枚举建索引并缓存；重复调用返回已注册实例。
-     * 由 {@link TransResolver#of(Class)} 在类型判定后调用。
+     * 字典枚举按其常量建索引并缓存；非枚举返回 null 交由调用方查缓存。
+     * 枚举解析器只支持 {@link Dict}，非字典枚举按未注册报错。
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static TransResolver<?, ?> lookup(Class<?> type) {
+        if (!type.isEnum()) {
+            return null;
+        }
+        if (!Dict.class.isAssignableFrom(type)) {
+            throw new IllegalStateException("Resolver " + type.getName() + " not registered");
+        }
         return TransResolver.register(type, () -> (TransResolver<?, ?>) of((Class) type));
     }
 
