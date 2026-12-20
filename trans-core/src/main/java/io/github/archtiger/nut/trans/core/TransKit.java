@@ -1,7 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.TransBatch;
 import io.github.archtiger.nut.trans.core.internal.TransContext;
+import io.github.archtiger.nut.trans.core.internal.TransExecutor;
 import io.github.archtiger.nut.trans.core.internal.TransObjectWalker;
 
 import java.util.*;
@@ -11,8 +11,7 @@ import java.util.*;
  * 在一次任务内创建上下文并向下传递，自身不持有缓存、不执行字段读写。
  * <p>
  * 执行方向由声明端（TransMeta / TransBinding）指定。单对象入口包装为单元素集合后统一走批量路径；
- * 批量路径依次做三件事：由 {@link TransBatch} 聚键 → 创建上下文（按方向批量解析并锁定结果）→
- * 由 {@link TransBatch} 回填。{@link #applyDeep(Object)} 先由 {@link TransObjectWalker} 收集对象图，再走同一条批量路径。
+ * 批量路径依次做三件事：按同类连续段聚键 → 创建上下文（按方向批量解析并锁定结果）→ 按段回填。{@link #applyDeep(Object)} 先由 {@link TransObjectWalker} 收集对象图，再走同一条批量路径。
  * 批量入口命名为 {@link #applyAll(Collection)} 而非重载，
  * 因为同时实现 {@link Translatable} 与 {@code Collection<? extends Translatable>} 的类型会让两个重载无法区分。
  *
@@ -69,15 +68,99 @@ public final class TransKit {
         }
         final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>(2);
         final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>(2);
-        TransBatch.collect(instances, codes, values);
+        collect(instances, codes, values);
 
         final TransContext context = createContext(codes, values);
         if (context == null) {
             return;
         }
         try (context) {
-            TransBatch.backfill(instances, context);
+            backfill(instances, context);
         }
+    }
+
+    /**
+     * 逐段聚键：把集合切成同类连续非空对象段，每段由执行器按动作主序并入两组聚合表。
+     * 切段只取下标、不复制元素：随机访问列表直接切片，其余集合先转 {@code ArrayList} 一次；null 作段边界跳过。
+     */
+    private static void collect(Collection<? extends Translatable> instances,
+                                Map<TransResolver<?, ?>, Set<Object>> forward,
+                                Map<TransResolver<?, ?>, Set<Object>> reverse) {
+        if (instances.size() == 1) {
+            for (Translatable instance : instances) {
+                if (instance != null) {
+                    TransExecutor.collectKeys(instance, forward, reverse);
+                }
+            }
+            return;
+        }
+        final List<? extends Translatable> list = asList(instances);
+        final int size = list.size();
+        int start = 0;
+        while (start < size) {
+            final Translatable first = list.get(start);
+            if (first == null) {
+                start++;
+                continue;
+            }
+            final Class<? extends Translatable> type = first.getClass();
+            int end = start + 1;
+            while (end < size) {
+                final Translatable next = list.get(end);
+                if (next == null || next.getClass() != type) {
+                    break;
+                }
+                end++;
+            }
+            TransExecutor.get(type).collectSegment(list, start, end, forward, reverse);
+            start = end;
+        }
+    }
+
+    /**
+     * 逐段回填：上下文已解析完成，只按段查表写字段。
+     */
+    private static void backfill(Collection<? extends Translatable> instances, TransContext context) {
+        if (instances.size() == 1) {
+            for (Translatable instance : instances) {
+                if (instance != null) {
+                    TransExecutor.get(instance.getClass()).apply(instance, context);
+                }
+            }
+            return;
+        }
+        final List<? extends Translatable> list = asList(instances);
+        final int size = list.size();
+        int start = 0;
+        while (start < size) {
+            final Translatable first = list.get(start);
+            if (first == null) {
+                start++;
+                continue;
+            }
+            final Class<? extends Translatable> type = first.getClass();
+            int end = start + 1;
+            while (end < size) {
+                final Translatable next = list.get(end);
+                if (next == null || next.getClass() != type) {
+                    break;
+                }
+                end++;
+            }
+            TransExecutor.get(type).applySegment(list, start, end, context);
+            start = end;
+        }
+    }
+
+    /**
+     * 随机访问列表直接切片，其余集合复制成 {@code ArrayList} 以支持下标与区间。
+     */
+    @SuppressWarnings("unchecked")
+    private static List<? extends Translatable> asList(Collection<? extends Translatable> instances) {
+        if (instances instanceof RandomAccess) {
+            return (List<? extends Translatable>) instances;
+        }
+        return new ArrayList<>(instances);
     }
 
     /**
