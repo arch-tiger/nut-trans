@@ -48,21 +48,20 @@ TransKit.apply(order);
 - 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、对象图遍历、执行器构建与执行入口。
 - 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
 - 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
-- 模块：`trans-core` 是 JPMS 模块 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（核心 API，含 `TransMeta`）、`.policy`、`.dict`；执行上下文、执行器、动作、遍历器、解析器缓存与 `DictResolver` 都在不导出的 `.internal` 包。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
+- 模块：`trans-base` 是 JPMS 模块 `io.github.archtiger.nut.trans.base`，承载声明类型与解析器 API（含 `Dict`、`TransResolver` 及解析器缓存）；`trans-core` 是 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（含 `TransMeta`），执行上下文、执行器、动作、遍历器与注解扫描器在不导出的 `.internal` 包。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
 
 ## 核心组件
 
 ### 注册入口
 
-三个入口各管一类注册，互不替代。
+两个入口各管一类注册，互不替代。
 
 | 入口 | 调用方 | 注册内容 | 键 | 重复注册 |
 |:---|:---|:---|:---|:---|
-| `Dict.register(enumType)` | 字典枚举作者，在枚举静态初始化块末尾调用 | 字典键/值索引 | 枚举类 | 幂等，复用已注册实例 |
 | `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
 | `TransRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同码值字段重复即抛；同类二次注册即抛 |
 
-字典枚举必须在静态初始化块末尾调用 `Dict.register` 建立键/值索引，未注册时解析抛 `IllegalStateException`。
+字典枚举不需要显式注册：首次取解析器时按枚举常量建立键/值索引并缓存，无需静态初始化块；未实现 `Dict` 的类型未注册时解析抛 `IllegalStateException`。
 
 翻译声明有两种来源，共用一个注册表：
 
@@ -111,7 +110,7 @@ UserResolver cached = TransResolver.of(UserResolver.class);
 
 ### Dict<K, V>
 
-字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），解析委托注册的 `DictResolver`，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
+字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），解析委托首次取用时自动注册的 `DictResolver`，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
 
 ```java
 public enum OrderStatusDict implements Dict<Integer, String> {
@@ -120,10 +119,6 @@ public enum OrderStatusDict implements Dict<Integer, String> {
 
     private final int code;
     private final String text;
-
-    static {
-        Dict.register(OrderStatusDict.class);
-    }
 
     OrderStatusDict(int code, String text) { this.code = code; this.text = text; }
 
@@ -135,7 +130,7 @@ public enum OrderStatusDict implements Dict<Integer, String> {
 使用：
 
 ```java
-// 枚举类加载时自动注册并缓存解析器
+// 首次取解析器时自动注册并缓存
 TransResolver<Integer, String> resolver = TransResolver.of(OrderStatusDict.class);
 String translated = resolver.resolveOne(2);              // "已支付"
 Integer reversed = resolver.reverseResolveOne("已支付");    // 2
@@ -261,7 +256,7 @@ void batchSave(SaveRequest request);
 `@TransBinding` 只能标注在非 static 的实例字段上，且必须同时声明：
 
 - `into`：配对的目标字段名。FORWARD 时译文写入此字段，REVERSE 时从此字段读译文反查码值。
-- `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；字典枚举经 `Dict.register` 自动注册。
+- `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；字典枚举在首次取解析器时自动注册。
 - `policy`：执行策略，默认 FORWARD。
 
 前两者无默认值，缺一即视为声明非法。
@@ -294,7 +289,7 @@ void batchSave(SaveRequest request);
 
 ### 规则 6 resolver 必须已注册且支持声明的策略
 
-- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册（字典枚举经 `Dict.register` 自动注册）。未注册时翻译失败并抛出异常。
+- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为字典枚举（首次取解析器时自动注册）。未注册时翻译失败并抛出异常。
 - 策略为 REVERSE 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），在创建上下文、批量反向解析时抛出，不静默跳过，也不会留下部分写入。
 - 同一 resolver 的 `resolveAll` 与 `reverseResolveAll` 须返回不同的 Map 实例；共用同一对象时创建上下文即抛 IllegalStateException，不静默按方向覆盖。
 
