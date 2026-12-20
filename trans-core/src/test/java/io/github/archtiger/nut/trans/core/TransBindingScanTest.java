@@ -87,6 +87,12 @@ class TransBindingScanTest {
         String childText;
     }
 
+    public static class ManualOverAnnotation implements Translatable {
+        @TransBinding(into = "text", resolver = AnnotatedResolver.class)
+        Integer code = 1;
+        String text;
+    }
+
     public static class MissingResolver implements Translatable {
         @TransBinding(into = "text", resolver = UnregisteredResolver.class)
         Integer code = 1;
@@ -94,29 +100,20 @@ class TransBindingScanTest {
     }
 
     @Test
-    void register_sameDeclarationTwice_idempotent() {
+    void register_sameDeclarationTwice_throws() {
         final TransMeta<Integer, String> meta = new TransMeta<>(
                 "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD);
         TransRegistry.register(ManualDuplicate.class, meta);
-        TransRegistry.register(ManualDuplicate.class, meta);
-
-        final ManualDuplicate instance = new ManualDuplicate();
-        TransKit.apply(instance);
-        assertEquals("一", instance.text);
+        assertThrows(IllegalStateException.class, () -> TransRegistry.register(ManualDuplicate.class, meta));
     }
 
     @Test
-    void register_conflictingDeclaration_firstWins() {
+    void register_conflictingDeclaration_throws() {
         final TestResolvers.Counting resolver = TestResolvers.forwardOnly(Map.of(1, "一"));
         TransRegistry.register(ManualConflict.class,
                 new TransMeta<>("code", "text", resolver, TransPolicy.FORWARD));
-        TransRegistry.register(ManualConflict.class,
-                new TransMeta<>("code", "other", resolver, TransPolicy.FORWARD));
-
-        final ManualConflict instance = new ManualConflict();
-        TransKit.apply(instance);
-        assertEquals("一", instance.text);
-        assertNull(instance.other);
+        assertThrows(IllegalStateException.class, () -> TransRegistry.register(ManualConflict.class,
+                new TransMeta<>("code", "other", resolver, TransPolicy.FORWARD)));
     }
 
     @Test
@@ -148,6 +145,15 @@ class TransBindingScanTest {
         TransKit.apply(instance);
         assertEquals("T6", instance.childText);
         assertNull(instance.baseText);
+    }
+
+    @Test
+    void scan_manualAndAnnotation_sameField_throws() {
+        TransResolverCache.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        TransRegistry.register(ManualOverAnnotation.class, new TransMeta<>(
+                "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD));
+
+        assertThrows(IllegalStateException.class, () -> TransKit.apply(new ManualOverAnnotation()));
     }
 
     @Test

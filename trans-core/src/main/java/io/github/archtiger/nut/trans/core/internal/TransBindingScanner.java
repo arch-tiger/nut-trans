@@ -9,13 +9,16 @@ import io.github.archtiger.nut.trans.core.Translatable;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * 注解声明扫描器：把字段上的 {@link TransBinding} 补注册到注册表，由执行器在首次构建时调用。
  * <p>
- * 只补缺：手动注册先于扫描完成，同一码值字段已存在时扫描结果被忽略（注册表先到先得）。
- * 字段来源走 ByteBean {@link ReflectUtil#getFields}，顺序为子类在前、父类在后，
- * 因此父子同名字段由子类声明生效；static 与合成字段跳过。
+ * 字段来源走 ByteBean {@link ReflectUtil#getFields}，顺序为子类在前、父类在后：
+ * 继承链上的同名字段只取子类声明（遮蔽），父类那一份不重复注册；
+ * 登记仍走 {@link TransRegistry#register}，与手动注册重叠时按重复声明抛出。
+ * static 与合成字段跳过。
  * 注解指定的解析器从 {@link TransResolverCache} 取已注册实例，未注册时立即抛出。
  * {@code internal} 包不导出，本类不属于对外 API。
  *
@@ -29,14 +32,15 @@ public final class TransBindingScanner {
 
     /**
      * 扫描类型自身与父类声明的字段，把带 {@link TransBinding} 的声明注册到该类型。
-     * 已注册的码值字段保持原声明；每个类型只在执行器构建时扫描一次。
+     * 同名字段只取继承链上最靠近子类的那一份；每个类型只在执行器构建时扫描一次。
      *
      * @param type 业务类型，非 null
-     * @throws IllegalStateException 注解指定的解析器未注册
+     * @throws IllegalStateException 注解指定的解析器未注册，或与已有声明重复
      */
     public static void scan(Class<? extends Translatable> type) {
+        final Set<String> shadowed = new HashSet<>();
         for (Field field : ReflectUtil.getFields(type)) {
-            if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) {
+            if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic() || !shadowed.add(field.getName())) {
                 continue;
             }
             final TransBinding binding = field.getAnnotation(TransBinding.class);

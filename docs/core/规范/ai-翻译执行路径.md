@@ -22,7 +22,7 @@ TransKit.applyAll(collection)
 │        └─ REVERSE：逐对象读 target → 表取值 → 写 origin
 
 首次遍历到某类型时 TransExecutor.get(type) 触发 build(type)，聚键与回填共用这份计划：
-├─ TransBindingScanner.scan(type) 扫描字段上的 @TransBinding 补注册（只补缺，手动注册在先）
+├─ TransBindingScanner.scan(type) 扫描字段上的 @TransBinding 登记（重复声明即抛）
 ├─ TransRegistry.get(type)
 └─ FieldAccessors 解析 origin / target 字段索引，构建 TransAction 数组并缓存
 
@@ -41,8 +41,8 @@ TransKit.applyDeep(root)
 | `TransObjectWalker` | 解包容器（同一容器只解包一次，容器自身实现 `Translatable` 时一并收集）、遍历实例字段、去重，返回 `Translatable` 列表并可逐个回调调用方，不执行翻译 |
 | `TransExecutor` | 按运行时类型缓存一组 `TransAction`，收集阶段按方向产出待解析键（不接触上下文），回填阶段执行动作 |
 | `TransAction` | 只做查表回填：FORWARD 查正向表写 target，REVERSE 查反向表写 origin；不收集、不登记 |
-| `TransRegistry` | 提供类型已注册的 `TransMeta`，执行器构建时读取；同码值字段先到先得 |
-| `TransBindingScanner` | 执行器首次构建时扫描字段注解补注册，沿继承链、子类先于父类，只补缺 |
+| `TransRegistry` | 提供类型已注册的 `TransMeta`，执行器构建时读取；同码值字段只允许声明一次，重复即抛 |
+| `TransBindingScanner` | 执行器首次构建时扫描字段注解登记，沿继承链、同名字段取子类声明；重复声明即抛 |
 | `TransMeta` | 提供字段名、解析器实例和 `FORWARD` / `REVERSE` 策略 |
 
 ## 2. 总体流程
@@ -205,7 +205,7 @@ flowchart TD
 
 | 状态 | 归属与生命周期 |
 | :--- | :--- |
-| 类型元数据 | `TransRegistry.CACHE`，按业务类型保存码值字段名 → `TransMeta`，手动注册与注解扫描都写入；同码值字段先到先得（`putIfAbsent`），注解由 `TransBindingScanner` 在首次构建执行器时补注册，沿继承链、子类先于父类 |
+| 类型元数据 | `TransRegistry.CACHE`，按业务类型保存码值字段名 → `TransMeta`，手动注册与注解扫描都写入；同码值字段只允许声明一次，重复即抛，注解由 `TransBindingScanner` 在首次构建执行器时补注册，沿继承链、子类先于父类 |
 | 执行器 | `TransExecutor.CACHE`，按运行时类型保存，首次 `get` 时构建，不失效；聚键与回填都按同类连续段推进，每段只取一次 |
 | 节点元数据 | `TransObjectWalker.NODES`，按运行时类保存（分发类别、是否可翻译、字段穿透索引），首次处理该类时构建，不失效 |
 | 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，对象与容器共用，调用结束随栈回收，不跨调用复用 |
