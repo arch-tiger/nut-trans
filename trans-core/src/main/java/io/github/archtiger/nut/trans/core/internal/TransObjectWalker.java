@@ -6,7 +6,14 @@ import io.github.archtiger.nut.trans.core.Translatable;
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * 对象图收集器：在运行时实例对象图中找出全部 {@link Translatable} 对象并返回列表，不执行翻译。
@@ -15,9 +22,10 @@ import java.util.*;
  * 字段只在声明类型可证明不可能承载翻译声明时跳过（基本类型、JDK final 非容器类型）；Object、接口与非 final 类型照常穿透。
  * 数组同样只在元素类型可证明不可承载时整支跳过。JDK 标量在 visit 入口按运行时类判定后直接跳过。
  * 每次遍历中同一对象与同一容器只处理一次：共享容器不会重复解包，成环不会重复。
+ * 可翻译且无出边的对象只进收集结果，不再下钻；既不可翻译又无出边的对象直接丢弃，不进去重集合。
  * 容器自身若实现 {@link Translatable}（数组与 Optional 不可能，仅业务自定义的 Map / Iterable 实现会遇到），
  * 先收集自身再解包；容器不进 walk，其自身字段不参与下钻。
- * 每个类的字段访问计划按运行时类缓存，不含翻译逻辑；去重集合每次调用独立创建，不跨调用复用。
+ * 每个运行时类的分发类别、可翻译判定与字段访问计划合并为一份节点元数据按类缓存；去重集合每次调用独立创建，不跨调用复用。
  * 递归深度超过 {@link #MAX_DEPTH} 时快速失败。
  *
  * @author : LiXin
@@ -26,27 +34,14 @@ import java.util.*;
 public final class TransObjectWalker {
 
     /**
-     * 收集器实例；无状态，字段计划由类级缓存维护，外部经 {@link #instance()} 取用。
+     * 收集器实例；无状态，遍历状态每次调用独立创建，外部经 {@link #instance()} 取用。
      */
     private static final TransObjectWalker INSTANCE = new TransObjectWalker();
-
-    private static final FieldTraversalPlan NO_EDGES = new FieldTraversalPlan(null, new int[0]);
 
     /**
      * 递归深度兜底；仅防栈溢出，正常业务图不会触及。
      */
     private static final int MAX_DEPTH = 1000;
-
-    /**
-     * 运行时类是否可穿透：非基本类型且不在 JDK 命名空间。
-     * 供 {@link #KIND} 与字段计划共用，判定按类缓存。
-     */
-    private static final ClassValue<Boolean> DESCENDABLE = new ClassValue<>() {
-        @Override
-        protected Boolean computeValue(Class<?> type) {
-            return !type.isPrimitive() && !isJdkType(type);
-        }
-    };
 
     private static final int ARRAY = 0;
     private static final int MAP = 1;
@@ -55,47 +50,34 @@ public final class TransObjectWalker {
     private static final int OBJECT = 4;
     private static final int SCALAR = 5;
 
+    private static final int[] NO_EDGES = new int[0];
+
+    private static final Node SCALAR_NODE = new Node(SCALAR, false, null, NO_EDGES);
+    private static final Node ARRAY_NODE = new Node(ARRAY, false, null, NO_EDGES);
+    private static final Node MAP_NODE = new Node(MAP, false, null, NO_EDGES);
+    private static final Node ITERABLE_NODE = new Node(ITERABLE, false, null, NO_EDGES);
+    private static final Node OPTIONAL_NODE = new Node(OPTIONAL, false, null, NO_EDGES);
+
     /**
-     * 运行时类 → 分发类别。接口 instanceof 在 JVM 上走子类型检查慢路径，逐值判定代价高；
-     * 改为一类一次的可赋值性判定，visit 每次只查表。
+     * 运行时类 → 节点元数据：类别、是否可翻译与字段穿透计划一次判定，
+     * 遍历每个值只查一次 {@code ClassValue}，walk 也不必再做接口 instanceof。
      */
-    private static final ClassValue<Integer> KIND = new ClassValue<>() {
+    private static final ClassValue<Node> NODES = new ClassValue<>() {
         @Override
-        protected Integer computeValue(Class<?> type) {
+        protected Node computeValue(Class<?> type) {
             if (type.isArray()) {
-                return ARRAY;
+                return isOpaque(type.getComponentType()) ? SCALAR_NODE : ARRAY_NODE;
             }
             if (Map.class.isAssignableFrom(type)) {
-                return MAP;
+                return MAP_NODE;
             }
             if (Iterable.class.isAssignableFrom(type)) {
-                return ITERABLE;
+                return ITERABLE_NODE;
             }
             if (Optional.class.isAssignableFrom(type)) {
-                return OPTIONAL;
+                return OPTIONAL_NODE;
             }
-            return DESCENDABLE.get(type) ? OBJECT : SCALAR;
-        }
-    };
-
-    /**
-     * 数组的元素类型沿维度下钻到叶子后，仍不可能承载翻译声明时整支跳过。
-     * 判据见 {@link #isOpaque(Class)}。
-     */
-    private static final ClassValue<Boolean> OPAQUE_ARRAY_COMPONENTS = new ClassValue<>() {
-        @Override
-        protected Boolean computeValue(Class<?> type) {
-            return isOpaque(type.getComponentType());
-        }
-    };
-
-    /**
-     * 运行时类 → 字段穿透计划；只描述"往哪些字段走"，与翻译动作无关。
-     */
-    private static final ClassValue<FieldTraversalPlan> PLANS = new ClassValue<>() {
-        @Override
-        protected FieldTraversalPlan computeValue(Class<?> type) {
-            return buildPlan(type);
+            return isJdkType(type) ? SCALAR_NODE : buildNode(type);
         }
     };
 
@@ -118,114 +100,138 @@ public final class TransObjectWalker {
      * @throws IllegalStateException 实例字段不可读
      */
     public List<Translatable> apply(Object root) {
-        final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>(1));
-        final List<Translatable> found = new ArrayList<>();
-        visit(root, visited, found, 0);
-        return found;
+        return apply(root, null);
     }
 
     /**
-     * 非容器对象的 DFS 主循环：成环剪枝 → Translatable 收集 → 字段下钻。
+     * 同上，并在发现可翻译对象的当场回调 {@code sink}，供调用方在同一次遍历中完成聚键等派生工作；
+     * {@code sink} 为 null 时只返回列表。回调顺序与返回列表一致。
+     *
+     * @param root 遍历起点，非 null
+     * @param sink 发现对象的回调，可为 null
+     * @return 已发现的可翻译对象，无匹配时为空列表
+     * @throws IllegalStateException 实例字段不可读
      */
-    private void walk(Object instance, Set<Object> visited, List<Translatable> found, int depth) {
-        if (!visited.add(instance)) {
-            return;
-        }
-        if (instance instanceof Translatable translatable) {
-            found.add(translatable);
-        }
-
-        final FieldTraversalPlan plan = PLANS.get(instance.getClass());
-        final FieldAccessors accessors = plan.accessors();
-        if (accessors == null) {
-            return;
-        }
-        for (int index : plan.edgeIndexes()) {
-            visit(accessors.get(index, instance), visited, found, depth + 1);
-        }
+    public List<Translatable> apply(Object root, Consumer<? super Translatable> sink) {
+        final Traversal traversal = new Traversal(sink);
+        traversal.visit(root, 0);
+        return traversal.found;
     }
 
     /**
-     * 容器解包入口：按运行时类的分发类别处理，非容器走 walk；JDK 标量直接返回。
+     * 单次遍历的状态：去重集合、收集结果与回调；随调用结束回收，不进收集器字段。
      */
-    private void visit(Object value, Set<Object> visited, List<Translatable> found, int depth) {
-        if (value == null) {
-            return;
+    private static final class Traversal {
+
+        private final Consumer<? super Translatable> sink;
+        private final List<Translatable> found = new ArrayList<>();
+        /**
+         * 对象与容器共用的身份去重集合：不按 equals，成环与共享容器都靠它剪枝。
+         */
+        private final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>(1));
+
+        private Traversal(Consumer<? super Translatable> sink) {
+            this.sink = sink;
         }
-        if (depth > MAX_DEPTH) {
-            throw new IllegalStateException("Object graph traversal exceeds max depth " + MAX_DEPTH);
+
+        /**
+         * 容器解包入口：按运行时类的节点元数据分发，非容器走 walk；JDK 标量与不可承载数组直接返回。
+         */
+        private void visit(Object value, int depth) {
+            if (value == null) {
+                return;
+            }
+            if (depth > MAX_DEPTH) {
+                throw new IllegalStateException("Object graph traversal exceeds max depth " + MAX_DEPTH);
+            }
+            final Node node = NODES.get(value.getClass());
+            switch (node.kind) {
+                case ARRAY -> {
+                    if (!visited.add(value)) {
+                        return;
+                    }
+                    final int length = Array.getLength(value);
+                    for (int i = 0; i < length; i++) {
+                        visit(Array.get(value, i), depth + 1);
+                    }
+                }
+                case MAP -> {
+                    if (!visited.add(value)) {
+                        return;
+                    }
+                    collect(value);
+                    // 只遍历值，跳过 key：key 一般是 String/Enum 等不可翻译的标识
+                    for (Object element : ((Map<?, ?>) value).values()) {
+                        visit(element, depth + 1);
+                    }
+                }
+                case ITERABLE -> {
+                    if (!visited.add(value)) {
+                        return;
+                    }
+                    collect(value);
+                    // 逐个解包；覆盖 List、Set、Queue 等所有集合实现
+                    for (Object element : (Iterable<?>) value) {
+                        visit(element, depth + 1);
+                    }
+                }
+                case OPTIONAL -> ((Optional<?>) value).ifPresent(element -> visit(element, depth + 1));
+                case OBJECT -> walk(value, node, depth);
+                default -> {
+                    // SCALAR：JDK 值与不可承载数组，不进入去重与字段下钻
+                }
+            }
         }
-        switch (KIND.get(value.getClass())) {
-            case ARRAY -> {
-                if (Boolean.TRUE.equals(OPAQUE_ARRAY_COMPONENTS.get(value.getClass())) || !visited.add(value)) {
+
+        /**
+         * 非容器对象的 DFS 主循环：可翻译的先收集再下钻；无出边且不可翻译的直接丢弃。
+         */
+        private void walk(Object instance, Node node, int depth) {
+            final int[] edges = node.edges;
+            if (node.translatable) {
+                if (!visited.add(instance)) {
                     return;
                 }
-                visitArray(value, visited, found, depth + 1);
+                final Translatable translatable = (Translatable) instance;
+                found.add(translatable);
+                if (sink != null) {
+                    sink.accept(translatable);
+                }
+            } else if (edges.length == 0) {
+                // 叶子快路径：既收集不到也没有出边，跳过身份写入
+                return;
+            } else if (!visited.add(instance)) {
+                return;
             }
-            case MAP -> {
-                if (!visited.add(value)) {
-                    return;
-                }
-                if (value instanceof Translatable translatable) {
-                    found.add(translatable);
-                }
-                visitMapValues((Map<?, ?>) value, visited, found, depth + 1);
+
+            final FieldAccessors accessors = node.accessors;
+            for (int index : edges) {
+                visit(accessors.get(index, instance), depth + 1);
             }
-            case ITERABLE -> {
-                if (!visited.add(value)) {
-                    return;
+        }
+
+        /**
+         * 容器自身实现 Translatable 时收集自身；数组与 Optional 不可能，仅有 Map / Iterable 走到这里。
+         */
+        private void collect(Object container) {
+            if (container instanceof Translatable translatable) {
+                found.add(translatable);
+                if (sink != null) {
+                    sink.accept(translatable);
                 }
-                if (value instanceof Translatable translatable) {
-                    found.add(translatable);
-                }
-                visitIterable((Iterable<?>) value, visited, found, depth + 1);
-            }
-            case OPTIONAL -> ((Optional<?>) value).ifPresent(o -> visit(o, visited, found, depth + 1));
-            case OBJECT -> walk(value, visited, found, depth + 1);
-            default -> {
-                // SCALAR：JDK 值，不进入去重与字段下钻
             }
         }
     }
 
     /**
-     * 逐个递归数组元素；用 Array 反射 API 兼容所有基本类型与引用类型数组。
+     * 业务类的节点元数据：收集可穿透实例字段，并记下该类是否可翻译。
+     * 字段只在声明类型可证明不可能承载翻译声明时跳过。
      */
-    private void visitArray(Object array, Set<Object> visited, List<Translatable> found, int depth) {
-        final int length = Array.getLength(array);
-        for (int i = 0; i < length; i++) {
-            visit(Array.get(array, i), visited, found, depth);
-        }
-    }
-
-    /**
-     * 只遍历 Map 的值，跳过 key；key 一般是 String/Enum 等不可翻译的标识。
-     */
-    private void visitMapValues(Map<?, ?> map, Set<Object> visited, List<Translatable> found, int depth) {
-        for (Object value : map.values()) {
-            visit(value, visited, found, depth);
-        }
-    }
-
-    /**
-     * 逐个递归 Iterable 元素；覆盖 List、Set、Queue 等所有集合实现。
-     */
-    private void visitIterable(Iterable<?> iterable, Set<Object> visited, List<Translatable> found, int depth) {
-        for (Object element : iterable) {
-            visit(element, visited, found, depth);
-        }
-    }
-
-    /**
-     * 收集类的可穿透实例字段：声明类型可证明不可承载翻译声明的字段直接跳过；JDK 类型不构建字段计划。
-     */
-    private static FieldTraversalPlan buildPlan(Class<?> type) {
-        if (!DESCENDABLE.get(type)) {
-            return NO_EDGES;
-        }
+    private static Node buildNode(Class<?> type) {
+        final boolean translatable = Translatable.class.isAssignableFrom(type);
         final Optional<FieldAccessors> holder = FieldAccessors.of(type);
         if (holder.isEmpty()) {
-            return NO_EDGES;
+            return new Node(OBJECT, translatable, null, NO_EDGES);
         }
         final FieldAccessors accessors = holder.get();
         final List<Integer> indexes = new ArrayList<>();
@@ -242,13 +248,13 @@ public final class TransObjectWalker {
             indexes.add(index);
         }
         if (indexes.isEmpty()) {
-            return NO_EDGES;
+            return new Node(OBJECT, translatable, null, NO_EDGES);
         }
-        final int[] edgeIndexes = new int[indexes.size()];
-        for (int i = 0; i < edgeIndexes.length; i++) {
-            edgeIndexes[i] = indexes.get(i);
+        final int[] edges = new int[indexes.size()];
+        for (int i = 0; i < edges.length; i++) {
+            edges[i] = indexes.get(i);
         }
-        return new FieldTraversalPlan(accessors, edgeIndexes);
+        return new Node(OBJECT, translatable, accessors, edges);
     }
 
     /**
@@ -294,8 +300,8 @@ public final class TransObjectWalker {
     }
 
     /**
-     * 单个运行时类的字段穿透计划；accessors 为 null 表示无可穿透字段。
+     * 单个运行时类的节点元数据：分发类别；OBJECT 类别附带是否可翻译与字段穿透计划。
      */
-    private record FieldTraversalPlan(FieldAccessors accessors, int[] edgeIndexes) {
+    private record Node(int kind, boolean translatable, FieldAccessors accessors, int[] edges) {
     }
 }

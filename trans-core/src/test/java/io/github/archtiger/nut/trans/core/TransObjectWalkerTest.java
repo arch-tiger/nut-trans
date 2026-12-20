@@ -1,5 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.core.internal.TransObjectWalker;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * TC-EXEC-020 ~ 028、031：对象图深度遍历。
+ * TC-EXEC-020 ~ 028、031、034 ~ 035：对象图深度遍历。
  */
 class TransObjectWalkerTest {
 
@@ -88,12 +89,24 @@ class TransObjectWalkerTest {
         Object payload = new Item();
     }
 
+    public static class ListHolder {
+        List<Item> items = new ArrayList<>();
+    }
+
+    public static class ScalarOnly {
+        String tag = "x";
+        int num;
+        BigDecimal amount = BigDecimal.ONE;
+    }
+
+    private static final TestResolvers.Counting ITEM_RESOLVER =
+            TestResolvers.forwardOnly(Map.of(1, "已支付"));
+
     @BeforeAll
     static void register() {
-        final TestResolvers.Counting resolver = TestResolvers.forwardOnly(Map.of(1, "已支付"));
-        TransRegistry.register(Item.class, new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD));
+        TransRegistry.register(Item.class, new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD));
         TransRegistry.register(ListBean.class,
-                new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD));
+                new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD));
     }
 
     @Test
@@ -205,5 +218,27 @@ class TransObjectWalkerTest {
         TransKit.applyDeep(holder);
 
         assertEquals("已支付", ((Item) holder.payload).text);
+    }
+
+    @Test
+    void deepTraversal_collectsKeysDuringWalk() {
+        final ListHolder holder = new ListHolder();
+        for (int i = 0; i < 20; i++) {
+            holder.items.add(new Item());
+        }
+        ITEM_RESOLVER.forwardCalls.set(0);
+        ITEM_RESOLVER.forwardKeys.set(0);
+
+        TransKit.applyDeep(holder);
+
+        assertEquals(1, ITEM_RESOLVER.forwardCalls.get(), "遍历中聚键后仍只批量解析一次");
+        assertEquals(1, ITEM_RESOLVER.forwardKeys.get(), "20 个同码值对象只登记一个键");
+        assertEquals("已支付", holder.items.get(19).text);
+    }
+
+    @Test
+    void inertLeafObject_nothingCollected() {
+        assertEquals(List.of(), TransObjectWalker.instance().apply(new ScalarOnly()),
+                "不可翻译且无出边的对象零收集");
     }
 }

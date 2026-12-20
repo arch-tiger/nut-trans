@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * TC-EXEC-015 ~ 019：批量入口的解析次数、空值处理与未注册类型。
+ * TC-EXEC-015 ~ 019、032 ~ 033：批量入口的解析次数、空值处理、未注册类型、同类复用与多解析器隔离。
  */
 class TransKitBatchTest {
 
@@ -27,13 +27,33 @@ class TransKitBatchTest {
         String text;
     }
 
+    public static class RepeatBean implements Translatable {
+        Integer code;
+        String text;
+    }
+
+    public static class TwoFieldBean implements Translatable {
+        Integer code = 1;
+        Integer other = 2;
+        String text;
+        String label;
+    }
+
     private static final TestResolvers.Counting RESOLVER =
             new TestResolvers.Counting(Map.of(1, "已支付", 2, "未知"), Map.of());
+    private static final TestResolvers.Counting SECOND_RESOLVER =
+            new TestResolvers.Counting(Map.of(2, "乙"), Map.of());
 
     @BeforeAll
     static void register() {
         TransRegistry.register(BatchBean.class,
                 new TransMeta<Integer, String>("code", "text", RESOLVER, TransPolicy.FORWARD));
+        TransRegistry.register(RepeatBean.class,
+                new TransMeta<Integer, String>("code", "text", RESOLVER, TransPolicy.FORWARD));
+        TransRegistry.register(TwoFieldBean.class,
+                new TransMeta<Integer, String>("code", "text", RESOLVER, TransPolicy.FORWARD));
+        TransRegistry.register(TwoFieldBean.class,
+                new TransMeta<Integer, String>("other", "label", SECOND_RESOLVER, TransPolicy.FORWARD));
     }
 
     private static BatchBean bean(int code) {
@@ -91,5 +111,31 @@ class TransKitBatchTest {
         TransKit.apply(bean);
 
         assertNull(bean.text);
+    }
+
+    @Test
+    void sameClassBatch_eachTranslatedByOwnValue() {
+        final RepeatBean first = new RepeatBean();
+        first.code = 1;
+        final RepeatBean second = new RepeatBean();
+        second.code = 2;
+        final RepeatBean third = new RepeatBean();
+        third.code = 1;
+
+        TransKit.applyAll(Arrays.asList(first, second, third));
+
+        assertEquals("已支付", first.text);
+        assertEquals("未知", second.text);
+        assertEquals("已支付", third.text, "连续同类对象复用执行器后仍按各自码值取值");
+    }
+
+    @Test
+    void twoResolversInOneTask_keepOwnTables() {
+        final TwoFieldBean bean = new TwoFieldBean();
+
+        TransKit.apply(bean);
+
+        assertEquals("已支付", bean.text, "码值 1 由第一个解析器翻译");
+        assertEquals("乙", bean.label, "码值 2 由第二个解析器翻译，互不串表");
     }
 }

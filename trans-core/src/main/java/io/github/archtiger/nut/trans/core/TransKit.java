@@ -5,13 +5,15 @@ import io.github.archtiger.nut.trans.core.internal.TransExecutor;
 import io.github.archtiger.nut.trans.core.internal.TransObjectWalker;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 /**
  * 翻译门面：唯一的执行入口，只做判空、建上下文与编排，不持有缓存。
  * <p>
  * 执行方向由声明端（TransMeta / TransBinding）指定。单对象入口包装为单元素集合后统一走批量路径；
  * 批量路径分三步：执行器逐对象收集待解析键并按 resolver 合并 → 按方向批量解析建表 → 执行器消费上下文回填字段。
- * {@link #applyDeep(Object)} 先收集对象图再批量执行。批量入口命名为 {@link #applyAll(Collection)} 而非重载，
+ * {@link #applyDeep(Object)} 在遍历对象图的同一次递归里把发现的对象交给收集器聚键，收集结束即可进入解析与回填。
+ * 批量入口命名为 {@link #applyAll(Collection)} 而非重载，
  * 因为同时实现 {@link Translatable} 与 {@code Collection<? extends Translatable>} 的类型会让两个重载无法区分。
  *
  * @author : LiXin
@@ -23,8 +25,8 @@ public final class TransKit {
     }
 
     /**
-     * 深度翻译：先收集对象图中全部 Translatable 对象（同一实例只收一次），再按收集顺序批量翻译；
-     * 根对象不必实现 {@link Translatable}，null 时零动作。
+     * 深度翻译：先收集对象图中全部 Translatable 对象（同一实例只收一次），收集时逐个登记待解析键，
+     * 再按收集顺序批量翻译；根对象不必实现 {@link Translatable}，null 时零动作。
      *
      * @param root 遍历起点，可为包装对象，null 时零动作
      * @throws IllegalStateException         实例字段不可读或声明非法
@@ -34,7 +36,9 @@ public final class TransKit {
         if (root == null) {
             return;
         }
-        applyAll(TransObjectWalker.instance().apply(root));
+        final KeyCollector collector = new KeyCollector();
+        final List<Translatable> found = TransObjectWalker.instance().apply(root, collector);
+        run(found, collector.codes, collector.values);
     }
 
     /**
@@ -65,37 +69,63 @@ public final class TransKit {
         if (instances == null || instances.isEmpty()) {
             return;
         }
+        final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>(2);
+        final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>(2);
+        Class<?> lastType = null;
+        TransExecutor lastExecutor = null;
+        for (Translatable instance : instances) {
+            if (instance == null) {
+                continue;
+            }
+            final Class<? extends Translatable> type = instance.getClass();
+            // 连续同类对象复用执行器，避免逐个查 ClassValue
+            if (type != lastType) {
+                lastType = type;
+                lastExecutor = TransExecutor.get(type);
+            }
+            lastExecutor.collectKeys(instance, codes, values);
+        }
+        run(instances, codes, values);
+    }
 
-        final TransContext context = createContext(instances);
+    /**
+     * 收集完待解析键后的收口：解析建上下文，再按收集顺序逐对象回填。
+     *
+     * @param instances 待回填对象，按迭代顺序执行
+     */
+    private static void run(Collection<? extends Translatable> instances,
+                            Map<TransResolver<?, ?>, Set<Object>> codes,
+                            Map<TransResolver<?, ?>, Set<Object>> values) {
+        final TransContext context = createContext(codes, values);
         if (context == null) {
             return;
         }
         try (context) {
+            Class<?> lastType = null;
+            TransExecutor lastExecutor = null;
             for (Translatable instance : instances) {
                 if (instance == null) {
                     continue;
                 }
-                TransExecutor.get(instance.getClass()).apply(instance, context);
+                final Class<? extends Translatable> type = instance.getClass();
+                if (type != lastType) {
+                    lastType = type;
+                    lastExecutor = TransExecutor.get(type);
+                }
+                lastExecutor.apply(instance, context);
             }
         }
     }
 
     /**
-     * 为一次批量任务创建上下文：逐对象收集待解析键并按 resolver 并集合并（null 元素跳过），
-     * 再按方向对每个 resolver 各做一次批量解析，正/反结果建表后交给 {@link TransContext}；上下文返回后即只读。
+     * 为一次批量任务创建上下文：按方向对每个 resolver 各做一次批量解析，正/反结果建表后交给
+     * {@link TransContext}；上下文返回后即只读。
      *
      * @return 上下文；全程没有收集到任何待解析键时返回 null，调用方直接结束（无键可解析，回填必然全部跳过）
      * @throws UnsupportedOperationException REVERSE 策略下 resolver 未实现反向解析
      */
-    private static TransContext createContext(Collection<? extends Translatable> translatableCollection) {
-        final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>(2);
-        final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>(2);
-        for (Translatable translatable : translatableCollection) {
-            if (translatable == null) {
-                continue;
-            }
-            TransExecutor.collectKeys(translatable, codes, values);
-        }
+    private static TransContext createContext(Map<TransResolver<?, ?>, Set<Object>> codes,
+                                              Map<TransResolver<?, ?>, Set<Object>> values) {
         if (codes.isEmpty() && values.isEmpty()) {
             return null;
         }
@@ -130,4 +160,25 @@ public final class TransKit {
         return resolved == null ? Map.of() : resolved;
     }
 
+    /**
+     * 一次任务的正/反聚合表：逐对象把待解析键并入，连续同类复用执行器。
+     * 遍历期直接回调本类，省掉对收集列表的二次遍历。
+     */
+    private static final class KeyCollector implements Consumer<Translatable> {
+
+        private final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>(2);
+        private final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>(2);
+        private Class<?> lastType;
+        private TransExecutor lastExecutor;
+
+        @Override
+        public void accept(Translatable translatable) {
+            final Class<? extends Translatable> type = translatable.getClass();
+            if (type != lastType) {
+                lastType = type;
+                lastExecutor = TransExecutor.get(type);
+            }
+            lastExecutor.collectKeys(translatable, codes, values);
+        }
+    }
 }

@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.core.TransMeta;
+import io.github.archtiger.nut.trans.core.TransResolver;
 import io.github.archtiger.nut.trans.core.Translatable;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 
@@ -10,28 +11,47 @@ import java.util.Objects;
 /**
  * 翻译动作：单个字段对的码值读取与结果写入。
  * <p>
- * 索引由 {@link TransExecutor} 构建期解析为 int 以加速读写，resolver 与策略直接透传 {@link TransMeta}。
+ * 索引由 {@link TransExecutor} 构建期解析为 int 以加速读写；方向与解析器在构建期一并展开成本地字段，
+ * 回填与收集逐动作只读字段，不再回溯 {@link TransMeta}。
  * 只消费上下文：FORWARD 查正向快照写 target，REVERSE 查反向快照写 origin。
  * 待解析键由执行器收集、批量解析由 {@link TransContext} 构造时完成，本类不生产上下文；不反射、不查注册表，仅包内可见。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
-record TransAction(
-        int originIndex,
-        int targetIndex,
-        TransMeta<?, ?> meta
-) {
+final class TransAction {
 
-    public TransAction {
-        Objects.requireNonNull(meta, "meta must not be null");
+    private final int originIndex;
+    private final int targetIndex;
+    private final TransMeta<?, ?> meta;
+    private final TransResolver<?, ?> resolver;
+    private final boolean forward;
+
+    TransAction(int originIndex, int targetIndex, TransMeta<?, ?> meta) {
+        this.originIndex = originIndex;
+        this.targetIndex = targetIndex;
+        this.meta = Objects.requireNonNull(meta, "meta must not be null");
+        this.resolver = meta.resolver();
+        this.forward = meta.policy() == TransPolicy.FORWARD;
+    }
+
+    int originIndex() {
+        return originIndex;
+    }
+
+    int targetIndex() {
+        return targetIndex;
+    }
+
+    TransResolver<?, ?> resolver() {
+        return resolver;
     }
 
     /**
      * 解析方向是否为正向：FORWARD 查正向表回填，REVERSE 查反向表回填。
      */
-    public boolean forward() {
-        return meta.policy() == TransPolicy.FORWARD;
+    boolean forward() {
+        return forward;
     }
 
     /**
@@ -40,13 +60,13 @@ record TransAction(
      *
      * @throws IllegalStateException 字段写入失败，异常信息带字段名
      */
-    public void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
-        if (forward()) {
+    void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
+        if (forward) {
             final Object code = accessors.get(originIndex, instance);
             if (code == null) {
                 return;
             }
-            final Object translated = context.getValueByKey(meta.resolver(), code);
+            final Object translated = context.getValueByKey(resolver, code);
             if (translated == null) {
                 return;
             }
@@ -56,7 +76,7 @@ record TransAction(
             if (value == null) {
                 return;
             }
-            final Object code = context.getKeyByValue(meta.resolver(), value);
+            final Object code = context.getKeyByValue(resolver, value);
             if (code == null) {
                 return;
             }

@@ -40,27 +40,24 @@ public final class TransExecutor {
     /**
      * 收集这个实例的待解析键：按执行计划逐动作读取字段（FORWARD 读 origin 码值、REVERSE 读 target 译文），
      * 直接并入任务级聚合表，不产生每实例的中间集合；空值跳过，键按 equals 去重，
-     * 不解析、不写字段、不接触上下文。
+     * 不解析、不写字段、不接触上下文。调用方按类型取执行器，可跨实例复用。
      *
      * @param translatable 待收集实例
      * @param forward     正向聚合表：解析器 → 码值集合
      * @param reverse     反向聚合表：解析器 → 译文集合
-     * @throws NullPointerException 入参为 null
      */
-    public static void collectKeys(Translatable translatable,
-                                   Map<TransResolver<?, ?>, Set<Object>> forward,
-                                   Map<TransResolver<?, ?>, Set<Object>> reverse) {
-        Objects.requireNonNull(translatable, "translatable is null");
-        final TransExecutor executor = get(translatable.getClass());
-        for (TransAction action : executor.actions) {
-            final TransResolver<?, ?> resolver = action.meta().resolver();
+    public void collectKeys(Translatable translatable,
+                            Map<TransResolver<?, ?>, Set<Object>> forward,
+                            Map<TransResolver<?, ?>, Set<Object>> reverse) {
+        for (TransAction action : actions) {
+            final TransResolver<?, ?> resolver = action.resolver();
             if (action.forward()) {
-                final Object code = executor.accessors.get(action.originIndex(), translatable);
+                final Object code = accessors.get(action.originIndex(), translatable);
                 if (code != null) {
                     keysOf(forward, resolver).add(code);
                 }
             } else {
-                final Object value = executor.accessors.get(action.targetIndex(), translatable);
+                final Object value = accessors.get(action.targetIndex(), translatable);
                 if (value != null) {
                     keysOf(reverse, resolver).add(value);
                 }
