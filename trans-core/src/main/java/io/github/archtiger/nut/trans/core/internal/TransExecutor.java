@@ -110,6 +110,7 @@ public final class TransExecutor {
     }
 
     private static TransExecutor build(Class<? extends Translatable> type) {
+        TransBindingScanner.scan(type);
         final Map<String, TransMeta<?, ?>> metas = TransRegistry.get(type);
         if (metas.isEmpty()) {
             return new TransExecutor(null, new TransAction[0]);

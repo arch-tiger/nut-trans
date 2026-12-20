@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
+import io.github.archtiger.bytebean.core.ReflectUtil;
 import io.github.archtiger.nut.trans.core.Translatable;
 
 import java.lang.reflect.Field;
@@ -252,15 +253,13 @@ public final class TransObjectWalker {
     }
 
     /**
-     * 类型自身及父类声明的实例字段，跳过 static 与合成字段。
+     * 类型自身及父类声明的实例字段，跳过 static 与合成字段；继承链遍历由 ByteBean {@link ReflectUtil} 提供。
      */
     private static List<Field> instanceFields(Class<?> type) {
         final List<Field> fields = new ArrayList<>();
-        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-            for (Field field : current.getDeclaredFields()) {
-                if (!Modifier.isStatic(field.getModifiers()) && !field.isSynthetic()) {
-                    fields.add(field);
-                }
+        for (Field field : ReflectUtil.getFields(type)) {
+            if (!Modifier.isStatic(field.getModifiers()) && !field.isSynthetic()) {
+                fields.add(field);
             }
         }
         return fields;

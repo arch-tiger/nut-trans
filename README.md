@@ -60,9 +60,16 @@ TransKit.apply(order);
 |:---|:---|:---|:---|:---|
 | `Dict.register(enumType)` | 字典枚举作者，在枚举静态初始化块末尾调用 | 字典键/值索引 | 枚举类 | 幂等，复用已注册实例 |
 | `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
-| `TransRegistry.register(type, meta)` | 上层装配模块 | 业务类型的翻译声明 | 业务类型 + 码值字段名 | 同字段已注册即抛异常 |
+| `TransRegistry.register(type, meta)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的翻译声明 | 业务类型 + 码值字段名 | 幂等，先到先得，不覆盖 |
 
 字典枚举必须在静态初始化块末尾调用 `Dict.register` 建立键/值索引，未注册时解析抛 `IllegalStateException`。
+
+翻译声明有两种来源，共用一个注册表：
+
+- **手动注册**：装配期调用 `TransRegistry.register`，早于任何翻译。
+- **注解扫描**：字段标注 `@TransBinding`，由执行器在**首次翻译该类型时**扫描补注册，只补缺。
+
+同一码值字段两边都声明时，手动在先，扫描结果被忽略（不覆盖、不报错）。手动注册必须早于首次翻译，晚到的声明不会进入已构建的执行器。注解对父类字段同样生效：扫描沿类继承链进行，子类声明先于父类，父子同名字段以子类为准。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
 
 ### TransResolver<K, V>
 
