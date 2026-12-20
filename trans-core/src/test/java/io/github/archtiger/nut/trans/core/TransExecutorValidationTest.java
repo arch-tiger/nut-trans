@@ -3,6 +3,7 @@ package io.github.archtiger.nut.trans.core;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -46,10 +47,7 @@ class TransExecutorValidationTest {
 
     @Test
     void duplicateWrite_rejected() {
-        TransRegistry.register(DupWrite.class,
-                new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD));
-        TransRegistry.register(DupWrite.class,
-                new TransMeta<Integer, String>("code2", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD));
+        TransRegistry.register(DupWrite.class, List.of(new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD), new TransMeta<Integer, String>("code2", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new DupWrite()));
@@ -58,10 +56,7 @@ class TransExecutorValidationTest {
 
     @Test
     void crossReadAndWrite_rejected() {
-        TransRegistry.register(CrossRead.class,
-                new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD));
-        TransRegistry.register(CrossRead.class,
-                new TransMeta<Integer, String>("text", "label", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD));
+        TransRegistry.register(CrossRead.class, List.of(new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD), new TransMeta<Integer, String>("text", "label", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new CrossRead()));
@@ -76,8 +71,7 @@ class TransExecutorValidationTest {
                 return Map.of();
             }
         };
-        TransRegistry.register(SameField.class,
-                new TransMeta<String, String>("text", "text", resolver, TransPolicy.FORWARD));
+        TransRegistry.register(SameField.class, List.of(new TransMeta<String, String>("text", "text", resolver, TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new SameField()));
@@ -86,8 +80,7 @@ class TransExecutorValidationTest {
 
     @Test
     void reverseWithFinalOrigin_rejected() {
-        TransRegistry.register(RevFinalOrigin.class,
-                new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.REVERSE));
+        TransRegistry.register(RevFinalOrigin.class, List.of(new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.REVERSE)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new RevFinalOrigin()));
@@ -96,8 +89,7 @@ class TransExecutorValidationTest {
 
     @Test
     void finalTarget_rejected() {
-        TransRegistry.register(FinalTarget.class,
-                new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD));
+        TransRegistry.register(FinalTarget.class, List.of(new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new FinalTarget()));
@@ -106,8 +98,7 @@ class TransExecutorValidationTest {
 
     @Test
     void missingOrigin_rejected() {
-        TransRegistry.register(NoOrigin.class,
-                new TransMeta<Integer, String>("missing", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD));
+        TransRegistry.register(NoOrigin.class, List.of(new TransMeta<Integer, String>("missing", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new NoOrigin()));

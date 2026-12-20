@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,10 +52,7 @@ class TransContextTest {
     @Test
     void sharedMapBetweenDirections_rejected() {
         final SharedMapResolver resolver = new SharedMapResolver();
-        TransRegistry.register(SharedMapBean.class,
-                new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD));
-        TransRegistry.register(SharedMapBean.class,
-                new TransMeta<Integer, String>("code2", "text2", resolver, TransPolicy.REVERSE));
+        TransRegistry.register(SharedMapBean.class, List.of(new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD), new TransMeta<Integer, String>("code2", "text2", resolver, TransPolicy.REVERSE)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new SharedMapBean()));

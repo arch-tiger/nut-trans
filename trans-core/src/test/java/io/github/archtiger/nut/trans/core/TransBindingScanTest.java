@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -13,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * TC-EXEC-036 ~ 041：注册合并语义与注解扫描。
+ * TC-EXEC-036 ~ 042：类级注册语义与注解扫描。
  */
 class TransBindingScanTest {
 
@@ -100,32 +101,32 @@ class TransBindingScanTest {
     }
 
     @Test
-    void register_sameDeclarationTwice_throws() {
+    void register_duplicateOriginInList_throws() {
         final TransMeta<Integer, String> meta = new TransMeta<>(
                 "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD);
-        TransRegistry.register(ManualDuplicate.class, meta);
-        assertThrows(IllegalStateException.class, () -> TransRegistry.register(ManualDuplicate.class, meta));
+        assertThrows(IllegalStateException.class,
+                () -> TransRegistry.register(ManualDuplicate.class, List.of(meta, meta)));
     }
 
     @Test
-    void register_conflictingDeclaration_throws() {
+    void register_secondTime_throws() {
         final TestResolvers.Counting resolver = TestResolvers.forwardOnly(Map.of(1, "一"));
-        TransRegistry.register(ManualConflict.class,
-                new TransMeta<>("code", "text", resolver, TransPolicy.FORWARD));
-        assertThrows(IllegalStateException.class, () -> TransRegistry.register(ManualConflict.class,
-                new TransMeta<>("code", "other", resolver, TransPolicy.FORWARD)));
+        TransRegistry.register(ManualConflict.class, List.of(
+                new TransMeta<>("code", "text", resolver, TransPolicy.FORWARD)));
+        assertThrows(IllegalStateException.class, () -> TransRegistry.register(ManualConflict.class, List.of(
+                new TransMeta<>("code", "other", resolver, TransPolicy.FORWARD))));
     }
 
     @Test
-    void scan_andManual_coexist() {
+    void scan_manualRegisteredClass_skipsAnnotations() {
         TransResolverCache.register(AnnotatedResolver.class, AnnotatedResolver::new);
-        TransRegistry.register(MixedDeclared.class, new TransMeta<>(
-                "manualCode", "manualText", TestResolvers.forwardOnly(Map.of(3, "手动")), TransPolicy.FORWARD));
+        TransRegistry.register(MixedDeclared.class, List.of(new TransMeta<>(
+                "manualCode", "manualText", TestResolvers.forwardOnly(Map.of(3, "手动")), TransPolicy.FORWARD)));
 
         final MixedDeclared instance = new MixedDeclared();
         TransKit.apply(instance);
-        assertEquals("T2", instance.annotatedText);
         assertEquals("手动", instance.manualText);
+        assertNull(instance.annotatedText);
     }
 
     @Test
@@ -148,12 +149,14 @@ class TransBindingScanTest {
     }
 
     @Test
-    void scan_manualAndAnnotation_sameField_throws() {
+    void scan_manualRegisteredClass_annotationIgnored() {
         TransResolverCache.register(AnnotatedResolver.class, AnnotatedResolver::new);
-        TransRegistry.register(ManualOverAnnotation.class, new TransMeta<>(
-                "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD));
+        TransRegistry.register(ManualOverAnnotation.class, List.of(new TransMeta<>(
+                "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD)));
 
-        assertThrows(IllegalStateException.class, () -> TransKit.apply(new ManualOverAnnotation()));
+        final ManualOverAnnotation instance = new ManualOverAnnotation();
+        TransKit.apply(instance);
+        assertEquals("一", instance.text);
     }
 
     @Test

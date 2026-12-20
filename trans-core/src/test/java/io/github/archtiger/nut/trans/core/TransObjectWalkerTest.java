@@ -104,9 +104,8 @@ class TransObjectWalkerTest {
 
     @BeforeAll
     static void register() {
-        TransRegistry.register(Item.class, new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD));
-        TransRegistry.register(ListBean.class,
-                new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD));
+        TransRegistry.register(Item.class, List.of(new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
+        TransRegistry.register(ListBean.class, List.of(new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
     }
 
     @Test

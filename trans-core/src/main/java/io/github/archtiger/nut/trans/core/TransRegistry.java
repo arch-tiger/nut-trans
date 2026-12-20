@@ -1,25 +1,30 @@
 package io.github.archtiger.nut.trans.core;
 
-
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 翻译元数据注册表：按类型缓存 TransMeta，按码值字段名先到先得。
+ * 翻译声明注册表：一个类一次性注册完整声明，注册后锁定。
  * <p>
- * 两个来源共用一个注册表：装配期的手动注册，以及执行器首次构建时的注解扫描。
- * 一个码值字段只允许声明一次：两个来源重叠即视为重复声明，直接抛异常，不做覆盖也不静默忽略。
+ * 列表内同一码值字段重复立即抛异常；同一类二次注册同样抛异常。
+ * 手动注册与注解扫描共用本入口，但同一类只由一方完成注册：已手动注册的类不再扫描注解，
+ * 未注册的类由执行器首次构建时扫描并注册。缓存按类索引，类型卸载时随之回收。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
 public final class TransRegistry {
 
-    private static final ClassValue<Map<String, TransMeta<?, ?>>> CACHE = new ClassValue<>() {
+    private static final Map<String, TransMeta<?, ?>> NONE = Map.of();
+
+    private static final ClassValue<AtomicReference<Map<String, TransMeta<?, ?>>>> CACHE = new ClassValue<>() {
         @Override
-        protected Map<String, TransMeta<?, ?>> computeValue(Class<?> type) {
-            return new ConcurrentHashMap<>();
+        protected AtomicReference<Map<String, TransMeta<?, ?>>> computeValue(Class<?> type) {
+            return new AtomicReference<>();
         }
     };
 
@@ -27,20 +32,39 @@ public final class TransRegistry {
     }
 
     /**
-     * 注册类型对应的翻译元数据；同一码值字段只允许注册一次。
+     * 注册业务类型的完整翻译声明，转为不可变 Map 后锁定。
      *
-     * @throws IllegalStateException 该码值字段已有声明，手动注册与注解扫描重叠时同样抛出
+     * @param type  业务类型，非 null
+     * @param metas 该类型的全部声明，非 null；空列表表示注册为空声明
+     * @throws IllegalStateException 列表内码值字段重复，或该类型已注册（手动或扫描）
      */
-    public static <T extends Translatable> void register(Class<T> type, TransMeta<?, ?> transMeta) {
-        final TransMeta<?, ?> duplicated = CACHE.get(type).putIfAbsent(transMeta.originName(), transMeta);
-        if (duplicated != null) {
-            throw new IllegalStateException("Duplicate origin field " + transMeta.originName()
-                    + " in " + type.getName() + ": declared as " + duplicated.targetName()
-                    + "/" + duplicated.policy() + " and " + transMeta.targetName() + "/" + transMeta.policy());
+    public static <T extends Translatable> void register(Class<T> type, List<TransMeta<?, ?>> metas) {
+        Objects.requireNonNull(type, "type is null");
+        Objects.requireNonNull(metas, "metas is null");
+        final Map<String, TransMeta<?, ?>> table = new LinkedHashMap<>(Math.max(1, metas.size()));
+        for (TransMeta<?, ?> meta : metas) {
+            if (table.putIfAbsent(meta.originName(), meta) != null) {
+                throw new IllegalStateException("Duplicate origin field " + meta.originName()
+                        + " in " + type.getName());
+            }
+        }
+        if (!CACHE.get(type).compareAndSet(null, Collections.unmodifiableMap(table))) {
+            throw new IllegalStateException(type.getName() + " already registered");
         }
     }
 
+    /**
+     * 取该类型的声明表，未注册时返回空 Map；返回值即注册时锁定的不可变 Map，不再包装。
+     */
     public static Map<String, TransMeta<?, ?>> get(Class<? extends Translatable> type) {
-        return Collections.unmodifiableMap(CACHE.get(type));
+        final Map<String, TransMeta<?, ?>> table = CACHE.get(type).get();
+        return table == null ? NONE : table;
+    }
+
+    /**
+     * 该类型是否已完成注册；执行器据此决定是否扫描注解。
+     */
+    public static boolean isRegistered(Class<? extends Translatable> type) {
+        return CACHE.get(type).get() != null;
     }
 }

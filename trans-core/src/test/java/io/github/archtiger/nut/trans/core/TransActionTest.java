@@ -3,6 +3,7 @@ package io.github.archtiger.nut.trans.core;
 import io.github.archtiger.nut.trans.core.policy.TransPolicy;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,8 +52,8 @@ class TransActionTest {
 
     @Test
     void forwardHit_writesTranslation() {
-        TransRegistry.register(FwdHit.class, new TransMeta<Integer, String>("code", "text",
-                TestResolvers.forwardOnly(Map.of(1, "已支付")), TransPolicy.FORWARD));
+        TransRegistry.register(FwdHit.class, List.of(new TransMeta<Integer, String>("code", "text",
+                TestResolvers.forwardOnly(Map.of(1, "已支付")), TransPolicy.FORWARD)));
 
         final FwdHit bean = new FwdHit();
         TransKit.apply(bean);
@@ -62,8 +63,8 @@ class TransActionTest {
 
     @Test
     void forwardMiss_keepsOriginalValue() {
-        TransRegistry.register(FwdMiss.class, new TransMeta<Integer, String>("code", "text",
-                TestResolvers.forwardOnly(Map.of(1, "已支付")), TransPolicy.FORWARD));
+        TransRegistry.register(FwdMiss.class, List.of(new TransMeta<Integer, String>("code", "text",
+                TestResolvers.forwardOnly(Map.of(1, "已支付")), TransPolicy.FORWARD)));
 
         final FwdMiss bean = new FwdMiss();
         TransKit.apply(bean);
@@ -74,8 +75,7 @@ class TransActionTest {
     @Test
     void forwardNullCode_skipsResolverAndValue() {
         final TestResolvers.Counting resolver = TestResolvers.forwardOnly(Map.of(1, "已支付"));
-        TransRegistry.register(FwdNullCode.class,
-                new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD));
+        TransRegistry.register(FwdNullCode.class, List.of(new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD)));
 
         final FwdNullCode bean = new FwdNullCode();
         TransKit.apply(bean);
@@ -86,8 +86,8 @@ class TransActionTest {
 
     @Test
     void reverseHit_writesCode() {
-        TransRegistry.register(RevHit.class, new TransMeta<Integer, String>("code", "text",
-                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE));
+        TransRegistry.register(RevHit.class, List.of(new TransMeta<Integer, String>("code", "text",
+                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE)));
 
         final RevHit bean = new RevHit();
         TransKit.apply(bean);
@@ -97,8 +97,8 @@ class TransActionTest {
 
     @Test
     void reverseMiss_keepsOriginalCode() {
-        TransRegistry.register(RevMiss.class, new TransMeta<Integer, String>("code", "text",
-                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE));
+        TransRegistry.register(RevMiss.class, List.of(new TransMeta<Integer, String>("code", "text",
+                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE)));
 
         final RevMiss bean = new RevMiss();
         TransKit.apply(bean);
@@ -109,8 +109,7 @@ class TransActionTest {
     @Test
     void reverseNullTarget_skipsResolverAndCode() {
         final TestResolvers.Counting resolver = new TestResolvers.Counting(Map.of(), Map.of("已支付", 1));
-        TransRegistry.register(RevNullTarget.class,
-                new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.REVERSE));
+        TransRegistry.register(RevNullTarget.class, List.of(new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.REVERSE)));
 
         final RevNullTarget bean = new RevNullTarget();
         TransKit.apply(bean);
@@ -121,9 +120,8 @@ class TransActionTest {
 
     @Test
     void writeTypeMismatch_reportsFieldName() {
-        TransRegistry.register(TypeMismatch.class,
-                new TransMeta<Integer, String>("code", "number", TestResolvers.forwardOnly(Map.of(1, "已支付")),
-                        TransPolicy.FORWARD));
+        TransRegistry.register(TypeMismatch.class, List.of(new TransMeta<Integer, String>("code", "number", TestResolvers.forwardOnly(Map.of(1, "已支付")),
+                        TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new TypeMismatch()));
