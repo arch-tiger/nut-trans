@@ -19,8 +19,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class TransRegistry {
 
-    private static final Map<String, TransMeta<?, ?>> NONE = Map.of();
-
     private static final ClassValue<AtomicReference<Map<String, TransMeta<?, ?>>>> CACHE = new ClassValue<>() {
         @Override
         protected AtomicReference<Map<String, TransMeta<?, ?>>> computeValue(Class<?> type) {
@@ -58,7 +56,7 @@ public final class TransRegistry {
      */
     public static Map<String, TransMeta<?, ?>> get(Class<? extends Translatable> type) {
         final Map<String, TransMeta<?, ?>> table = CACHE.get(type).get();
-        return table == null ? NONE : table;
+        return table == null ? Collections.emptyMap() : table;
     }
 
     /**
