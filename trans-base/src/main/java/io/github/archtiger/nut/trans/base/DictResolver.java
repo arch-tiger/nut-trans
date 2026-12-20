@@ -6,7 +6,7 @@ import java.util.*;
 /**
  * 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析。
  * <p>
- * 包内可见，由缓存层在首次取用时创建；对外只暴露 {@link TransResolver} 接口。
+ * 包内可见，由 {@link TransResolver#of(Class)} 为未注册的字典枚举创建；对外只暴露 {@link TransResolver} 接口。
  *
  * @author : LiXin
  * @date : 2026/12/12 17:40
@@ -42,6 +42,18 @@ final class DictResolver<K, V> implements TransResolver<K, V> {
      */
     static <K, V, E extends Enum<E> & Dict<K, V>> DictResolver<K, V> of(Class<E> enumType) {
         return new DictResolver<>(resolveEnumClass(enumType));
+    }
+
+    /**
+     * 字典枚举未注册时按其常量建索引并缓存；其余类型返回 null。
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static TransResolver<?, ?> lookup(Class<?> type) {
+        Objects.requireNonNull(type, "type must not be null");
+        if (!type.isEnum() || !Dict.class.isAssignableFrom(type)) {
+            return null;
+        }
+        return TransResolver.register(type, () -> (TransResolver<?, ?>) of((Class) type));
     }
 
     /**

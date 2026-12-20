@@ -26,25 +26,10 @@ final class TransResolverCache {
     static TransResolver<?, ?> get(Class<?> type) {
         Objects.requireNonNull(type, "type must not be null");
         final TransResolver<?, ?> resolver = CACHE.get(type).get();
-        if (resolver != null) {
-            return resolver;
+        if (resolver == null) {
+            throw new IllegalStateException("Resolver " + type.getName() + " not registered");
         }
-        final TransResolver<?, ?> registered = autoRegister(type);
-        if (registered != null) {
-            return registered;
-        }
-        throw new IllegalStateException("Resolver " + type.getName() + " not registered");
-    }
-
-    /**
-     * 字典枚举无需显式注册：首次取用时按常量建索引并缓存；其余类型返回 null，由调用方抛未注册异常。
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static TransResolver<?, ?> autoRegister(Class<?> type) {
-        if (!type.isEnum() || !Dict.class.isAssignableFrom(type)) {
-            return null;
-        }
-        return register(type, () -> DictResolver.of((Class) type));
+        return resolver;
     }
 
     /**

@@ -17,13 +17,14 @@ import java.util.function.Supplier;
 public interface TransResolver<K, V> {
 
     /**
-     * 获取已注册的解析器实例。
+     * 获取解析器实例；字典枚举未注册时按常量建索引并缓存。
      *
-     * @throws IllegalStateException 该类型未注册
+     * @throws IllegalStateException 该类型未注册，且不是字典枚举
      */
     @SuppressWarnings("unchecked")
     static <R extends TransResolver<?, ?>> R of(Class<R> type) {
-        return (R) TransResolverCache.get(type);
+        final TransResolver<?, ?> dict = DictResolver.lookup(type);
+        return (R) (dict != null ? dict : TransResolverCache.get(type));
     }
 
     /**
