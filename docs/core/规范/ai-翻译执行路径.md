@@ -6,9 +6,9 @@
 
 ```text
 TransKit.apply(instance)
-└─ 包装为单元素集合 → TransKit.applyAll(collection)
+└─ 包装为单元素集合 → TransKit.applyAll(list)
 
-TransKit.applyAll(collection)
+TransKit.applyAll(list)
 ├─ 阶段1 聚键：切成同类连续段，段内按动作主序（动作外层、对象内层）
 │  │  ├─ 每段取一次执行器与动作元数据，段内按动作主序
 │  │  └─ 每个动作取一次解析器与聚合集合，逐对象读字段后并入 Map<resolver, Set<键>>
@@ -31,7 +31,7 @@ TransKit.applyDeep(root)
    └─ visit / walk 递归遍历运行时对象图
       ├─ 遇到 Translatable：加入返回列表，不执行翻译
       └─ 按节点元数据 NODES 读取实例字段，继续 visit
-   └─ 返回 List<Translatable> → TransKit.applyAll(collection) 走阶段1~3
+   └─ 返回 List<Translatable> → TransKit.applyAll(list) 走阶段1~3
 ```
 
 | 组件 | 执行职责 |
