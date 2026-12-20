@@ -1,20 +1,18 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.core.internal.TransBatch;
 import io.github.archtiger.nut.trans.core.internal.TransContext;
-import io.github.archtiger.nut.trans.core.internal.TransExecutor;
 import io.github.archtiger.nut.trans.core.internal.TransObjectWalker;
 
 import java.util.*;
 
 /**
- * 翻译门面：唯一的执行入口，只做判空、建上下文与编排，不持有缓存。
+ * 翻译门面：暴露 {@link #apply(Translatable)}、{@link #applyAll(Collection)}、{@link #applyDeep(Object)} 三个入口，
+ * 在一次任务内创建上下文并向下传递，自身不持有缓存、不执行字段读写。
  * <p>
  * 执行方向由声明端（TransMeta / TransBinding）指定。单对象入口包装为单元素集合后统一走批量路径；
- * 批量路径把元素切成「同类连续段」，段内按动作主序（动作外层、对象内层）分三步：
- * 逐动作收集待解析键并按 resolver 合并 → 按方向批量解析建表 → 逐动作查表回填。
- * 同一动作在一段内的解析器、方向与结果表都是常量，可提到对象循环外；异构批量每段只有一个对象，等价于逐对象处理。
- * 段只按索引区间划分，不复制元素；非 List 集合先转成 List 以保持迭代顺序。
- * {@link #applyDeep(Object)} 先由收集器遍历对象图，再走同一条批量路径。
+ * 批量路径依次做三件事：由 {@link TransBatch} 聚键 → 创建上下文（按方向批量解析并锁定结果）→
+ * 由 {@link TransBatch} 回填。{@link #applyDeep(Object)} 先由 {@link TransObjectWalker} 收集对象图，再走同一条批量路径。
  * 批量入口命名为 {@link #applyAll(Collection)} 而非重载，
  * 因为同时实现 {@link Translatable} 与 {@code Collection<? extends Translatable>} 的类型会让两个重载无法区分。
  *
@@ -69,68 +67,17 @@ public final class TransKit {
         if (instances == null || instances.isEmpty()) {
             return;
         }
-        final List<? extends Translatable> list = instances instanceof List<? extends Translatable> typed
-                ? typed : new ArrayList<>(instances);
         final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>(2);
         final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>(2);
+        TransBatch.collect(instances, codes, values);
 
-        final int size = list.size();
-        int from = 0;
-        while (from < size) {
-            final Translatable first = list.get(from);
-            if (first == null) {
-                from++;
-                continue;
-            }
-            final Class<? extends Translatable> type = first.getClass();
-            final int to = segmentEnd(list, from, type);
-            TransExecutor.get(type).collectSegment(list, from, to, codes, values);
-            from = to;
-        }
-        run(list, codes, values);
-    }
-
-    /**
-     * 聚键完成后的收口：解析建上下文，再按同样的段划分回填。
-     */
-    private static void run(List<? extends Translatable> list,
-                            Map<TransResolver<?, ?>, Set<Object>> codes,
-                            Map<TransResolver<?, ?>, Set<Object>> values) {
         final TransContext context = createContext(codes, values);
         if (context == null) {
             return;
         }
         try (context) {
-            final int size = list.size();
-            int from = 0;
-            while (from < size) {
-                final Translatable first = list.get(from);
-                if (first == null) {
-                    from++;
-                    continue;
-                }
-                final Class<? extends Translatable> type = first.getClass();
-                final int to = segmentEnd(list, from, type);
-                TransExecutor.get(type).applySegment(list, from, to, context);
-                from = to;
-            }
+            TransBatch.backfill(instances, context);
         }
-    }
-
-    /**
-     * 从 {@code from} 起找同一运行时类型的连续区间右端（不含）；null 元素与类型变化都是段边界。
-     */
-    private static int segmentEnd(List<? extends Translatable> list, int from, Class<?> type) {
-        final int size = list.size();
-        int to = from + 1;
-        while (to < size) {
-            final Translatable next = list.get(to);
-            if (next == null || next.getClass() != type) {
-                break;
-            }
-            to++;
-        }
-        return to;
     }
 
     /**

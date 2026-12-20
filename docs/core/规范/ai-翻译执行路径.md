@@ -36,7 +36,8 @@ TransKit.applyDeep(root)
 
 | 组件 | 执行职责 |
 | :--- | :--- |
-| `TransKit` | 单对象包装为集合，判空、建上下文、编排三步（收集 → 上下文构造 → 回填），不持有缓存；`applyDeep` 在遍历时把发现的对象直接交给执行器聚键 |
+| `TransKit` | 对外只暴露 `apply` / `applyAll` / `applyDeep` 三个入口：判空、把单对象包装为集合、创建上下文并向下传递，不持有缓存、不做字段读写 |
+| `TransBatch` | 把集合切成同类连续段（按下标切片，不复制元素），逐段调用执行器聚键与回填；null 作段边界跳过 |
 | `TransContext` | 按解析器分组的正/反两张解析结果表；由 `TransKit.createContext` 解析后装载，`of` 不解析、不拷贝，返回即密封；只在类型上依赖解析器作命名空间；位于不导出的 `internal` 包，外部不可见 |
 | `TransObjectWalker` | 解包容器（同一容器只解包一次，容器自身实现 `Translatable` 时一并收集）、遍历实例字段、去重，返回 `Translatable` 列表并可逐个回调调用方，不执行翻译 |
 | `TransExecutor` | 按运行时类型缓存一组 `TransAction`，收集阶段按方向产出待解析键（不接触上下文），回填阶段执行动作 |

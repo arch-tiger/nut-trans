@@ -57,6 +57,31 @@ final class TransAction {
     }
 
     /**
+     * 单对象回填：从上下文快照取结果写字段；输入为 null 或未命中时不写，保留字段原值。
+     */
+    void apply(FieldAccessors accessors, Translatable instance, TransContext context) {
+        if (forward) {
+            final Object code = accessors.get(originIndex, instance);
+            if (code == null) {
+                return;
+            }
+            final Object translated = context.getValueByKey(resolver, code);
+            if (translated != null) {
+                write(accessors, targetIndex, instance, translated, meta.targetName());
+            }
+        } else {
+            final Object value = accessors.get(targetIndex, instance);
+            if (value == null) {
+                return;
+            }
+            final Object code = context.getKeyByValue(resolver, value);
+            if (code != null) {
+                write(accessors, originIndex, instance, code, meta.originName());
+            }
+        }
+    }
+
+    /**
      * 段内回填：结果表按动作取一次后逐对象复用，对象循环里只剩字段读写与一次表查找。
      * 该方向没有已解析表时整段零动作；输入为 null 或未命中时不写，保留字段原值。
      *

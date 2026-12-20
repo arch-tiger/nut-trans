@@ -50,6 +50,39 @@ public final class TransExecutor {
     }
 
     /**
+     * 单对象聚键：按执行计划逐动作读字段（FORWARD 读 origin 码值、REVERSE 读 target 译文），
+     * 直接并入任务级聚合表；空值跳过，键按 equals 去重，不解析、不写字段。
+     */
+    public static void collectKeys(Translatable translatable,
+                                   Map<TransResolver<?, ?>, Set<Object>> forward,
+                                   Map<TransResolver<?, ?>, Set<Object>> reverse) {
+        final TransExecutor executor = get(translatable.getClass());
+        for (TransAction action : executor.actions) {
+            final TransResolver<?, ?> resolver = action.resolver();
+            if (action.forward()) {
+                final Object code = executor.accessors.get(action.originIndex(), translatable);
+                if (code != null) {
+                    keysOf(forward, resolver).add(code);
+                }
+            } else {
+                final Object value = executor.accessors.get(action.targetIndex(), translatable);
+                if (value != null) {
+                    keysOf(reverse, resolver).add(value);
+                }
+            }
+        }
+    }
+
+    /**
+     * 单对象回填：对实例执行全部动作，从上下文快照取结果写字段。
+     */
+    public void apply(Translatable instance, TransContext context) {
+        for (TransAction action : actions) {
+            action.apply(accessors, instance, context);
+        }
+    }
+
+    /**
      * 段内聚键：同类连续对象按动作主序推进——每个动作的解析器与聚合集合只取一次，
      * 对象内层只做字段读取与集合写入。
      *

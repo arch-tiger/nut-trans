@@ -174,7 +174,7 @@ Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
 
 ### TransKit.apply / applyAll / applyDeep
 
-唯一的执行入口，执行期只按字段索引按策略读写，不反射、不查注册表；收集与回填共用的执行器计划由 `TransExecutor` 自持，深度遍历的字段访问计划由 `TransObjectWalker` 自持，`TransKit` 不持有缓存。
+唯一的对外执行入口，只做三件事：暴露 `apply` / `applyAll` / `applyDeep`、创建上下文并向执行链传递、判空。执行期只按字段索引按策略读写，不反射、不查注册表；收集与回填共用的执行器计划由 `TransExecutor` 自持，深度遍历的字段访问计划由 `TransObjectWalker` 自持，批量切段由 `TransBatch` 负责，`TransKit` 不持有缓存。
 
 ```java
 TransKit.apply(order);              // 只翻译当前 Order 对象
@@ -187,7 +187,7 @@ TransKit.applyDeep(result);         // 先收集对象图，再批量翻译
 - `applyDeep`：由 `TransObjectWalker` 收集对象图中的全部 `Translatable` 对象，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透非 JDK 对象的实例字段；收集完成后按收集顺序交给 `applyAll(Collection)` 批量翻译，与批量入口共用同一套聚键、上下文构造与回填。收集阶段只发现不翻译，翻译阶段写出的对象不再进入本次收集。同一对象与同一容器在一次遍历中只处理一次，共享容器不重复解包；容器自身实现 `Translatable` 时（仅业务自定义的 `Map` / `Iterable` 可能），先收集容器自身再解包，其自身字段不参与下钻。
 - `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
 - `TransObjectWalker` 不按声明类型预剪枝；同一实例只收集一次，按 DFS 先序返回列表。遍历深度超过 1000 层时抛异常。
-- `TransExecutor`、`TransAction`、`TransObjectWalker` 不属于独立对外执行入口，外部通过 `TransKit` 执行。
+- `TransExecutor`、`TransAction`、`TransObjectWalker`、`TransBatch` 不属于独立对外执行入口，外部通过 `TransKit` 执行。
 - 字段不可读或声明非法时立即抛出，不静默跳过。
 - 不保证原子性：正反两个方向的批量解析都在回填前完成，解析器异常时本次任务零写入；回填按动作推进，字段访问或写入抛异常时，异常带字段名，已写入的字段不回滚，本次任务剩余动作与对象不再执行。
 - 字段访问计划与执行器的缓存按运行时类型各自维护且不失效，首次使用后注册的元数据不生效。
