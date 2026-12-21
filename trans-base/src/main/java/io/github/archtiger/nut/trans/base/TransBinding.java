@@ -9,17 +9,20 @@ import java.lang.annotation.Target;
 /**
  * 字段级翻译绑定：翻译关系的注解式声明入口。
  * <p>
- * 这是用户声明翻译意图的两种方式之一（另一种是手动构造 {@code TransMeta}）。
- * 执行策略在此注解中指定（默认 {@link TransPolicy#FORWARD}），执行端只按声明执行。
+ * 注解永远标在"被写入的那一方"——FORWARD 时标在译文字段上（target），
+ * REVERSE 时标在码值字段上（反向动作的写入目标）。
+ * 注解指定的 {@link #from()} 是"读取来源"的字段名，执行端沿继承链向上查找，
+ * 找不到立即报错。
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
 public @interface TransBinding {
 
     /**
-     * 配对的目标字段名。FORWARD 时译文写入此字段，REVERSE 时从此字段读译文反查码值。
+     * 读取来源字段名：FORWARD 时从该字段读码值、写入标注字段；REVERSE 时从标注字段读译文、写回该字段。
+     * 查找沿继承链向上进行，到 Object 仍未找到即声明非法。
      */
-    String into();
+    String from();
 
     /**
      * 解析器定位 key：解析器类或实现 {@link Dict} 的枚举类；按该类从解析器缓存取实例，

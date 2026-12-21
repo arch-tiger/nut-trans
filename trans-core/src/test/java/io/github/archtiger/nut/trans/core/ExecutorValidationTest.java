@@ -49,11 +49,12 @@ class ExecutorValidationTest {
 
     @Test
     void duplicateWrite_rejected() {
-        TransRegistry.register(DupWrite.class, List.of(new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD), new TransMeta<Integer, String>("code2", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD)));
-
+        // 同一个 target 字段被两条声明绑定 → Registry.register 立即拒绝
         final IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> TransKit.apply(new DupWrite()));
-        assertTrue(e.getMessage().contains("written by more than one declaration"), e.getMessage());
+                () -> TransRegistry.register(DupWrite.class, List.of(
+                        new TransMeta<Integer, String>("code", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD),
+                        new TransMeta<Integer, String>("code2", "text", TestResolvers.forwardOnly(Map.of()), TransPolicy.FORWARD))));
+        assertTrue(e.getMessage().contains("more than one translation declaration"), e.getMessage());
     }
 
     @Test

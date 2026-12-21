@@ -61,44 +61,54 @@ class TransBindingScanTest {
         String other;
     }
 
+    // 注解标在译文字段（target）上，from 指向码值来源
     public static class MixedDeclared implements Translatable {
-        @TransBinding(into = "annotatedText", resolver = AnnotatedResolver.class)
         Integer annotatedCode = 2;
         Integer manualCode = 3;
+        @TransBinding(from = "annotatedCode", resolver = AnnotatedResolver.class)
         String annotatedText;
         String manualText;
     }
 
+    // 码值和译文都在基类，子类继承 Translatable，翻译应生效
     public static class AnnotatedBase {
-        @TransBinding(into = "baseText", resolver = AnnotatedResolver.class)
         Integer baseCode = 4;
+        @TransBinding(from = "baseCode", resolver = AnnotatedResolver.class)
         String baseText;
     }
 
     public static class AnnotatedChild extends AnnotatedBase implements Translatable {
     }
 
+    // 基类有自己的码值+译文，子类遮蔽码值且有自己的译文
+    // 注解永远标在译文字段（target）上
     public static class ShadowBase {
-        @TransBinding(into = "baseText", resolver = AnnotatedResolver.class)
         Integer code = 5;
+        @TransBinding(from = "code", resolver = AnnotatedResolver.class)
         String baseText;
     }
 
     public static class ShadowChild extends ShadowBase implements Translatable {
-        @TransBinding(into = "childText", resolver = AnnotatedResolver.class)
-        Integer code = 6;
-        String childText;
+        Integer code = 6;   // 遮蔽基类 code
+        @TransBinding(from = "code", resolver = AnnotatedResolver.class)
+        String childText;   // 自己的译文目标
     }
 
     public static class ManualOverAnnotation implements Translatable {
-        @TransBinding(into = "text", resolver = AnnotatedResolver.class)
         Integer code = 1;
+        @TransBinding(from = "code", resolver = AnnotatedResolver.class)
         String text;
     }
 
     public static class MissingResolver implements Translatable {
-        @TransBinding(into = "text", resolver = UnregisteredResolver.class)
         Integer code = 1;
+        @TransBinding(from = "code", resolver = UnregisteredResolver.class)
+        String text;
+    }
+
+    // 测试 from 字段不在继承链上：应快速失败
+    public static class MissingFromField implements Translatable {
+        @TransBinding(from = "nonExistent", resolver = AnnotatedResolver.class)
         String text;
     }
 
@@ -128,7 +138,7 @@ class TransBindingScanTest {
         final MixedDeclared instance = new MixedDeclared();
         TransKit.apply(instance);
         assertEquals("手动", instance.manualText);
-        assertNull(instance.annotatedText);
+        assertNull(instance.annotatedText); // 有手动注册时跳过注解扫描
     }
 
     @Test
@@ -146,8 +156,11 @@ class TransBindingScanTest {
 
         final ShadowChild instance = new ShadowChild();
         TransKit.apply(instance);
+        // ShadowChild declared: code(遮蔽基类), childText(target) → 收 childText 注解
+        // ShadowBase declared: code(被 shadow 跳过), baseText(target, 没被遮蔽) → 收 baseText 注解
+        // 两条声明 from 都是 "code"，运行时都解析到 ShadowChild.code = 6
         assertEquals("T6", instance.childText);
-        assertNull(instance.baseText);
+        assertEquals("T6", instance.baseText);   // 继承来的 target 注解也生效
     }
 
     @Test
@@ -164,5 +177,11 @@ class TransBindingScanTest {
     @Test
     void scan_resolverNotRegistered_throws() {
         assertThrows(IllegalStateException.class, () -> TransKit.apply(new MissingResolver()));
+    }
+
+    @Test
+    void scan_fromFieldMissingInHierarchy_throws() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        assertThrows(IllegalStateException.class, () -> TransKit.apply(new MissingFromField()));
     }
 }

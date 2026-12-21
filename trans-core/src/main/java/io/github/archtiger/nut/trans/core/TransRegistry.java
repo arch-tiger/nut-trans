@@ -43,9 +43,10 @@ public final class TransRegistry {
         Objects.requireNonNull(metas, "metas is null");
         final Map<String, TransMeta<?, ?>> table = new LinkedHashMap<>(Math.max(1, metas.size()));
         for (TransMeta<?, ?> meta : metas) {
-            if (table.putIfAbsent(meta.originName(), meta) != null) {
-                throw new IllegalStateException("Duplicate origin field " + meta.originName()
-                        + " in " + type.getName());
+            // target 是"被写入"方：同一个 target 只允许一条声明，多个 origin 可以共享同一 resolver 写不同 target
+            if (table.putIfAbsent(meta.targetName(), meta) != null) {
+                throw new IllegalStateException("Field " + meta.targetName()
+                        + " has more than one translation declaration in " + type.getName());
             }
         }
         if (!CACHE.get(type).compareAndSet(null, Collections.unmodifiableMap(table))) {

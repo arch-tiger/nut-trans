@@ -13,22 +13,22 @@
 
 ## 快速上手
 
-类型实现 `Translatable`，在码值字段上标注 `@TransBinding` 声明配对字段、翻译器与执行策略：
+类型实现 `Translatable`，在**译文字段**上标注 `@TransBinding` 声明码值来源、翻译器与执行策略：
 
 ```java
 public class Order implements Translatable {
 
-    @TransBinding(into = "userName", resolver = UserResolver.class)
     private Long userId;
+    @TransBinding(from = "userId", resolver = UserResolver.class)
     private String userName;
 
-    @TransBinding(into = "statusText", resolver = OrderStatusDict.class)
     private Integer status;
+    @TransBinding(from = "status", resolver = OrderStatusDict.class)
     private String statusText;
 
-    // REVERSE：译文 → 码值
-    @TransBinding(into = "code", resolver = StatusDict.class, policy = TransPolicy.REVERSE)
+    // REVERSE：译文 → 码值（注解标在"被写入"的码值字段上）
     private String statusText;
+    @TransBinding(from = "statusText", resolver = StatusDict.class, policy = TransPolicy.REVERSE)
     private Integer code;
 }
 ```
@@ -59,7 +59,7 @@ TransKit.apply(order);
 | 入口 | 调用方 | 注册内容 | 键 | 重复注册 |
 |:---|:---|:---|:---|:---|
 | `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
-| `TransRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同码值字段重复即抛；同类二次注册即抛 |
+| `TransRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同 target（写入）字段重复即抛；同类二次注册即抛 |
 
 字典枚举不需要显式注册：枚举实现 `Dict`（继承 `TransResolver`）时，首次取解析器按枚举类建一份键/值索引并注册；其余类型未注册时解析抛 `IllegalStateException`。
 
@@ -68,7 +68,7 @@ TransKit.apply(order);
 - **手动注册**：装配期一次性调用 `TransRegistry.register(type, metas)`，注册该类的全部声明，早于任何翻译。
 - **注解扫描**：类没有手动注册时，执行器在**首次翻译该类型时**扫描字段上的 `@TransBinding`，收集成列表后走同一个 `register`；已有手动注册的类完全跳过扫描。
 
-同一类只能注册一次：注册时列表转成不可变 Map 后锁进缓存，二次注册抛 `IllegalStateException`；列表内同一码值字段重复同样抛异常。手动注册必须早于首次翻译，晚到的注册不会进入已构建的执行器。注解对父类字段同样生效：扫描沿类继承链进行，子类声明先于父类，父子同名字段以子类为准。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
+同一类只能注册一次：注册时列表转成不可变 Map 后锁进缓存，二次注册抛 `IllegalStateException`；列表内同一个 target（被写入）字段重复同样抛异常。手动注册必须早于首次翻译，晚到的注册不会进入已构建的执行器。注解沿类继承链进行，声明永远跟随 target（译文字段）：子类 declared 的 target 字段遮蔽父类同名字段时以子类为准；子类未声明的 target 字段上的注解从祖先继承生效。`from` 指定的码值来源也沿继承链向上查找，到 Object 仍未找到即声明非法。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
 
 声明冲突一律快速失败：不做静默覆盖，也不按注册顺序决定谁生效。列表内重复声明、同类二次注册都直接抛异常；静默覆盖会让实际生效的声明取决于注册与扫描的先后，配置漂移要到运行期才暴露。快速失败把冲突留在启动装配或首次翻译的调用栈上，冲突方当场可见。
 
@@ -148,16 +148,16 @@ Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 | `@TransBinding` 注解 | 声明在字段上 | 由 `policy` 属性指定，默认 FORWARD |
 
 ```java
-// 手动声明
+// 手动声明（Lambda 工厂传入 getter 引用）
 TransMeta.of(Order::getUserId, Order::getUserName, resolver);                        // FORWARD
 TransMeta.of(Order::getStatusText, Order::getCode, resolver, TransPolicy.REVERSE);
 
-// 注解声明
-@TransBinding(into = "userName", resolver = UserResolver.class)                    // FORWARD
-@TransBinding(into = "code", resolver = StatusDict.class, policy = TransPolicy.REVERSE)
+// 注解声明（标在译文字段上，from 指向码值来源）
+@TransBinding(from = "userId", resolver = UserResolver.class)
+@TransBinding(from = "statusText", resolver = StatusDict.class, policy = TransPolicy.REVERSE)
 ```
 
-策略在声明时确定后，执行端只按声明执行——FORWARD 时：收集全部 origin 码值 → 每个解析器一次 `resolveAll` 预取 → 从正向表查译文写入 target；REVERSE 时：收集全部 target 译文 → 每个解析器一次 `reverseResolveAll` 预取 → 从反向表查码值写入 origin。
+策略在声明时确定后，执行端只按声明执行——FORWARD 时：收集全部 origin 码值（from 指向的字段） → 每个解析器一次 `resolveAll` 预取 → 从正向表查译文写入 target（标注字段）；REVERSE 时方向相反。
 
 ### TransRegistry + TransMeta
 
@@ -251,11 +251,11 @@ void batchSave(SaveRequest request);
 - 注册翻译元数据时，目标类型必须实现 `Translatable`，否则不得注册。
 - 执行翻译时，框架只翻译实现了 `Translatable` 的类型实例；未实现该接口的类型，即使字段标注了 `@TransBinding`，也不参与翻译。
 
-### 规则 2 需翻译的字段必须标注 @TransBinding
+### 规则 2 注解标在被写入的字段上，from 指向读取来源
 
-`@TransBinding` 只能标注在非 static 的实例字段上，且必须同时声明：
+`@TransBinding` 只能标注在非 static 的实例字段上，**该字段是本次翻译的"写入承受方"**：FORWARD 时译文写入它，REVERSE 时从它读译文反查码值并写回 from 指向的字段。注解必须同时声明：
 
-- `into`：配对的目标字段名。FORWARD 时译文写入此字段，REVERSE 时从此字段读译文反查码值。
+- `from`：读取来源字段名。FORWARD 时从该字段读码值写入标注字段；REVERSE 时从标注字段读译文反查并写回该字段。查找沿继承链向上进行，到 Object 仍未找到即声明非法。
 - `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；字典枚举无需注册，首次取解析器时按枚举类建索引并注册。
 - `policy`：执行策略，默认 FORWARD。
 
@@ -263,28 +263,28 @@ void batchSave(SaveRequest request);
 
 ### 规则 3 执行策略由声明端决定，执行端不关心
 
-- FORWARD（默认）：读码值字段 → 任务内一次 `resolver.resolveAll` 预取 → 从正向表查译文 → 写 `into` 字段。
-- REVERSE：读 `into` 字段 → 任务内一次 `resolver.reverseResolveAll` 预取 → 从反向表查码值 → 写码值字段。
+- FORWARD（默认）：读 `from` 字段（码值） → 任务内一次 `resolver.resolveAll` 预取 → 从正向表查译文 → 写标注字段（target）。
+- REVERSE：读标注字段（译文） → 任务内一次 `resolver.reverseResolveAll` 预取 → 从反向表查码值 → 写 `from` 字段。
 - 执行端按策略分两条路径处理，策略不可在执行时切换。
 
-### 规则 4 into 指向的字段必须可用
+### 规则 4 标注字段必须可写，from 字段必须可访问
 
-目标字段必须同时满足：
+标注字段（target）与 from 指向的字段必须同时满足：
 
-- 与标注 `@TransBinding` 的码值字段在同一个类中声明。
-- 非 static、非 final，可写。
-- 不是码值字段自身。
-- 类型能够容纳译文。
-- 只被一条声明写入：同一字段不允许被两条声明写入，FORWARD 的 `into` 与 REVERSE 的码值字段都算写入。
-- 写入字段不得同时作为另一条声明读取的字段，否则结果依赖动作顺序，视为声明非法。
-- 策略为 REVERSE 时，码值字段同样必须非 static、非 final、可写。
+- 标注字段（target）是**声明类的 declared 字段**（保证可写、不因继承遮蔽丢失）。
+- 标注字段非 static、非 final，可写。
+- from 字段沿继承链向上可访问（包含目标类自身），到 Object 仍未找到即声明非法。
+- from 字段与标注字段不是同一个。
+- 标注字段只被一条声明写入：同一字段不允许被两条声明写入，FORWARD 与 REVERSE 的写入方都算在内。
+- 标注字段不得同时作为另一条声明的 from 字段（即：A 声明写 X 字段、B 声明从 X 字段读 → 结果依赖动作顺序，视为声明非法）。
+- 策略为 REVERSE 时，`from` 指向的码值字段必须非 static、非 final、可写。
 
 任一不满足即视为声明非法或翻译失败，不得静默跳过。
 
 ### 规则 5 空字段跳过，解析不出结果时不写入
 
-- FORWARD：码值字段为 null 时跳过，不调用 resolver 也不写 into 字段；解析结果中没有该码值时不写 into 字段，保留原值。
-- REVERSE：into 字段为 null 时跳过，不调用 resolver 也不写码值字段；解析结果中没有该译文时不写码值字段，保留原值。
+- FORWARD：from 字段（码值）为 null 时跳过，不调用 resolver 也不写标注字段；解析结果中没有该码值时不写标注字段，保留原值。
+- REVERSE：标注字段（译文）为 null 时跳过，不调用 resolver 也不写 from 字段；解析结果中没有该译文时不写 from 字段，保留原值。
 - 需要清空字段由业务自行写入 null，库不代为清空。
 
 ### 规则 6 resolver 必须已注册且支持声明的策略
