@@ -55,7 +55,7 @@ public final class TransBindingScanner {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static TransMeta<?, ?> transMeta(Field field, TransBinding binding) {
-        final TransResolver<?, ?> resolver = TransResolver.get(binding.resolver());
+        final TransResolver<?, ?> resolver = TransResolver.get((Class) binding.resolver());
         return TransMeta.of(field, (TransResolver) resolver);
     }
 }

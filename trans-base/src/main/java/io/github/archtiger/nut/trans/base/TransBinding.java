@@ -22,9 +22,9 @@ public @interface TransBinding {
     String into();
 
     /**
-     * 翻译器实现类。FORWARD 批量解析调 resolveAll，REVERSE 批量解析调 reverseResolveAll。
+     * 解析器定位 key：按该类从解析器缓存取实例；字典枚举按类建索引。
      */
-    Class<? extends TransResolver<?, ?>> resolver();
+    Class<?> resolver();
 
     /**
      * 执行策略，默认 FORWARD。

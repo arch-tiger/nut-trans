@@ -8,8 +8,8 @@ import java.util.*;
 /**
  * 字典解析器：把字典枚举建成键/值不可变索引，提供双向解析。
  * <p>
- * 本类位于 {@code internal} 子包，仅限 {@link Dict} 默认方法与 {@link TransResolver} 静态门面经
- * {@link #of(Class)} 取用；包外请一律走 {@code TransResolver} 入口。
+ * 本类位于 {@code internal} 子包，仅限 {@link Dict} 静态查询方法与 {@link TransResolver} 静态门面经
+ * {@link #of(Class)} 取用；包外请一律走 {@code TransResolver} 入口或 {@link Dict} 静态查询方法。
  *
  * @author : LiXin
  * @date : 2026/12/12 17:40
@@ -41,36 +41,24 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     /**
      * 取枚举类共享的解析器；索引按枚举类懒建并经 {@link TransResolver} 门面注册，一个类只建一份。
      * <p>
-     * <b>不校验入参是否实现 {@link Dict}</b>——两个调用方各自前置保证：
-     * <ul>
-     *   <li>{@link Dict} 默认方法传 {@code getClass()}，调用方就是 Dict 枚举常量自身</li>
-     *   <li>{@link TransResolver#get} 已做 {@code isEnum() && isAssignableFrom(Dict)} 才进入本路径</li>
-     * </ul>
+     * 入参须为枚举声明类；不校验是否实现 {@link Dict}，由两个调用方前置保证。
      */
     public static <K, V> DictResolver<K, V> of(Class<?> enumType) {
-        final Class<?> dictClass = resolveEnumClass(enumType);
-        return TransResolver.register(dictClass, () -> new DictResolver<>(dictClass));
+        return TransResolver.register(enumType, () -> new DictResolver<>(enumType));
     }
 
-    /**
-     * 带常量专属类体的枚举常量，其 getClass() 是匿名子类，注册键必须归一到声明它的枚举类。
-     */
+    public Map<Object, Dict<?, ?>> getKeyToDict() {
+        return keyToDict;
+    }
+
+    public Map<Object, Dict<?, ?>> getValueToDict() {
+        return valueToDict;
+    }
+
     @SuppressWarnings("unchecked")
-    public static <D extends Dict<?, ?>> Class<D> resolveEnumClass(Class<?> clazz) {
-        if (clazz.isEnum()) {
-            return (Class<D>) clazz;
-        }
-        final Class<?> superclass = clazz.getSuperclass();
-        if (superclass != null && superclass.isEnum()) {
-            return (Class<D>) superclass;
-        }
-        throw new IllegalArgumentException(clazz.getName() + " is not an enum type");
-    }
-
     @Override
-    @SuppressWarnings("unchecked")
     public Map<K, V> resolveAll(Collection<K> codes) {
-        final Map<K, V> resolved = new HashMap<>(codes.size());
+        final Map<K, V> resolved = new HashMap<>(Math.min(codes.size(), keyToDict.size()));
         for (K code : codes) {
             final Dict<?, ?> dict = keyToDict.get(code);
             if (dict != null) {
@@ -80,10 +68,10 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
         return resolved;
     }
 
-    @Override
     @SuppressWarnings("unchecked")
+    @Override
     public Map<V, K> reverseResolveAll(Collection<V> values) {
-        final Map<V, K> resolved = new HashMap<>(values.size());
+        final Map<V, K> resolved = new HashMap<>(Math.min(values.size(), valueToDict.size()));
         for (V value : values) {
             final Dict<?, ?> dict = valueToDict.get(value);
             if (dict != null) {

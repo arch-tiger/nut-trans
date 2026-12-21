@@ -8,9 +8,14 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Dict 默认方法的批量解析、miss、匿名子类归一等场景测试。
+ * 字典解析器的批量解析、miss、匿名子类归一等场景测试。
  */
 class DictResolverBehaviorTest {
+
+    @SuppressWarnings("unchecked")
+    private static <K, V> TransResolver<K, V> resolver(Class<?> key) {
+        return (TransResolver<K, V>) TransResolver.get((Class) key);
+    }
 
     enum CodeDict implements Dict<Integer, String> {
         A(1, "甲"),
@@ -33,7 +38,7 @@ class DictResolverBehaviorTest {
 
     @Test
     void resolveAll_partialMiss_missOmitted() {
-        final Map<Integer, String> result = CodeDict.A.resolveAll(Arrays.asList(1, 99, 2));
+        final Map<Integer, String> result = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveAll(Arrays.asList(1, 99, 2));
 
         assertEquals(2, result.size());
         assertEquals("甲", result.get(1));
@@ -45,7 +50,7 @@ class DictResolverBehaviorTest {
 
     @Test
     void resolveAll_emptyCodes_returnsEmptyMap() {
-        final Map<Integer, String> result = CodeDict.A.resolveAll(java.util.Collections.emptyList());
+        final Map<Integer, String> result = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveAll(java.util.Collections.emptyList());
 
         assertTrue(result.isEmpty());
     }
@@ -54,14 +59,14 @@ class DictResolverBehaviorTest {
 
     @Test
     void resolveOne_missingCode_returnsNull() {
-        assertNull(CodeDict.A.resolveOne(999));
+        assertNull(DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveOne(999));
     }
 
     // ========== TC-DICT-017: reverseResolveAll 批量 + 部分 miss ==========
 
     @Test
     void reverseResolveAll_partialMiss_missOmitted() {
-        final Map<String, Integer> result = CodeDict.A.reverseResolveAll(Arrays.asList("甲", "不存在", "丙"));
+        final Map<String, Integer> result = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).reverseResolveAll(Arrays.asList("甲", "不存在", "丙"));
 
         assertEquals(2, result.size());
         assertEquals(Integer.valueOf(1), result.get("甲"));
@@ -73,37 +78,35 @@ class DictResolverBehaviorTest {
 
     @Test
     void reverseResolveOne_missingValue_returnsNull() {
-        assertNull(CodeDict.A.reverseResolveOne("不存在"));
+        assertNull(DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).reverseResolveOne("不存在"));
     }
 
     // ========== TC-DICT-019: reverseResolveAll 空集合返回空 Map ==========
 
     @Test
     void reverseResolveAll_emptyValues_returnsEmptyMap() {
-        final Map<String, Integer> result = CodeDict.A.reverseResolveAll(java.util.Collections.emptyList());
+        final Map<String, Integer> result = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).reverseResolveAll(java.util.Collections.emptyList());
 
         assertTrue(result.isEmpty());
     }
 
-    // ========== TC-DICT-020: 带常量专属类体的枚举，经 Dict 默认方法可正常解析 ==========
-    // 覆盖：DictResolver.of 内部 resolveEnumClass 归一匿名子类 → 声明类
+    // ========== TC-DICT-020: 经 TransResolver.get 取字典解析器可正常解析 ==========
 
     @Test
     void dictWithBody_viaDictMethod_resolvesNormally() {
-        assertEquals("甲", CodeDict.A.resolveOne(1));
-        assertEquals(Integer.valueOf(1), CodeDict.A.reverseResolveOne("甲"));
+        assertEquals("甲", DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveOne(1));
+        assertEquals(Integer.valueOf(1), DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).reverseResolveOne("甲"));
 
-        // 取同一个声明类的解析器，走 TransResolver.get
-        final TransResolver<Integer, String> resolver = TransResolver.get(CodeDict.class);
-        assertSame(resolver, TransResolver.get(CodeDict.class));
+        final TransResolver<Integer, String> instance = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class);
+        assertSame(instance, DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class));
     }
 
     // ========== TC-DICT-021: resolveAll 每次返回新 Map 实例 ==========
 
     @Test
     void resolveAll_eachCall_returnsNewMapInstance() {
-        final Map<Integer, String> first = CodeDict.A.resolveAll(Arrays.asList(1, 2));
-        final Map<Integer, String> second = CodeDict.A.resolveAll(Arrays.asList(1, 2));
+        final Map<Integer, String> first = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveAll(Arrays.asList(1, 2));
+        final Map<Integer, String> second = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveAll(Arrays.asList(1, 2));
 
         assertNotSame(first, second);
         assertEquals(first, second);
@@ -114,7 +117,7 @@ class DictResolverBehaviorTest {
     @Test
     void duplicateValue_throwsOnIndexBuild() {
         assertThrows(IllegalStateException.class,
-                () -> DuplicateValueDict.A.resolveOne(1));
+                () -> DictResolverBehaviorTest.<Integer, String>resolver(DuplicateValueDict.class).resolveOne(1));
     }
 
     // ========== TC-DICT-023: 重复 key 在首次解析时抛异常 ==========
@@ -122,9 +125,9 @@ class DictResolverBehaviorTest {
     @Test
     void duplicateKey_throwsOnIndexBuild() {
         assertThrows(IllegalStateException.class,
-                () -> DuplicateKeyDict.FIRST.resolveOne(1));
+                () -> DictResolverBehaviorTest.<Integer, String>resolver(DuplicateKeyDict.class).resolveOne(1));
         assertThrows(IllegalStateException.class,
-                () -> TransResolver.get(DuplicateKeyDict.class));
+                () -> TransResolver.get((Class) DuplicateKeyDict.class));
     }
 
     // ========== TC-DICT-024: enum 但不实现 Dict，get 抛 IllegalStateException ==========
