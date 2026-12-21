@@ -1,18 +1,27 @@
 package io.github.archtiger.nut.trans.core.internal;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 深度遍历的可钻类型配置：按运行时类精确登记与按包前缀登记，判定某类是否允许穿透实例字段。
  * <p>
  * 装配期单线程登记，登记后不移除；判定结果由 {@link NodeClassifier} 的 ClassValue 缓存，
  * 因此首次判定某类之后到来的登记对该类不生效。
+ * <p>
+ * 类登记用 {@link ClassValue} 持有可变标记：命中的类随 Class 卸载而回收，不阻塞类加载器；
+ * 包前缀是少量字符串，按 Set 去重。
  */
 public final class TraversalConfig {
 
-    private static final List<Class<?>> TYPES = new ArrayList<>();
-    private static final List<String> PACKAGES = new ArrayList<>();
+    private static final ClassValue<AtomicBoolean> TYPES = new ClassValue<>() {
+        @Override
+        protected AtomicBoolean computeValue(Class<?> type) {
+            return new AtomicBoolean(false);
+        }
+    };
+    private static final Set<String> PACKAGES = new HashSet<>();
 
     private TraversalConfig() {
     }
@@ -24,9 +33,7 @@ public final class TraversalConfig {
         if (type == null) {
             throw new NullPointerException("type must not be null");
         }
-        if (!TYPES.contains(type)) {
-            TYPES.add(type);
-        }
+        TYPES.get(type).set(true);
     }
 
     /**
@@ -36,16 +43,14 @@ public final class TraversalConfig {
         if (prefix == null || prefix.isEmpty()) {
             throw new IllegalArgumentException("package prefix must not be null or empty");
         }
-        if (!PACKAGES.contains(prefix)) {
-            PACKAGES.add(prefix);
-        }
+        PACKAGES.add(prefix);
     }
 
     /**
      * 按运行时类判断是否可钻：精确登记命中，或类名命中任一包前缀。
      */
     public static boolean isDescendable(Class<?> type) {
-        if (TYPES.contains(type)) {
+        if (TYPES.get(type).get()) {
             return true;
         }
         final String name = type.getName();
