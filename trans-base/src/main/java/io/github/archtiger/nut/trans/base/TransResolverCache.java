@@ -7,9 +7,9 @@ import java.util.function.Supplier;
 /**
  * 解析器实例缓存：按解析器类型缓存实例，与类型同生共死。
  * <p>
- * 内部使用 ClassValue，ClassLoader 卸载时 entry 自动失效，不阻止 Class 被 GC。
- * ClassValue 不允许缓存 null，用 Holder 做槽位占位，首次访问时由 computeValue 建空槽位，
- * 注册时再把实例写入槽位内部 ref。
+ * ClassValue 不允许缓存 null、也不允许替换槽位值，
+ * 用 Holder 做槽位占位——首次访问时由 computeValue 建空槽，
+ * 注册时再把实例写入槽位内部的 volatile ref。
  *
  * @author : LiXin
  * @date : 2026/12/12
@@ -17,8 +17,10 @@ import java.util.function.Supplier;
 final class TransResolverCache {
 
     /**
-     * ClassValue 的槽位占位对象：持有可变 ref 指向已注册的解析器；
-     * ref 为 null 表示该类型尚未注册；volatile 保证跨线程可见性。
+     * 槽位占位对象：
+     * - ClassValue 不能返回 null → 用 Holder 非 null 占位
+     * - ClassValue 不允许替换槽位值 → 用内部 volatile ref 存实例
+     * - 跨线程注册可见     → ref 必须 volatile
      */
     private static final class Holder {
         volatile TransResolver<?, ?> ref;
