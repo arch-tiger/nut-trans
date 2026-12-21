@@ -2,21 +2,34 @@ package io.github.archtiger.nut.trans.base;
 
 
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
  * 解析器实例缓存：按解析器类型缓存实例，与类型同生共死。
+ * <p>
+ * ClassValue 不允许缓存 null、也不允许替换槽位值，
+ * 用 Holder 做槽位占位——首次访问时由 computeValue 建空槽，
+ * 注册时再把实例写入槽位内部的 volatile ref。
  *
  * @author : LiXin
  * @date : 2026/12/12
  */
 final class TransResolverCache {
 
-    private static final ClassValue<AtomicReference<TransResolver<?, ?>>> CACHE = new ClassValue<>() {
+    /**
+     * 槽位占位对象：
+     * - ClassValue 不能返回 null → 用 Holder 非 null 占位
+     * - ClassValue 不允许替换槽位值 → 用内部 volatile ref 存实例
+     * - 跨线程注册可见     → ref 必须 volatile
+     */
+    private static final class Holder {
+        volatile TransResolver<?, ?> ref;
+    }
+
+    private static final ClassValue<Holder> CACHE = new ClassValue<>() {
         @Override
-        protected AtomicReference<TransResolver<?, ?>> computeValue(Class<?> type) {
-            return new AtomicReference<>();
+        protected Holder computeValue(Class<?> type) {
+            return new Holder();
         }
     };
 
@@ -28,27 +41,32 @@ final class TransResolverCache {
      */
     static TransResolver<?, ?> get(Class<?> type) {
         Objects.requireNonNull(type, "type must not be null");
-        return CACHE.get(type).get();
+        return CACHE.get(type).ref;
     }
 
     /**
      * 获取解析器实例；未注册时调用工厂创建并缓存。
      * <p>
-     * 已注册时不调用工厂；并发首次创建可能多建实例，最终只缓存一个。
+     * 已注册时不调用工厂；同一类型全进程只有一个解析器实例，工厂最多被调用一次。
      */
     static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         Objects.requireNonNull(type, "type must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
-        // 取该类型独占的槽位；首次访问由 ClassValue 自动建一个空槽，与类加载器同生命周期
-        final AtomicReference<TransResolver<?, ?>> ref = CACHE.get(type);
-        // 快路径：已有实例直接复用，不调用工厂，保证同一类型全进程只有一个解析器
-        final TransResolver<?, ?> registered = ref.get();
-        if (registered != null) {
-            return registered;
+        final Holder holder = CACHE.get(type);
+        // 快路径：volatile 读，已有实例直接复用
+        final TransResolver<?, ?> existing = holder.ref;
+        if (existing != null) {
+            return existing;
         }
-        // 槽位为空才创建新实例；工厂若返回 null 说明构建失败，抛 NPE 阻断把空值写进缓存
-        final TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
-        // CAS 占槽：成功则本次实例生效；并发下多个线程可能各建一个实例，输家重读槽位返回赢家，最终只缓存一个
-        return ref.compareAndSet(null, created) ? created : ref.get();
+        // 慢路径：以槽位对象为锁做双检，确保工厂只被调用一次
+        synchronized (holder) {
+            TransResolver<?, ?> current = holder.ref;
+            if (current != null) {
+                return current;
+            }
+            TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
+            holder.ref = created;
+            return created;
+        }
     }
 }
