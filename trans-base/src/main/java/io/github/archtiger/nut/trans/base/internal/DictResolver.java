@@ -70,6 +70,13 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
 
     @SuppressWarnings("unchecked")
     @Override
+    public V resolveOne(K code) {
+        final Dict<?, ?> dict = keyToDict.get(code);
+        return dict == null ? null : (V) dict.getValue();
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
     public Map<V, K> reverseResolveAll(Collection<V> values) {
         final Map<V, K> resolved = new HashMap<>(Math.min(values.size(), valueToDict.size()));
         for (V value : values) {
@@ -79,6 +86,13 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
             }
         }
         return resolved;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public K reverseResolveOne(V value) {
+        final Dict<?, ?> dict = valueToDict.get(value);
+        return dict == null ? null : (K) dict.getKey();
     }
 
 }
