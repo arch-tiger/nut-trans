@@ -38,10 +38,9 @@ final class DictResolver<K, V> implements TransResolver<K, V> {
     /**
      * 取枚举类共享的解析器；索引按枚举类懒建并注册进 {@link TransResolverCache}，一个类只建一份。
      */
-    @SuppressWarnings("unchecked")
     static <K, V> DictResolver<K, V> of(Class<?> enumType) {
         final Class<?> dictClass = resolveEnumClass(enumType);
-        return (DictResolver<K, V>) TransResolverCache.register(dictClass, () -> new DictResolver<>(dictClass));
+        return TransResolver.register(dictClass, () -> new DictResolver<>(dictClass));
     }
 
     /**
