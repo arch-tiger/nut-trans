@@ -1,9 +1,12 @@
 package io.github.archtiger.nut.trans.base;
 
+import io.github.archtiger.nut.trans.base.internal.DictResolver;
+import io.github.archtiger.nut.trans.base.internal.TransResolverCache;
 
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -18,11 +21,16 @@ public interface TransResolver<K, V> {
 
     /**
      * 获取解析器实例：字典枚举首次取用时按类建索引并注册，其余类型须先注册。
+     * <p>
+     * <b>入参须为声明类</b>，不要传带常量专属类体的枚举常量 {@code getClass()}
+     * （匿名子类本身不是 enum，无法命中字典自动注册分支）。
+     * 常规用法是 {@code TransResolver.get(StatusDict.class)}。
      *
      * @throws IllegalStateException 该类型未注册且非字典枚举
      */
     @SuppressWarnings({"unchecked"})
     static <R extends TransResolver<?, ?>> R get(Class<R> type) {
+        Objects.requireNonNull(type, "type must not be null");
         final TransResolver<?, ?> resolver = TransResolverCache.get(type);
         if (resolver != null) {
             return (R) resolver;
@@ -42,6 +50,8 @@ public interface TransResolver<K, V> {
      */
     @SuppressWarnings("unchecked")
     static <R extends TransResolver<?, ?>> R register(Class<?> type, Supplier<R> factory) {
+        Objects.requireNonNull(type, "type must not be null");
+        Objects.requireNonNull(factory, "factory must not be null");
         return (R) TransResolverCache.register(type, factory);
     }
 

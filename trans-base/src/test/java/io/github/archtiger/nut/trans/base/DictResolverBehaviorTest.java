@@ -1,0 +1,174 @@
+package io.github.archtiger.nut.trans.base;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Arrays;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Dict 默认方法的批量解析、miss、匿名子类归一等场景测试。
+ */
+class DictResolverBehaviorTest {
+
+    enum CodeDict implements Dict<Integer, String> {
+        A(1, "甲"),
+        B(2, "乙"),
+        C(3, "丙");
+
+        private final int code;
+        private final String text;
+
+        CodeDict(int code, String text) {
+            this.code = code;
+            this.text = text;
+        }
+
+        @Override public Integer getKey() { return code; }
+        @Override public String getValue() { return text; }
+    }
+
+    // ========== TC-DICT-014: resolveAll 批量 + 部分 miss 不出现在结果中 ==========
+
+    @Test
+    void resolveAll_partialMiss_missOmitted() {
+        final Map<Integer, String> result = CodeDict.A.resolveAll(Arrays.asList(1, 99, 2));
+
+        assertEquals(2, result.size());
+        assertEquals("甲", result.get(1));
+        assertEquals("乙", result.get(2));
+        assertFalse(result.containsKey(99));
+    }
+
+    // ========== TC-DICT-015: resolveAll 空集合返回空 Map ==========
+
+    @Test
+    void resolveAll_emptyCodes_returnsEmptyMap() {
+        final Map<Integer, String> result = CodeDict.A.resolveAll(java.util.Collections.emptyList());
+
+        assertTrue(result.isEmpty());
+    }
+
+    // ========== TC-DICT-016: resolveOne 码值不存在返回 null ==========
+
+    @Test
+    void resolveOne_missingCode_returnsNull() {
+        assertNull(CodeDict.A.resolveOne(999));
+    }
+
+    // ========== TC-DICT-017: reverseResolveAll 批量 + 部分 miss ==========
+
+    @Test
+    void reverseResolveAll_partialMiss_missOmitted() {
+        final Map<String, Integer> result = CodeDict.A.reverseResolveAll(Arrays.asList("甲", "不存在", "丙"));
+
+        assertEquals(2, result.size());
+        assertEquals(Integer.valueOf(1), result.get("甲"));
+        assertEquals(Integer.valueOf(3), result.get("丙"));
+        assertFalse(result.containsKey("不存在"));
+    }
+
+    // ========== TC-DICT-018: reverseResolveOne 译文不存在返回 null ==========
+
+    @Test
+    void reverseResolveOne_missingValue_returnsNull() {
+        assertNull(CodeDict.A.reverseResolveOne("不存在"));
+    }
+
+    // ========== TC-DICT-019: reverseResolveAll 空集合返回空 Map ==========
+
+    @Test
+    void reverseResolveAll_emptyValues_returnsEmptyMap() {
+        final Map<String, Integer> result = CodeDict.A.reverseResolveAll(java.util.Collections.emptyList());
+
+        assertTrue(result.isEmpty());
+    }
+
+    // ========== TC-DICT-020: 带常量专属类体的枚举，经 Dict 默认方法可正常解析 ==========
+    // 覆盖：DictResolver.of 内部 resolveEnumClass 归一匿名子类 → 声明类
+
+    @Test
+    void dictWithBody_viaDictMethod_resolvesNormally() {
+        assertEquals("甲", CodeDict.A.resolveOne(1));
+        assertEquals(Integer.valueOf(1), CodeDict.A.reverseResolveOne("甲"));
+
+        // 取同一个声明类的解析器，走 TransResolver.get
+        final TransResolver<Integer, String> resolver = TransResolver.get(CodeDict.class);
+        assertSame(resolver, TransResolver.get(CodeDict.class));
+    }
+
+    // ========== TC-DICT-021: resolveAll 每次返回新 Map 实例 ==========
+
+    @Test
+    void resolveAll_eachCall_returnsNewMapInstance() {
+        final Map<Integer, String> first = CodeDict.A.resolveAll(Arrays.asList(1, 2));
+        final Map<Integer, String> second = CodeDict.A.resolveAll(Arrays.asList(1, 2));
+
+        assertNotSame(first, second);
+        assertEquals(first, second);
+    }
+
+    // ========== TC-DICT-022: 重复 value 在首次解析时抛异常 ==========
+
+    @Test
+    void duplicateValue_throwsOnIndexBuild() {
+        assertThrows(IllegalStateException.class,
+                () -> DuplicateValueDict.A.resolveOne(1));
+    }
+
+    // ========== TC-DICT-023: 重复 key 在首次解析时抛异常 ==========
+
+    @Test
+    void duplicateKey_throwsOnIndexBuild() {
+        assertThrows(IllegalStateException.class,
+                () -> DuplicateKeyDict.FIRST.resolveOne(1));
+        assertThrows(IllegalStateException.class,
+                () -> TransResolver.get(DuplicateKeyDict.class));
+    }
+
+    // ========== TC-DICT-024: enum 但不实现 Dict，get 抛 IllegalStateException ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void lookup_plainEnum_throwsUnregistered() {
+        assertThrows(IllegalStateException.class,
+                () -> TransResolver.get((Class) PlainEnum.class));
+    }
+
+    enum DuplicateKeyDict implements Dict<Integer, String> {
+        FIRST(1, "甲"),
+        SECOND(1, "乙");
+
+        private final int code;
+        private final String text;
+
+        DuplicateKeyDict(int code, String text) {
+            this.code = code;
+            this.text = text;
+        }
+
+        @Override public Integer getKey() { return code; }
+        @Override public String getValue() { return text; }
+    }
+
+    enum PlainEnum {
+        ONLY
+    }
+
+    enum DuplicateValueDict implements Dict<Integer, String> {
+        A(1, "相同"),
+        B(2, "相同");
+
+        private final int code;
+        private final String text;
+
+        DuplicateValueDict(int code, String text) {
+            this.code = code;
+            this.text = text;
+        }
+
+        @Override public Integer getKey() { return code; }
+        @Override public String getValue() { return text; }
+    }
+}

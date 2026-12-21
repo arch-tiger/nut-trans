@@ -1,0 +1,156 @@
+package io.github.archtiger.nut.trans.base;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * TransResolver 静态门面与接口默认方法的测试。
+ */
+class TransResolverTest {
+
+    // ========== TC-DICT-005: get(null) 抛 NPE ==========
+
+    @Test
+    void get_nullType_throwsNpe() {
+        assertThrows(NullPointerException.class, () -> TransResolver.get(null));
+    }
+
+    // ========== TC-DICT-006: register(null type) 抛 NPE ==========
+
+    @Test
+    void register_nullType_throwsNpe() {
+        assertThrows(NullPointerException.class,
+                () -> TransResolver.register(null, () -> null));
+    }
+
+    // ========== TC-DICT-007: register(null factory) 抛 NPE ==========
+
+    @Test
+    void register_nullFactory_throwsNpe() {
+        assertThrows(NullPointerException.class,
+                () -> TransResolver.register(String.class, null));
+    }
+
+    // ========== TC-DICT-008: register(factory 返回 null) 抛 NPE ==========
+
+    @Test
+    void register_factoryReturnsNull_throwsNpe() {
+        assertThrows(NullPointerException.class,
+                () -> TransResolver.register(String.class, () -> null));
+    }
+
+    // ========== TC-DICT-009: 手动注册后 get 直接命中缓存 ==========
+
+    @Test
+    void get_registeredType_returnsCached() {
+        final TransResolver<Integer, String> resolver = new MapResolver<>();
+        TransResolver.register(MapResolver.class, () -> resolver);
+
+        assertSame(resolver, TransResolver.get(MapResolver.class));
+        // 二次取用仍返回同一实例，工厂不会被再次调用
+        assertSame(resolver, TransResolver.get(MapResolver.class));
+    }
+
+    // ========== TC-DICT-010: reverseResolveAll 默认抛 UnsupportedOperationException ==========
+
+    @Test
+    void reverseResolveAll_notOverridden_throwsUoe() {
+        final TransResolver<Integer, String> resolver = new NoReverseResolver<>();
+
+        final UnsupportedOperationException ex = assertThrows(UnsupportedOperationException.class,
+                () -> resolver.reverseResolveAll(Collections.singletonList("x")));
+        assertTrue(ex.getMessage().contains("does not support reverse translation"));
+    }
+
+    // ========== TC-DICT-011: reverseResolveOne 默认委托 reverseResolveAll ==========
+
+    @Test
+    void reverseResolveOne_notOverridden_throwsUoe() {
+        final TransResolver<Integer, String> resolver = new NoReverseResolver<>();
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> resolver.reverseResolveOne("x"));
+    }
+
+    // ========== TC-DICT-012: resolveOne 默认委托 resolveAll ==========
+
+    @Test
+    void resolveOne_delegatesToResolveAll() {
+        final TransResolver<Integer, String> resolver = new MapResolver<>();
+
+        assertEquals("甲", resolver.resolveOne(1));
+        assertNull(resolver.resolveOne(999)); // miss 返回 null
+    }
+
+    // ========== TC-DICT-013: 匿名枚举子类 get 抛 IllegalStateException ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void get_anonymousEnumSubclass_throwsUnregistered() {
+        // 传带专属类体的枚举常量的 getClass()：匿名子类本身不是 enum
+        final Class<?> anonymous = DictWithBody.A.getClass();
+        assertFalse(anonymous.isEnum(), "前置：匿名子类不应是 enum");
+
+        assertThrows(IllegalStateException.class,
+                () -> TransResolver.get((Class) anonymous));
+    }
+
+    // ========== 夹具 ==========
+
+    enum DictWithBody implements Dict<Integer, String> {
+        A {
+            @Override
+            public Integer getKey() { return 1; }
+            @Override
+            public String getValue() { return "甲"; }
+        }
+    }
+
+    /** 完整实现正向 + 反向，工厂可生产。 */
+    static class MapResolver<K, V> implements TransResolver<K, V> {
+        private final Map<K, V> forward = new HashMap<>();
+        private final Map<V, K> reverse = new HashMap<>();
+
+        MapResolver() {
+            forward.put((K) Integer.valueOf(1), (V) "甲");
+            forward.put((K) Integer.valueOf(2), (V) "乙");
+            reverse.put((V) "甲", (K) Integer.valueOf(1));
+            reverse.put((V) "乙", (K) Integer.valueOf(2));
+        }
+
+        @Override
+        public Map<K, V> resolveAll(java.util.Collection<K> codes) {
+            final Map<K, V> result = new HashMap<>();
+            for (K code : codes) {
+                if (forward.containsKey(code)) {
+                    result.put(code, forward.get(code));
+                }
+            }
+            return result;
+        }
+
+        @Override
+        public Map<V, K> reverseResolveAll(java.util.Collection<V> values) {
+            final Map<V, K> result = new HashMap<>();
+            for (V value : values) {
+                if (reverse.containsKey(value)) {
+                    result.put(value, reverse.get(value));
+                }
+            }
+            return result;
+        }
+    }
+
+    /** 只实现正向，未覆盖 reverse，用于验证默认行为。 */
+    static class NoReverseResolver<K, V> implements TransResolver<K, V> {
+        @Override
+        public Map<K, V> resolveAll(java.util.Collection<K> codes) {
+            return new HashMap<>();
+        }
+    }
+}

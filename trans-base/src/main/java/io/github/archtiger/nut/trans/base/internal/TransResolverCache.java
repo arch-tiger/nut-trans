@@ -1,5 +1,7 @@
-package io.github.archtiger.nut.trans.base;
+package io.github.archtiger.nut.trans.base.internal;
 
+
+import io.github.archtiger.nut.trans.base.TransResolver;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -17,7 +19,7 @@ import java.util.function.Supplier;
  * @author : LiXin
  * @date : 2026/12/12
  */
-final class TransResolverCache {
+public final class TransResolverCache {
 
     /**
      * 槽位占位对象：
@@ -42,8 +44,7 @@ final class TransResolverCache {
     /**
      * 取已注册的解析器实例；未注册时返回 null。
      */
-    static TransResolver<?, ?> get(Class<?> type) {
-        Objects.requireNonNull(type, "type must not be null");
+    public static TransResolver<?, ?> get(Class<?> type) {
         return CACHE.get(type).ref;
     }
 
@@ -52,9 +53,7 @@ final class TransResolverCache {
      * <p>
      * 已注册时不调用工厂；同一类型全进程只有一个解析器实例，工厂最多被调用一次。
      */
-    static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
-        Objects.requireNonNull(type, "type must not be null");
-        Objects.requireNonNull(factory, "factory must not be null");
+    public static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         final Holder holder = CACHE.get(type);
         // 快路径：volatile 读，已有实例直接复用
         final TransResolver<?, ?> existing = holder.ref;
