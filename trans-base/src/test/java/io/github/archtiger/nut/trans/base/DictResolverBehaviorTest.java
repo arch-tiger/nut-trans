@@ -8,7 +8,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * 字典解析器的批量解析、miss、匿名子类归一等场景测试。
+ * 字典解析器的批量解析、miss、解析器缓存等场景测试。
  */
 class DictResolverBehaviorTest {
 
@@ -31,6 +31,17 @@ class DictResolverBehaviorTest {
 
         @Override public Integer getKey() { return code; }
         @Override public String getValue() { return text; }
+    }
+
+    enum DictWithBody implements Dict<Integer, String> {
+        A {
+            @Override public Integer getKey() { return 1; }
+            @Override public String getValue() { return "甲"; }
+        },
+        B {
+            @Override public Integer getKey() { return 2; }
+            @Override public String getValue() { return "乙"; }
+        }
     }
 
     // ========== TC-DICT-014: resolveAll 批量 + 部分 miss 不出现在结果中 ==========
@@ -89,15 +100,15 @@ class DictResolverBehaviorTest {
         assertTrue(result.isEmpty());
     }
 
-    // ========== TC-DICT-020: 经 TransResolver.get 取字典解析器可正常解析 ==========
+    // ========== TC-DICT-020: 常量带专属类体的枚举经 TransResolver.get 可正常解析 ==========
 
     @Test
-    void dictWithBody_viaDictMethod_resolvesNormally() {
-        assertEquals("甲", DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveOne(1));
-        assertEquals(Integer.valueOf(1), DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).reverseResolveOne("甲"));
+    void dictWithBody_viaResolver_resolvesNormally() {
+        assertEquals("甲", DictResolverBehaviorTest.<Integer, String>resolver(DictWithBody.class).resolveOne(1));
+        assertEquals(Integer.valueOf(1), DictResolverBehaviorTest.<Integer, String>resolver(DictWithBody.class).reverseResolveOne("甲"));
 
-        final TransResolver<Integer, String> instance = DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class);
-        assertSame(instance, DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class));
+        final TransResolver<Integer, String> instance = DictResolverBehaviorTest.<Integer, String>resolver(DictWithBody.class);
+        assertSame(instance, DictResolverBehaviorTest.<Integer, String>resolver(DictWithBody.class));
     }
 
     // ========== TC-DICT-021: resolveAll 每次返回新 Map 实例 ==========
@@ -126,14 +137,14 @@ class DictResolverBehaviorTest {
         assertThrows(IllegalStateException.class,
                 () -> DictResolverBehaviorTest.<Integer, String>resolver(DuplicateKeyDict.class).resolveOne(1));
         assertThrows(IllegalStateException.class,
-                () -> TransResolver.get((Class) DuplicateKeyDict.class));
+                () -> TransResolver.get(DuplicateKeyDict.class));
     }
 
     // ========== TC-DICT-024: enum 但不实现 Dict，get 抛 IllegalStateException ==========
 
     @Test
     @SuppressWarnings({"unchecked", "rawtypes"})
-    void lookup_plainEnum_throwsUnregistered() {
+    void get_plainEnum_throwsUnregistered() {
         assertThrows(IllegalStateException.class,
                 () -> TransResolver.get((Class) PlainEnum.class));
     }

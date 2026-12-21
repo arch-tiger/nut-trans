@@ -90,14 +90,13 @@ class TransResolverTest {
     // ========== TC-DICT-013: 匿名枚举子类 get 抛 IllegalStateException ==========
 
     @Test
-    @SuppressWarnings({"unchecked", "rawtypes"})
     void get_anonymousEnumSubclass_throwsUnregistered() {
         // 传带专属类体的枚举常量的 getClass()：匿名子类本身不是 enum
         final Class<?> anonymous = DictWithBody.A.getClass();
         assertFalse(anonymous.isEnum(), "前置：匿名子类不应是 enum");
 
         assertThrows(IllegalStateException.class,
-                () -> TransResolver.get((Class) anonymous));
+                () -> TransResolver.get(anonymous.asSubclass(TransSource.class)));
     }
 
     // ========== 夹具 ==========

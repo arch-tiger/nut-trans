@@ -217,17 +217,15 @@ flowchart TD
 
 ### @Trans
 
-方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.apply`；`deep = true` 时执行 `TransKit.applyDeep`。注解只声明翻译位置与深度开关，方向与解析器仍由声明端决定。
+方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.applyDeep`：解包容器并遍历对象图，翻译其中全部 `Translatable` 对象。注解只声明翻译位置，方向与解析器仍由声明端决定。
 
 | 参数 | 类型 | 默认 | 说明 |
 |:---|:---|:---|:---|
 | `value` | `TransPosition` | `RETURN` | 翻译位置 |
-| `deep` | `boolean` | `false` | 是否深度搜索翻译 |
 
 - `RETURN`：方法正常返回后翻译返回值。
 - `PARAMETER`：方法执行前翻译每个参数。
-- `deep = false`：只翻译位置上的单个 `Translatable` 对象，不解包容器、不遍历嵌套字段；值为 null，或上层拦截器遇到未实现 `Translatable` 的值时，不调用翻译入口，零动作且不报错。
-- `deep = true`：调用 `TransKit.applyDeep`，在对象图中持续发现并翻译全部 `Translatable` 对象，根对象不必是 `Translatable`；深度遍历成本高，按需开启。
+- 位置值为 null 时零动作；根对象不必实现 `Translatable`，包装层与嵌套对象图中的 `Translatable` 都会被翻译。
 
 ```java
 @Trans
@@ -236,7 +234,7 @@ Order detail(Long id);
 @Trans(TransPosition.PARAMETER)
 void save(Order order);
 
-@Trans(value = TransPosition.PARAMETER, deep = true)
+@Trans(TransPosition.PARAMETER)
 void batchSave(SaveRequest request);
 ```
 
