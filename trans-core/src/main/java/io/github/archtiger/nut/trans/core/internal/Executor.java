@@ -12,7 +12,7 @@ import java.util.*;
  * <p>
  * 自身不做校验、不做字段索引解析——构建期由 {@link ActionCompiler} 完成。
  * 本类持有编译后的 {@code Action[]} 与该类型的 {@code FieldAccessors}，
- * 执行期仅负责段内聚键（collectSegment）与段内回填（applySegment）。
+ * 执行期只做两件事：把实例按解析器分组（{@link #group}）、按指定解析器聚键（{@link #collect}）与回填（{@link #apply}）。
  * 同一类型的执行器由本类的 {@code ClassValue} 缓存并被多个实例共享，构建结果不可变。
  *
  * @author : LiXin
@@ -41,10 +41,13 @@ public final class Executor {
 
     private final FieldAccessors accessors;
     private final Action[] actions;
+    /** 本类动作涉及的解析器，按身份去重、保持动作顺序；构建期算好，分组期只读 */
+    private final TransResolver<?, ?>[] resolvers;
 
-    private Executor(FieldAccessors accessors, Action[] actions) {
+    private Executor(FieldAccessors accessors, Action[] actions, TransResolver<?, ?>[] resolvers) {
         this.accessors = accessors;
         this.actions = actions;
+        this.resolvers = resolvers;
     }
 
     /**
@@ -55,55 +58,56 @@ public final class Executor {
     }
 
     /**
-     * 段内聚键：同类连续对象按动作主序推进——每个动作的解析器与聚合集合只取一次，
-     * 对象内层只做字段读取与集合写入。
-     *
-     * @param list  承载对象的列表
-     * @param from  段起点（含）
-     * @param to    段终点（不含）
-     * @param forward 正向聚合表：解析器 → 码值集合
-     * @param reverse 反向聚合表：解析器 → 译文集合
+     * 把实例登记到它涉及的每个解析器分组：一个实例对每个解析器只出现一次，
+     * 即使同类型有多条声明共用同一解析器。无声明的类型不进任何分组。
      */
-    public void collectSegment(List<? extends Translatable> list, int from, int to,
-                               Map<TransResolver<?, ?>, Set<Object>> forward,
-                               Map<TransResolver<?, ?>, Set<Object>> reverse) {
+    public static void group(Map<TransResolver<?, ?>, List<Translatable>> groups, Translatable instance) {
+        for (TransResolver<?, ?> resolver : get(instance.getClass()).resolvers) {
+            groups.computeIfAbsent(resolver, key -> new ArrayList<>(4)).add(instance);
+        }
+    }
+
+    /**
+     * 按指定解析器聚键：只处理该解析器的动作，按方向把非空字段值并入正/反聚合表。
+     * 解析器身份相同才处理，不用 equals；一次调用只登记当前实例，跨实例累积由调用方负责。
+     */
+    public void collect(Translatable instance, TransResolver<?, ?> resolver,
+                        Map<TransResolver<?, ?>, Set<Object>> codes,
+                        Map<TransResolver<?, ?>, Set<Object>> values) {
         for (Action action : actions) {
-            final Map<TransResolver<?, ?>, Set<Object>> table = action.forward() ? forward : reverse;
-            final TransResolver<?, ?> resolver = action.resolver();
-            final int readIndex = action.readIndex();
-            // 集合只在首个非空键出现时创建：整段无键的动作既不分配也不回撤
-            Set<Object> keys = table.get(resolver);
-            for (int i = from; i < to; i++) {
-                final Object key = accessors.get(readIndex, list.get(i));
-                if (key != null) {
-                    if (keys == null) {
-                        keys = keysOf(table, resolver);
-                    }
-                    keys.add(key);
-                }
+            if (action.resolver() != resolver) {
+                continue;
             }
+            final Object key = accessors.get(action.readIndex(), instance);
+            if (key == null) {
+                continue;
+            }
+            final Map<TransResolver<?, ?>, Set<Object>> table = action.forward() ? codes : values;
+            Set<Object> keys = table.get(resolver);
+            if (keys == null) {
+                keys = keysOf(table, resolver);
+            }
+            keys.add(key);
         }
     }
 
     /**
-     * 段内回填：同类连续对象按动作主序推进，每个动作的结果表只取一次、段内复用。
+     * 按指定解析器回填：只处理该解析器的动作，查对应方向的结果表写字段。
      */
-    public void applySegment(List<? extends Translatable> list, int from, int to, Context context) {
+    public void apply(Translatable instance, TransResolver<?, ?> resolver, Context context) {
         for (Action action : actions) {
-            action.applySegment(accessors, list, from, to, context);
+            if (action.resolver() != resolver) {
+                continue;
+            }
+            action.apply(accessors, instance, context);
         }
     }
 
     /**
-     * 取解析器对应的聚合集合，缺省时新建；不用 computeIfAbsent，IdentityHashMap 未覆写它，默认实现会多一次探测。
+     * 取解析器对应的聚合集合，缺省时新建。
      */
     private static Set<Object> keysOf(Map<TransResolver<?, ?>, Set<Object>> table, TransResolver<?, ?> resolver) {
-        Set<Object> keys = table.get(resolver);
-        if (keys == null) {
-            keys = new HashSet<>(4);
-            table.put(resolver, keys);
-        }
-        return keys;
+        return table.computeIfAbsent(resolver, k -> new HashSet<>(4));
     }
 
     private static Executor build(Class<? extends Translatable> type) {
@@ -118,6 +122,26 @@ public final class Executor {
         }
         final FieldAccessors accessors = holder.get();
         final Action[] actions = ActionCompiler.compile(type, accessors, TransRegistry.get(type).values());
-        return new Executor(accessors, actions);
+        return new Executor(accessors, actions, distinctResolvers(actions));
+    }
+
+    /**
+     * 从动作序列提取解析器身份去重列表：同一解析器可对应多条声明（不同方向或不同字段），只保留一份。
+     */
+    private static TransResolver<?, ?>[] distinctResolvers(Action[] actions) {
+        final List<TransResolver<?, ?>> resolvers = new ArrayList<>(actions.length);
+        for (Action action : actions) {
+            boolean seen = false;
+            for (TransResolver<?, ?> resolver : resolvers) {
+                if (resolver == action.resolver()) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) {
+                resolvers.add(action.resolver());
+            }
+        }
+        return resolvers.toArray(new TransResolver<?, ?>[0]);
     }
 }

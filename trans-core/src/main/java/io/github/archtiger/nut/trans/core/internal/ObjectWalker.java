@@ -1,18 +1,22 @@
 package io.github.archtiger.nut.trans.core.internal;
 
-import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.base.Translatable;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * 对象图遍历器：在运行时实例对象图中按 DFS 找出全部 {@link Translatable} 对象并返回列表，不执行翻译。
+ * 对象图遍历器：唯一入口 {@link #apply(Object)} 输入根对象，返回发现的 {@link Translatable} 列表。
+ * <p>
+ * 在运行时实例对象图中按 DFS 找出全部 {@link Translatable} 对象，按发现顺序去重后装入列表；
+ * 不分组、不执行翻译、不聚键，分组与执行由调用方负责。
  * <p>
  * 节点元数据（分发类别、是否可翻译、字段穿透计划）由 {@link NodeClassifier} 预先构建并按类缓存；
- * 本类只负责遍历、去重、收集三个动作。
+ * 本类只负责对象发现这一件事。
  * <p>
  * 容器（数组、Iterable、Map 值、Optional）逐层解包；容器自身若实现 {@link Translatable} 时先收集自身再解包，
  * 其内部字段不参与下钻。每次遍历中同一对象与同一容器只处理一次；递归深度超过 {@link #MAX_DEPTH} 时快速失败。
@@ -37,7 +41,7 @@ public final class ObjectWalker {
     }
 
     /**
-     * 从根实例出发收集 Translatable 对象并返回，根实例本身是容器时先解包。
+     * 从根实例出发按 DFS 收集 Translatable 对象并返回，根实例本身是容器时先解包。
      * 按 DFS 先序去重，同一实例只出现一次；列表按发现顺序排列。
      *
      * @param root 遍历起点，非 null
@@ -55,7 +59,11 @@ public final class ObjectWalker {
      */
     private static final class Traversal {
 
+        /**
+         * 按 DFS 发现顺序累积，同一实例只出现一次。
+         */
         private final List<Translatable> found = new ArrayList<>();
+
         /**
          * 对象与容器共用的身份去重表，值为占位常量：不按 equals，成环与共享容器都靠它剪枝。
          * 初始容量 16：小图一次分配即可覆盖，避免中等图（十余节点起）反复扩容重哈希。
@@ -103,7 +111,7 @@ public final class ObjectWalker {
                         visit(element, depth + 1);
                     }
                 }
-                case NodeClassifier.OPTIONAL -> ((java.util.Optional<?>) value).ifPresent(
+                case NodeClassifier.OPTIONAL -> ((Optional<?>) value).ifPresent(
                         element -> visit(element, depth + 1));
                 case NodeClassifier.OBJECT -> walk(value, node, depth);
                 default -> {
@@ -116,7 +124,7 @@ public final class ObjectWalker {
          * 非容器对象的 DFS 主循环：可翻译的先收集再下钻；无出边且不可翻译的直接丢弃。
          */
         private void walk(Object instance, NodeClassifier.Node node, int depth) {
-            final int[] edges = node.edges();
+            final Field[] edges = node.edges();
             if (node.translatable()) {
                 if (visited.put(instance, PRESENT) != null) {
                     return;
@@ -129,9 +137,20 @@ public final class ObjectWalker {
                 return;
             }
 
-            final FieldAccessors accessors = node.accessors();
-            for (int index : edges) {
-                visit(accessors.get(index, instance), depth + 1);
+            for (Field field : edges) {
+                visit(read(field, instance), depth + 1);
+            }
+        }
+
+        /**
+         * 读字段值；字段访问由 ReflectUtil 收集时尝试开放，失败即对象图异常，快速抛出。
+         */
+        private static Object read(Field field, Object instance) {
+            try {
+                return field.get(instance);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(
+                        "Field " + field.getName() + " not readable in " + instance.getClass().getName(), e);
             }
         }
 

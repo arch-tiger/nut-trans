@@ -6,7 +6,6 @@ import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.core.TransMeta;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -15,8 +14,8 @@ import java.util.Objects;
  * <p>
  * 索引由 {@link Executor} 构建期解析为 int 以加速读写：读恒用 getter 索引、写恒用 setter 索引，
  * 各按 bytebean 的 get/set 场景负责，不混用。方向、解析器与写字段名在构建期从 {@link TransMeta} 展开为本地字段，
- * 回填与收集逐动作只读字段，不再回溯元数据或解析声明。
- * 只消费上下文：FORWARD 读 origin 查正向快照写 target，REVERSE 读 target 查反向快照写 origin。
+ * 执行期只读字段，不再回溯元数据或解析声明。
+ * 只消费上下文：FORWARD 读 origin 查正向表写 target，REVERSE 读 target 查反向表写 origin。
  * 待解析键由执行器收集、批量解析在创建上下文之前完成，本类不生产上下文；不反射、不查注册表，仅包内可见。
  *
  * @author : LiXin
@@ -70,29 +69,25 @@ final class Action {
     }
 
     /**
-     * 段内回填：结果表按动作取一次后逐对象复用，对象循环里只剩字段读写与一次表查找。
-     * 该方向没有已解析表时整段零动作；输入为 null 或未命中时不写，保留字段原值。
+     * 单实例回填：查该方向的结果表，命中才写；该方向没有已解析表时零动作。
+     * 输入为 null 或未命中时不写，保留字段原值。
      *
      * @throws IllegalStateException 字段写入失败，异常信息带字段名
      */
-    void applySegment(FieldAccessors accessors, List<? extends Translatable> list, int from, int to,
-                      Context context) {
+    void apply(FieldAccessors accessors, Translatable instance, Context context) {
         final Map<Object, Object> table = forward
                 ? context.forwardTable(resolver)
                 : context.reverseTable(resolver);
         if (table == null) {
             return;
         }
-        for (int i = from; i < to; i++) {
-            final Translatable instance = list.get(i);
-            final Object input = accessors.get(readIndex, instance);
-            if (input == null) {
-                continue;
-            }
-            final Object result = table.get(input);
-            if (result != null) {
-                write(accessors, instance, result);
-            }
+        final Object input = accessors.get(readIndex, instance);
+        if (input == null) {
+            return;
+        }
+        final Object result = table.get(input);
+        if (result != null) {
+            write(accessors, instance, result);
         }
     }
 
