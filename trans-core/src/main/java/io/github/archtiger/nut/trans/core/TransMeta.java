@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.core;
 
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
+import cn.hutool.core.util.ClassUtil;
 import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.TransResolver;
@@ -52,8 +53,15 @@ public record TransMeta<K, V>(
             TransResolver<K, V> resolver,
             TransPolicy policy
     ) {
+        final Class<?> declaringClass = ClassUtil.loadClass(
+                LambdaUtil.resolve(origin).getImplClass());
         final String originName = LambdaUtil.getFieldName(origin);
         final String targetName = LambdaUtil.getFieldName(target);
+        // 与注解版保持一致：码值字段与目标字段必须在同一个类中，父类同名字段不算
+        if (notDeclaredIn(declaringClass, targetName)) {
+            throw new IllegalArgumentException("Target field " + targetName
+                    + " not declared in " + declaringClass.getName());
+        }
         return new TransMeta<>(originName, targetName, resolver, policy);
     }
 
@@ -74,7 +82,7 @@ public record TransMeta<K, V>(
                     TransBinding.class.getName() + " field " + origin.getName()
                             + " in " + origin.getDeclaringClass().getName() + " must not be static");
         }
-        if (!declaredIn(origin.getDeclaringClass(), binding.into())) {
+        if (notDeclaredIn(origin.getDeclaringClass(), binding.into())) {
             throw new IllegalArgumentException("Target field " + binding.into()
                     + " not declared in " + origin.getDeclaringClass().getName());
         }
@@ -82,18 +90,18 @@ public record TransMeta<K, V>(
     }
 
     /**
-     * 目标字段是否由本类声明；父类同名字段不算，规则要求码值与目标字段在同一个类中。
+     * 目标字段是否未由本类声明；父类同名字段不算，规则要求码值与目标字段在同一个类中。
      */
-    private static boolean declaredIn(Class<?> type, String fieldName) {
+    private static boolean notDeclaredIn(Class<?> type, String fieldName) {
         if (fieldName == null || fieldName.isEmpty()) {
-            return false;
+            return true;
         }
         for (Field field : type.getDeclaredFields()) {
             if (field.getName().equals(fieldName)) {
-                return true;
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
 }
