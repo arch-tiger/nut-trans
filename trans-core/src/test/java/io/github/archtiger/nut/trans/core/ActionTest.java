@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 单对象回填的回归用例：空字段、未命中与写入异常。
  */
-class TransActionTest {
+class ActionTest {
 
     public static class FwdHit implements Translatable {
         Integer code = 1;
@@ -49,6 +49,22 @@ class TransActionTest {
     public static class TypeMismatch implements Translatable {
         Integer code = 1;
         Long number;
+    }
+
+    // TC-EXEC-043: REVERSE 的 target 只需可读，final 字段不应被要求可写
+    public static class RevFinalTarget implements Translatable {
+        Integer code = 5;
+        final String text = "已支付";
+    }
+
+    // TC-EXEC-044: 子类 final 字段遮蔽父类同名字段，REVERSE 读子类槽、写另一个码值字段
+    public static class ShadowParent implements Translatable {
+        Integer code;
+        String text = "父类值";
+    }
+
+    public static class ShadowChild extends ShadowParent {
+        final String text = "子类值";
     }
 
     @Test
@@ -127,5 +143,30 @@ class TransActionTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new TypeMismatch()));
         assertTrue(e.getMessage().contains("number"), e.getMessage());
+    }
+
+    // TC-EXEC-043: REVERSE 的 target 为 final 仍可读
+    @Test
+    void reverseFinalTarget_readsViaGetter() {
+        TransRegistry.register(RevFinalTarget.class, List.of(new TransMeta<Integer, String>("code", "text",
+                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE)));
+
+        final RevFinalTarget bean = new RevFinalTarget();
+        TransKit.apply(bean);
+
+        assertEquals(1, bean.code);
+    }
+
+    // TC-EXEC-044: 父子同名字段遮蔽，REVERSE 读子类 final 槽、写码值字段
+    @Test
+    void reverseShadowedTarget_readsSubclassSlot() {
+        TransRegistry.register(ShadowChild.class, List.of(new TransMeta<Integer, String>("code", "text",
+                new TestResolvers.Counting(Map.of(), Map.of("子类值", 42, "父类值", 99)), TransPolicy.REVERSE)));
+
+        final ShadowChild bean = new ShadowChild();
+        TransKit.apply(bean);
+
+        assertEquals(42, bean.code, "应读子类 final 字段的值，而非父类同名字段");
+        assertEquals("父类值", ((ShadowParent) bean).text, "父类字段不被读取也不被写入");
     }
 }

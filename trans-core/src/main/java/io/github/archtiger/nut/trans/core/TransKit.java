@@ -1,8 +1,8 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.TransContext;
-import io.github.archtiger.nut.trans.core.internal.TransExecutor;
-import io.github.archtiger.nut.trans.core.internal.TransObjectWalker;
+import io.github.archtiger.nut.trans.core.internal.Context;
+import io.github.archtiger.nut.trans.core.internal.Executor;
+import io.github.archtiger.nut.trans.core.internal.ObjectWalker;
 import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
@@ -10,19 +10,26 @@ import io.github.archtiger.nut.trans.base.Translatable;
 import java.util.*;
 
 /**
- * 翻译门面：暴露 {@link #apply(Translatable)}、{@link #applyAll(List)}、{@link #applyDeep(Object)} 三个入口，
+ * 翻译门面：暴露 {@link #apply(Translatable)}、{@link #applyAll(Collection)}、{@link #applyDeep(Object)} 三个入口，
  * 在一次任务内创建上下文并向下传递，自身不持有缓存、不执行字段读写。
  * <p>
  * 执行方向由声明端（TransMeta / TransBinding）指定。单对象入口包装为单元素列表后统一走批量路径；
  * 批量路径依次做三件事：按同类连续段聚键 → 创建上下文（按方向批量解析并锁定结果）→ 按段回填。
- * {@link #applyDeep(Object)} 先由 {@link TransObjectWalker} 收集对象图，再走同一条批量路径。
- * 批量入口命名为 {@link #applyAll(List)} 而非重载，
+ * {@link #applyDeep(Object)} 先由 {@link ObjectWalker} 收集对象图，再走同一条批量路径。
+ * 批量入口命名为 {@link #applyAll(Collection)} 而非重载，
  * 因为同时实现 {@link Translatable} 与 {@code List<? extends Translatable>} 的类型会让两个重载无法区分。
  *
  * @author : LiXin
  * @date : 2026-12-11
  */
 public final class TransKit {
+
+    /**
+     * 解析结果为 null 时的方向专属空表：两方向必须是不同实例，否则同 Map 检查会把「两个方向都没解析结果」
+     * 误判为共用；空表不可变，跨任务共享无副作用。
+     */
+    private static final Map<Object, Object> EMPTY_FORWARD = Collections.unmodifiableMap(new HashMap<>());
+    private static final Map<Object, Object> EMPTY_REVERSE = Collections.unmodifiableMap(new HashMap<>());
 
     private TransKit() {
     }
@@ -39,12 +46,12 @@ public final class TransKit {
         if (root == null) {
             return;
         }
-        applyAll(TransObjectWalker.apply(root));
+        applyAll(ObjectWalker.apply(root));
     }
 
     /**
      * 翻译当前对象，不解包容器，也不遍历嵌套字段；null 时零动作。
-     * 包装为单元素列表后委托 {@link #applyAll(List)}，与批量路径共用同一执行流程。
+     * 包装为单元素集合后委托 {@link #applyAll(Collection)}，与批量路径共用同一执行流程。
      *
      * @param instance 待翻译对象，null 时零动作
      * @throws IllegalStateException         字段不可读、不可写或声明非法
@@ -70,70 +77,52 @@ public final class TransKit {
         if (instances == null || instances.isEmpty()) {
             return;
         }
+        final List<? extends Translatable> list = asList(instances);
         final Map<TransResolver<?, ?>, Set<Object>> codes = new IdentityHashMap<>(2);
         final Map<TransResolver<?, ?>, Set<Object>> values = new IdentityHashMap<>(2);
-        collect(instances, codes, values);
+        collect(list, codes, values);
 
-        final TransContext context = createContext(codes, values);
+        final Context context = createContext(codes, values);
         if (context == null) {
             return;
         }
         try (context) {
-            backfill(instances, context);
+            backfill(list, context);
         }
     }
 
     /**
-     * 逐段聚键：把集合切成同类连续非空对象段，每段由执行器按动作主序并入两组聚合表。
-     * 切段只取下标、不复制元素：随机访问列表直接切片，其余集合先转 {@code ArrayList} 一次；null 作段边界跳过。
+     * 逐段聚键：把已快照的列表切成同类连续非空对象段，每段由执行器按动作主序并入两组聚合表。
+     * 切段只取下标、不复制元素；null 作段边界跳过。
      */
-    private static void collect(Collection<? extends Translatable> instances,
+    private static void collect(List<? extends Translatable> list,
                                 Map<TransResolver<?, ?>, Set<Object>> forward,
                                 Map<TransResolver<?, ?>, Set<Object>> reverse) {
-        if (instances.size() == 1) {
-            for (Translatable instance : instances) {
-                if (instance != null) {
-                    TransExecutor.collectKeys(instance, forward, reverse);
-                }
-            }
-            return;
-        }
-        final List<? extends Translatable> list = asList(instances);
-        final int size = list.size();
-        int start = 0;
-        while (start < size) {
-            final Translatable first = list.get(start);
-            if (first == null) {
-                start++;
-                continue;
-            }
-            final Class<? extends Translatable> type = first.getClass();
-            int end = start + 1;
-            while (end < size) {
-                final Translatable next = list.get(end);
-                if (next == null || next.getClass() != type) {
-                    break;
-                }
-                end++;
-            }
-            TransExecutor.get(type).collectSegment(list, start, end, forward, reverse);
-            start = end;
-        }
+        forEachSegment(list, (type, start, end) ->
+                Executor.get(type).collectSegment(list, start, end, forward, reverse));
     }
 
     /**
      * 逐段回填：上下文已解析完成，只按段查表写字段。
      */
-    private static void backfill(Collection<? extends Translatable> instances, TransContext context) {
-        if (instances.size() == 1) {
-            for (Translatable instance : instances) {
-                if (instance != null) {
-                    TransExecutor.get(instance.getClass()).apply(instance, context);
-                }
-            }
-            return;
-        }
-        final List<? extends Translatable> list = asList(instances);
+    private static void backfill(List<? extends Translatable> list, Context context) {
+        forEachSegment(list, (type, start, end) ->
+                Executor.get(type).applySegment(list, start, end, context));
+    }
+
+    /**
+     * 切段回调：同类连续非空对象段，只取下标不复制。
+     */
+    @FunctionalInterface
+    private interface SegmentHandler {
+        void handle(Class<? extends Translatable> type, int start, int end);
+    }
+
+    /**
+     * 遍历列表，按运行时类切成同类连续非空段，对每段回调 handler(type, start, end)。
+     * null 元素既不进段也不触发回调，自然成为段边界。
+     */
+    private static void forEachSegment(List<? extends Translatable> list, SegmentHandler handler) {
         final int size = list.size();
         int start = 0;
         while (start < size) {
@@ -151,29 +140,30 @@ public final class TransKit {
                 }
                 end++;
             }
-            TransExecutor.get(type).applySegment(list, start, end, context);
+            handler.handle(type, start, end);
             start = end;
         }
     }
 
     /**
-     * 随机访问列表直接切片，其余集合复制成 {@code ArrayList} 以支持下标与区间。
+     * 入口快照一次：随机访问列表直接返回，其余集合复制成 {@code ArrayList} 以支持下标与区间；
+     * 聚键与回填共用同一份快照。
      */
     private static List<? extends Translatable> asList(Collection<? extends Translatable> instances) {
-        if (instances instanceof RandomAccess) {
-            return (List<? extends Translatable>) instances;
+        if (instances instanceof List<? extends Translatable> list && instances instanceof RandomAccess) {
+            return list;
         }
         return new ArrayList<>(instances);
     }
 
     /**
      * 为一次批量任务创建上下文：按方向对每个 resolver 各做一次批量解析，正/反结果建表后交给
-     * {@link TransContext}；上下文返回后即只读。
+     * {@link Context}；上下文返回后即只读。
      *
      * @return 上下文；全程没有收集到任何待解析键时返回 null，调用方直接结束（无键可解析，回填必然全部跳过）
      * @throws UnsupportedOperationException REVERSE 策略下 resolver 未实现反向解析
      */
-    private static TransContext createContext(Map<TransResolver<?, ?>, Set<Object>> codes,
+    private static Context createContext(Map<TransResolver<?, ?>, Set<Object>> codes,
                                               Map<TransResolver<?, ?>, Set<Object>> values) {
         if (codes.isEmpty() && values.isEmpty()) {
             return null;
@@ -186,13 +176,13 @@ public final class TransKit {
         values.forEach((resolver, keys)
                 -> reverse.put(resolver, resolve(resolver, keys, false)));
         forward.forEach((resolver, table) -> {
-            if (table == reverse.get(resolver) && !table.isEmpty()) {
+            if (table == reverse.get(resolver)) {
                 throw new IllegalStateException("Resolver " + resolver.getClass().getName()
                         + " returns the same Map for resolveAll and reverseResolveAll");
             }
         });
 
-        return TransContext.of(forward, reverse);
+        return Context.of(forward, reverse);
     }
 
     /**
@@ -206,6 +196,6 @@ public final class TransKit {
         final Map resolved = forwardDirection
                 ? ((TransResolver) resolver).resolveAll(keys)
                 : ((TransResolver) resolver).reverseResolveAll(keys);
-        return resolved == null ? Map.of() : resolved;
+        return resolved == null ? (forwardDirection ? EMPTY_FORWARD : EMPTY_REVERSE) : resolved;
     }
 }

@@ -28,9 +28,9 @@ import java.util.Set;
  * @author : LiXin
  * @date : 2026/12/20
  */
-public final class TransBindingScanner {
+public final class BindingScanner {
 
-    private TransBindingScanner() {
+    private BindingScanner() {
     }
 
     /**

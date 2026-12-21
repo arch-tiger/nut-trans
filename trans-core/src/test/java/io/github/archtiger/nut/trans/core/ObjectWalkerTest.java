@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.TransObjectWalker;
+import io.github.archtiger.nut.trans.core.internal.ObjectWalker;
 import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 对象图深度遍历的回归用例。
  */
-class TransObjectWalkerTest {
+class ObjectWalkerTest {
 
     public static class Item implements Translatable {
         Integer code = 1;
@@ -238,7 +238,7 @@ class TransObjectWalkerTest {
 
     @Test
     void inertLeafObject_nothingCollected() {
-        assertEquals(List.of(), TransObjectWalker.apply(new ScalarOnly()),
+        assertEquals(List.of(), ObjectWalker.apply(new ScalarOnly()),
                 "不可翻译且无出边的对象零收集");
     }
 }

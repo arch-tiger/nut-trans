@@ -165,8 +165,8 @@ TransMeta.of(Order::getStatusText, Order::getCode, resolver, TransPolicy.REVERSE
 
 ```java
 // 注册翻译声明
-TransRegistry.register(Order.class, TransMeta.of(
-    Order::getUserId, Order::getUserName, resolver
+TransRegistry.register(Order.class, List.of(
+    TransMeta.of(Order::getUserId, Order::getUserName, resolver)
 ));
 
 // 查询（返回不可变视图）

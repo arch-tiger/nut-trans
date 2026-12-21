@@ -15,12 +15,12 @@ import java.util.Map;
  * @author : LiXin
  * @date : 2026/12/19
  */
-public final class TransContext implements AutoCloseable {
+public final class Context implements AutoCloseable {
 
     private final Map<TransResolver<?, ?>, Map<Object, Object>> forward;
     private final Map<TransResolver<?, ?>, Map<Object, Object>> reverse;
 
-    private TransContext(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
+    private Context(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
                          Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
         this.forward = forward;
         this.reverse = reverse;
@@ -36,9 +36,9 @@ public final class TransContext implements AutoCloseable {
      * @param forward 正向解析结果表：解析器 → 码值 → 译文
      * @param reverse 反向解析结果表：解析器 → 译文 → 码值
      */
-    public static TransContext of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
+    public static Context of(Map<TransResolver<?, ?>, Map<Object, Object>> forward,
                                   Map<TransResolver<?, ?>, Map<Object, Object>> reverse) {
-        return new TransContext(forward, reverse);
+        return new Context(forward, reverse);
     }
 
 

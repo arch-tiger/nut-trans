@@ -14,20 +14,20 @@ TransKit.applyAll(collection)
 │  │  └─ 每个动作取一次解析器与聚合集合，逐对象读字段后并入 Map<resolver, Set<键>>
 │  ├─ 阶段2 createContext 解析并建表                        ← 一次任务一个上下文，返回即密封
 │  │  ├─ 每个解析器正向一次 resolveAll、反向一次 reverseResolveAll
-│  │  └─ TransContext.of(forward, reverse) 只装载：不解析、不拷贝（lookup 私有）
+│  │  └─ Context.of(forward, reverse) 只装载：不解析、不拷贝（lookup 私有）
 │  └─ 阶段3 只读回填：同样切段，段内按动作主序
-│     └─ TransAction.applySegment(accessors, segment, context)
+│     └─ Action.applySegment(accessors, segment, context)
 │        ├─ 每动作取一次结果表（forwardTable / reverseTable），段内复用
 │        ├─ FORWARD：逐对象读 origin → 表取值 → 写 target
 │        └─ REVERSE：逐对象读 target → 表取值 → 写 origin
 
-首次遍历到某类型时 TransExecutor.get(type) 触发 build(type)，聚键与回填共用这份计划：
-├─ 该类未手动注册时 TransBindingScanner.scan(type)：收集 @TransBinding 成列表后一次注册
+首次遍历到某类型时 Executor.get(type) 触发 build(type)，聚键与回填共用这份计划：
+├─ 该类未手动注册时 BindingScanner.scan(type)：收集 @TransBinding 成列表后一次注册
 ├─ TransRegistry.get(type)
-└─ FieldAccessors 解析 origin / target 字段索引，构建 TransAction 数组并缓存
+└─ FieldAccessors 解析读/写索引：读恒取 getter 索引、写恒取 setter 索引，构建 Action 数组并缓存
 
 TransKit.applyDeep(root)
-└─ TransObjectWalker.apply(root)            ← 只收集，不聚键
+└─ ObjectWalker.apply(root)            ← 只收集，不聚键
    └─ visit / walk 递归遍历运行时对象图
       ├─ 遇到 Translatable：加入返回列表，不执行翻译
       └─ 按节点元数据 NODES 读取实例字段，继续 visit
@@ -37,12 +37,12 @@ TransKit.applyDeep(root)
 | 组件 | 执行职责 |
 | :--- | :--- |
 | `TransKit` | 对外只暴露 `apply` / `applyAll` / `applyDeep` 三个入口：判空、单对象包装、创建上下文并向下传递，内部按同类连续段推进聚键与回填（按下标切片，不复制元素；单元素特判），不持有缓存 |
-| `TransContext` | 按解析器分组的正/反两张解析结果表；由 `TransKit.createContext` 解析后装载，`of` 不解析、不拷贝，返回即密封；只在类型上依赖解析器作命名空间；位于不导出的 `internal` 包，外部不可见 |
-| `TransObjectWalker` | 解包容器（同一容器只解包一次，容器自身实现 `Translatable` 时一并收集）、遍历实例字段、去重，返回 `Translatable` 列表并可逐个回调调用方，不执行翻译 |
-| `TransExecutor` | 按运行时类型缓存一组 `TransAction`，收集阶段按方向产出待解析键（不接触上下文），回填阶段执行动作 |
-| `TransAction` | 只做查表回填：FORWARD 查正向表写 target，REVERSE 查反向表写 origin；不收集、不登记 |
+| `Context` | 按解析器分组的正/反两张解析结果表；由 `TransKit.createContext` 解析后装载，`of` 不解析、不拷贝，返回即密封；只在类型上依赖解析器作命名空间；位于不导出的 `internal` 包，外部不可见 |
+| `ObjectWalker` | 解包容器（同一容器只解包一次，容器自身实现 `Translatable` 时一并收集）、遍历实例字段、去重，返回 `Translatable` 列表并可逐个回调调用方，不执行翻译 |
+| `Executor` | 按运行时类型缓存一组 `Action`，收集阶段按方向产出待解析键（不接触上下文），回填阶段执行动作 |
+| `Action` | 只做查表回填：读恒用 getter 索引、写恒用 setter 索引（各按 bytebean 的 get/set 场景负责，不混用）；FORWARD 读 origin 查正向表写 target，REVERSE 读 target 查反向表写 origin；不收集、不登记 |
 | `TransRegistry` | 类级注册：一次注册完整声明列表并锁定，列表内重复或同类二次注册即抛；`get` 返回锁定的不可变 Map |
-| `TransBindingScanner` | 类未手动注册时，首次构建收集注解声明成列表后一次注册；沿继承链、同名字段取子类声明 |
+| `BindingScanner` | 类未手动注册时，首次构建收集注解声明成列表后一次注册；沿继承链、同名字段取子类声明 |
 | `TransMeta` | 提供字段名、解析器实例和 `FORWARD` / `REVERSE` 策略 |
 
 ## 2. 总体流程
@@ -59,13 +59,13 @@ flowchart TD
     Kit -->|"applyAll(collection)"| L0{"集合 == null 或空?"}
     L0 -->|"是"| End0
     L0 -->|"否"| Collect["阶段1：executor.collectSegment(段, forward, reverse)<br/>复用执行计划、跳过 null<br/>FORWARD 读 origin、REVERSE 读 target，直接并入聚合表"]
-    Collect --> Load["阶段2：TransKit.createContext<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>TransContext.of(forward, reverse) 只装载<br/>返回即密封，只读"]
+    Collect --> Load["阶段2：TransKit.createContext<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>Context.of(forward, reverse) 只装载<br/>返回即密封，只读"]
     Load --> Backfill["阶段3：只读回填<br/>切同类连续段，段内按动作主序；每动作取一次结果表"]
     Backfill --> LEnd(["apply 返回"])
 
     Kit -->|"applyDeep(root)"| D0{"root == null?"}
     D0 -->|"是"| End0
-    D0 -->|"否"| DApply["TransObjectWalker.apply(root) 返回列表<br/>再按同类连续段聚键"]
+    D0 -->|"否"| DApply["ObjectWalker.apply(root) 返回列表<br/>再按同类连续段聚键"]
     DApply --> Visit["visit(root, 0)<br/>depth > 1000 抛 IllegalStateException"]
 
     Visit --> VNull{"value == null?"}
@@ -108,7 +108,7 @@ flowchart TD
 
 ## 3. 节点元数据
 
-`TransObjectWalker.NODES` 是 `ClassValue<Node>`，键为对象的运行时类。首次处理某个类时构建元数据：
+`ObjectWalker.NODES` 是 `ClassValue<Node>`，键为对象的运行时类。首次处理某个类时构建元数据：
 
 1. 数组类型的元素沿维度下钻到叶子；不可承载（`isOpaque`）时直接记为标量类别。
 2. `Map` / `Iterable` / `Optional` 按接口可赋值性记为对应容器类别。
@@ -124,10 +124,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Get["TransExecutor.get(type)"] --> Cache{"CACHE 已有该类型?"}
+    Get["Executor.get(type)"] --> Cache{"CACHE 已有该类型?"}
     Cache -->|"是"| ReturnExecutor["返回缓存的执行器"]
     Cache -->|"否"| Build["build(type)"]
-    Build --> Scan["TransBindingScanner.scan(type)"]
+    Build --> Scan["BindingScanner.scan(type)"]
     Scan --> Metas["TransRegistry.get(type)"]
     Metas --> Empty{"metas.isEmpty()?"}
     Empty -->|"是"| EmptyExecutor["accessors = null<br/>actions = 空数组"]
@@ -135,67 +135,67 @@ flowchart TD
     Accessors --> HolderEmpty{"holder.isEmpty()?"}
     HolderEmpty -->|"是"| Fail1["抛出 IllegalStateException"]
     HolderEmpty -->|"否"| Each["遍历 metas.values()"]
-    Each --> Origin["getterIndexOfName(originName)"]
-    Origin --> OriginCheck{"originIndex < 0?"}
-    OriginCheck -->|"是"| Fail2["抛出 IllegalStateException"]
-    OriginCheck -->|"否"| Target["setterIndexOfName(targetName)"]
-    Target --> TargetCheck{"targetIndex < 0?"}
-    TargetCheck -->|"是"| Fail3["抛出 IllegalStateException"]
-    TargetCheck -->|"否"| Same{"originIndex == targetIndex?"}
+    Each --> Direction["按策略定读字段与写字段<br/>FORWARD 读 origin 写 target、REVERSE 读 target 写 origin"]
+    Direction --> ReadIdx["读索引 = getterIndexOfName(读字段)"]
+    ReadIdx --> ReadCheck{"readIndex < 0?"}
+    ReadCheck -->|"是"| Fail2["抛出 IllegalStateException<br/>读字段不可读"]
+    ReadCheck -->|"否"| WriteIdx["写索引 = setterIndexOfName(写字段)"]
+    WriteIdx --> WriteCheck{"writeIndex < 0?"}
+    WriteCheck -->|"是"| Fail3["抛出 IllegalStateException<br/>写字段不可写"]
+    WriteCheck -->|"否"| Same{"readIndex == writeIndex?"}
     Same -->|"是"| Fail4["抛出 IllegalStateException<br/>origin 与 target 是同一字段"]
-    Same -->|"否"| Write["确定写索引<br/>FORWARD 取 targetIndex、REVERSE 取 origin 的 setter 索引<br/>REVERSE 时该索引不可写即抛异常"]
-    Write --> Unique{"写索引已登记?"}
+    Same -->|"否"| Unique{"写索引已登记?"}
     Unique -->|"是"| Fail5["抛出 IllegalStateException<br/>同一字段被多条声明写入"]
-    Unique -->|"否"| Read["登记读索引<br/>FORWARD 读 originIndex、REVERSE 读 targetIndex"]
-    Read --> Action["创建 TransAction<br/>originIndex + targetIndex + meta"]
+    Unique -->|"否"| Register["登记读索引 reads.put(readIndex, 读字段名)"]
+    Register --> Action["创建 Action<br/>readIndex + writeIndex + meta"]
     Action --> More{"还有 meta?"}
     More -->|"是"| Each
     More -->|"否"| Cross{"写索引与另一条声明的读索引重合?"}
     Cross -->|"是"| Fail6["抛出 IllegalStateException<br/>写入字段被另一条声明读取，结果依赖动作顺序"]
-    Cross -->|"否"| NewExecutor["创建 TransExecutor"]
+    Cross -->|"否"| NewExecutor["创建 Executor"]
     EmptyExecutor --> Cached["写入 ClassValue 并返回"]
     NewExecutor --> Cached
 ```
 
-`TransExecutor.CACHE` 按 `Translatable` 的实际类型缓存执行器。没有元数据的类型也会得到空动作执行器，调用时只进行一次空循环。
+`Executor.CACHE` 按 `Translatable` 的实际类型缓存执行器。没有元数据的类型也会得到空动作执行器，调用时只进行一次空循环。
 
-动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列。构建期校验全部集中在此、执行期不重复判断：origin 与 target 不得是同一字段；写入索引（FORWARD 的 target、REVERSE 的 origin）不得重复，且不得与另一条声明的读取索引（FORWARD 的 origin、REVERSE 的 target）重合；REVERSE 的 origin 必须可写。违反任一项均抛 `IllegalStateException`。执行器及其动作数组构建后不再读取注册表；缓存不失效，因此某类型首次构建后新增的 `TransMeta` 不会进入已有执行器。
+动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列。读索引恒取读字段的 getter 索引、写索引恒取写字段的 setter 索引，各自只按 bytebean 的 get/set 场景负责，不混用；索引为 -1 即该场景不可用，直接据此判不可读/不可写，不另加校验层。构建期校验全部集中在此、执行期不重复判断：读字段与写字段不得是同一槽位；写索引不得重复，也不得与另一条声明的读索引重合；写字段必须可写。违反任一项均抛 `IllegalStateException`。执行器及其动作数组构建后不再读取注册表；缓存不失效，因此某类型首次构建后新增的 `TransMeta` 不会进入已有执行器。
 
 ## 5. 单个翻译动作
 
-收集由执行器的 `collectSegment` 在段内按动作主序把待解析键直接并入聚合表，`TransKit.createContext` 对每个解析器各批量解析一次后由 `TransContext.of(forward, reverse)` 装载，`TransAction` 只做查表写入。聚键不接触上下文，生产方与消费方只通过上下文传递信息。
+收集由执行器的 `collectSegment` 在段内按动作主序把待解析键直接并入聚合表，`TransKit.createContext` 对每个解析器各批量解析一次后由 `Context.of(forward, reverse)` 装载，`Action` 只做查表写入。聚键不接触上下文，生产方与消费方只通过上下文传递信息。
 
 ```mermaid
 flowchart TD
     Collect["executor.collectSegment(段, forward, reverse)"] --> Inst["同类连续对象成段，段内跳过 null 元素"]
     Inst --> Each["按类型取执行计划，遍历全部动作"]
     Each --> Policy{"action.forward()"}
-    Policy -->|"是"| CRead["按 originIndex 读码值"]
-    Policy -->|"否"| TRead0["按 targetIndex 读译文"]
+    Policy -->|"是"| CRead["按 readIndex 读码值（FORWARD 读 origin）"]
+    Policy -->|"否"| TRead0["按 readIndex 读译文（REVERSE 读 target）"]
     CRead --> CNull{"code == null?"}
     TRead0 --> VNull{"value == null?"}
     CNull -->|"是"| CSkip["跳过登记"]
     VNull -->|"是"| CSkip
     CNull -->|"否"| Register["并入 Map&lt;resolver, Set&lt;code&gt;&gt;"]
     VNull -->|"否"| RegisterRev["并入 Map&lt;resolver, Set&lt;value&gt;&gt;"]
-    Register --> Load["TransKit.createContext 对每个 resolver 分方向批量解析<br/>再交 TransContext.of(forward, reverse) 装载"]
+    Register --> Load["TransKit.createContext 对每个 resolver 分方向批量解析<br/>再交 Context.of(forward, reverse) 装载"]
     RegisterRev --> Load
 
-    Apply["TransAction.applySegment(accessors, 段, context)"] --> APolicy{"meta.policy()"}
-    APolicy -->|"FORWARD"| ORead["读取 originIndex"]
+    Apply["Action.applySegment(accessors, 段, context)"] --> APolicy{"meta.policy()"}
+    APolicy -->|"FORWARD"| ORead["按 readIndex 读 origin 码值"]
     ORead --> ONull{"code == null?"}
     ONull -->|"是"| Skip["跳过：不查表、不写入"]
-    ONull -->|"否"| Lookup["context.get(resolver, code)"]
-    Lookup --> TWrite["将正向表的值写入 targetIndex<br/>未命中不写入，保留原值"]
+    ONull -->|"否"| Lookup["查正向表"]
+    Lookup --> TWrite["按 writeIndex 写 target<br/>未命中不写入，保留原值"]
 
-    APolicy -->|"REVERSE"| TRead["读取 targetIndex"]
+    APolicy -->|"REVERSE"| TRead["按 readIndex 读 target 译文"]
     TRead --> TNull{"value == null?"}
     TNull -->|"是"| Skip
-    TNull -->|"否"| Reverse["context.getReverse(resolver, value)"]
-    Reverse --> OWrite["将反向表的值写入 originIndex<br/>未命中不写入，保留原值"]
+    TNull -->|"否"| Reverse["查反向表"]
+    Reverse --> OWrite["按 writeIndex 写 origin<br/>未命中不写入，保留原值"]
 ```
 
-批量解析在 `TransKit.createContext` 内完成：对每个解析器正向调用一次 `resolveAll`、反向调用一次 `reverseResolveAll`，结果表按解析器实例放进 `forward`/`reverse`，再交给 `TransContext.of(forward, reverse)` 装载——`of` 不解析、不拷贝。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。上下文因此只在类型上依赖 `TransResolver`（作为命名空间），不调用其方法、也不认识策略。`of` 返回后上下文密封：装载、解析与内部集合全部私有，对外只剩取值与关闭，回填阶段无法再改动结果。
+批量解析在 `TransKit.createContext` 内完成：对每个解析器正向调用一次 `resolveAll`、反向调用一次 `reverseResolveAll`，结果表按解析器实例放进 `forward`/`reverse`，再交给 `Context.of(forward, reverse)` 装载——`of` 不解析、不拷贝。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。上下文因此只在类型上依赖 `TransResolver`（作为命名空间），不调用其方法、也不认识策略。`of` 返回后上下文密封：装载、解析与内部集合全部私有，对外只剩取值与关闭，回填阶段无法再改动结果。
 
 两个方向的解析输入都来自任务内的工作集，回填期不访问解析器：FORWARD 查 `get`，REVERSE 查 `getReverse`。未实现 `reverseResolveAll` 的解析器在构造期抛 `UnsupportedOperationException`，因早于任何写入，不会留下部分写入。
 
@@ -205,11 +205,11 @@ flowchart TD
 
 | 状态 | 归属与生命周期 |
 | :--- | :--- |
-| 类型元数据 | `TransRegistry.CACHE`，按业务类型保存注册时锁定的不可变 Map（码值字段名 → `TransMeta`）；手动注册与注解扫描共用，但同一类只由一方注册：已手动注册的类不再扫描，未注册的类由 `TransBindingScanner` 首次构建时收集注册 |
-| 执行器 | `TransExecutor.CACHE`，按运行时类型保存，首次 `get` 时构建，不失效；聚键与回填都按同类连续段推进，每段只取一次 |
-| 节点元数据 | `TransObjectWalker.NODES`，按运行时类保存（分发类别、是否可翻译、字段穿透索引），首次处理该类时构建，不失效 |
-| 实例去重集合 | `TransObjectWalker.apply` 内每次调用独立创建，对象与容器共用，调用结束随栈回收，不跨调用复用 |
-| 执行上下文 | `TransKit.createContext` 在收集之后创建：先对每个解析器分方向各批量解析一次，再由 `TransContext.of(forward, reverse)` 装载；一次任务一个实例，返回后只读；`close()` 只丢弃对两张结果表的引用，不清理解析器返回的表；解析器接口不接收它。未收集到任何待解析键时直接结束，不创建上下文、不回填 |
+| 类型元数据 | `TransRegistry.CACHE`，按业务类型保存注册时锁定的不可变 Map（码值字段名 → `TransMeta`）；手动注册与注解扫描共用，但同一类只由一方注册：已手动注册的类不再扫描，未注册的类由 `BindingScanner` 首次构建时收集注册 |
+| 执行器 | `Executor.CACHE`，按运行时类型保存，首次 `get` 时构建，不失效；聚键与回填都按同类连续段推进，每段只取一次 |
+| 节点元数据 | `ObjectWalker.NODES`，按运行时类保存（分发类别、是否可翻译、字段穿透索引），首次处理该类时构建，不失效 |
+| 实例去重集合 | `ObjectWalker.apply` 内每次调用独立创建，对象与容器共用，调用结束随栈回收，不跨调用复用 |
+| 执行上下文 | `TransKit.createContext` 在收集之后创建：先对每个解析器分方向各批量解析一次，再由 `Context.of(forward, reverse)` 装载；一次任务一个实例，返回后只读；`close()` 只丢弃对两张结果表的引用，不清理解析器返回的表；解析器接口不接收它。未收集到任何待解析键时直接结束，不创建上下文、不回填 |
 | 解析器实例 | `TransResolverCache` 按解析器类型保存；字典解析路径会读取，普通动作不直接读取 |
 
-调用链不捕获解析器或字段访问异常。两个方向的批量解析都在上下文构造时、任何字段写入之前完成，解析异常导致本次任务零写入；回填按动作推进，字段访问或写入异常会中断当前段，已经完成的写入不回滚，本次任务剩余动作与对象不再执行。执行器构建时找不到 origin 的 getter 或 target 的 setter，以及遍历计划构建时找不到字段 getter，都会抛出 `IllegalStateException`。
+调用链不捕获解析器或字段访问异常。两个方向的批量解析都在上下文构造时、任何字段写入之前完成，解析异常导致本次任务零写入；回填按动作推进，字段访问或写入异常会中断当前段，已经完成的写入不回滚，本次任务剩余动作与对象不再执行。执行器构建时读字段的 getter 索引或写字段的 setter 索引为 -1（字段不可读/不可写），以及遍历计划构建时找不到字段 getter，都会抛出 `IllegalStateException`。

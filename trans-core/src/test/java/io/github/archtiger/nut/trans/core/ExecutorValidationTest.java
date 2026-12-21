@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 构建期声明校验的回归用例。
  */
-class TransExecutorValidationTest {
+class ExecutorValidationTest {
 
     public static class DupWrite implements Translatable {
         Integer code = 1;

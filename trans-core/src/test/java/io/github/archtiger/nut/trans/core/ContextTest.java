@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.TransContext;
+import io.github.archtiger.nut.trans.core.internal.Context;
 import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 上下文的解析器违约检测与关闭语义。
  */
-class TransContextTest {
+class ContextTest {
 
     public static class SharedMapBean implements Translatable {
         Integer code = 1;
@@ -69,7 +69,7 @@ class TransContextTest {
         table.put(1, "已支付");
         forward.put(resolver, table);
 
-        final TransContext context = TransContext.of(forward, new IdentityHashMap<>());
+        final Context context = Context.of(forward, new IdentityHashMap<>());
         assertEquals("已支付", context.getValueByKey(resolver, 1));
 
         context.close();
