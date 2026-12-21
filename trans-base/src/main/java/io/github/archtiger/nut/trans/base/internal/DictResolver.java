@@ -41,9 +41,9 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     /**
      * 取枚举类共享的解析器；索引按枚举类懒建并经 {@link TransResolver} 门面注册，一个类只建一份。
      * <p>
-     * 入参须为枚举声明类；不校验是否实现 {@link Dict}，由两个调用方前置保证。
+     * 入参由类型上界保证为实现 {@link Dict} 的枚举声明类。
      */
-    public static <K, V> DictResolver<K, V> of(Class<?> enumType) {
+    public static <K, V, T extends Enum<T> & Dict<K, V>> DictResolver<K, V> of(Class<T> enumType) {
         return TransResolver.register(enumType, () -> new DictResolver<>(enumType));
     }
 

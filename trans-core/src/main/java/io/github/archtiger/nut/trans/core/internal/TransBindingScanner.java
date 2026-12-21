@@ -61,7 +61,6 @@ public final class TransBindingScanner {
         return TransMeta.of(field, (TransResolver) resolver);
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private static TransResolver<?, ?> resolverOf(Class<? extends TransSource> key) {
         final boolean resolverType = TransResolver.class.isAssignableFrom(key);
         final boolean dictEnum = key.isEnum() && Dict.class.isAssignableFrom(key);
@@ -69,6 +68,6 @@ public final class TransBindingScanner {
             throw new IllegalArgumentException("Invalid resolver key " + key.getName()
                     + ": expected TransResolver or enum implementing Dict");
         }
-        return TransResolver.get((Class) key);
+        return TransResolver.get(key);
     }
 }

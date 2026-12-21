@@ -12,9 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class DictResolverBehaviorTest {
 
-    @SuppressWarnings("unchecked")
-    private static <K, V> TransResolver<K, V> resolver(Class<?> key) {
-        return (TransResolver<K, V>) TransResolver.get((Class) key);
+    private static <K, V> TransResolver<K, V> resolver(Class<? extends TransSource> key) {
+        return TransResolver.get(key);
     }
 
     enum CodeDict implements Dict<Integer, String> {

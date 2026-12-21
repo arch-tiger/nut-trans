@@ -33,7 +33,7 @@ class TransResolverTest {
     @Test
     void register_nullFactory_throwsNpe() {
         assertThrows(NullPointerException.class,
-                () -> TransResolver.register(String.class, null));
+                () -> TransResolver.register(NoReverseResolver.class, null));
     }
 
     // ========== TC-DICT-008: register(factory 返回 null) 抛 NPE ==========
@@ -41,7 +41,7 @@ class TransResolverTest {
     @Test
     void register_factoryReturnsNull_throwsNpe() {
         assertThrows(NullPointerException.class,
-                () -> TransResolver.register(String.class, () -> null));
+                () -> TransResolver.register(NoReverseResolver.class, () -> null));
     }
 
     // ========== TC-DICT-009: 手动注册后 get 直接命中缓存 ==========

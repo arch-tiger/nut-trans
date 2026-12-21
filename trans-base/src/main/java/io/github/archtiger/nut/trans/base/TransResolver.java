@@ -28,31 +28,31 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      *
      * @throws IllegalStateException 该类型未注册且非字典枚举
      */
-    @SuppressWarnings({"unchecked"})
-    static <R extends TransResolver<?, ?>> R get(Class<R> type) {
-        Objects.requireNonNull(type, "type must not be null");
-        final TransResolver<?, ?> resolver = TransResolverCache.get(type);
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static <R extends TransResolver<?, ?>> R get(Class<? extends TransSource> key) {
+        Objects.requireNonNull(key, "key must not be null");
+        final TransResolver<?, ?> resolver = TransResolverCache.get(key);
         if (resolver != null) {
             return (R) resolver;
         }
-        if (type.isEnum() && Dict.class.isAssignableFrom(type)) {
-            return (R) DictResolver.of(type);
+        if (key.isEnum() && Dict.class.isAssignableFrom(key)) {
+            return (R) DictResolver.of((Class) key);
         }
-        throw new IllegalStateException("Resolver " + type.getName() + " not registered");
+        throw new IllegalStateException("Resolver " + key.getName() + " not registered");
     }
 
     /**
      * 获取已注册的解析器实例；未注册时用工厂创建并注册。
      * <p>
-     * 已注册时直接返回现有实例，不调用工厂。
+     * key 必须是解析器类或字典枚举；已注册时直接返回现有实例，不调用工厂。
      *
-     * @throws NullPointerException type、factory 为 null，或工厂返回 null
+     * @throws NullPointerException key、factory 为 null，或工厂返回 null
      */
     @SuppressWarnings("unchecked")
-    static <R extends TransResolver<?, ?>> R register(Class<?> type, Supplier<R> factory) {
-        Objects.requireNonNull(type, "type must not be null");
+    static <R extends TransResolver<?, ?>> R register(Class<? extends TransSource> key, Supplier<R> factory) {
+        Objects.requireNonNull(key, "key must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
-        return (R) TransResolverCache.register(type, factory);
+        return (R) TransResolverCache.register(key, factory);
     }
 
     /**
