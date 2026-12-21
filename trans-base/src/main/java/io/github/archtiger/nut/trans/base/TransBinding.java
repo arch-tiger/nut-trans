@@ -22,9 +22,10 @@ public @interface TransBinding {
     String into();
 
     /**
-     * 解析器定位 key：按该类从解析器缓存取实例；字典枚举按类建索引。
+     * 解析器定位 key：解析器类或实现 {@link Dict} 的枚举类；按该类从解析器缓存取实例，
+     * 字典枚举按类建索引。
      */
-    Class<?> resolver();
+    Class<? extends TransSource> resolver();
 
     /**
      * 执行策略，默认 FORWARD。

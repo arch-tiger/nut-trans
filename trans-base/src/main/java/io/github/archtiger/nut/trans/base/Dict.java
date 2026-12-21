@@ -11,7 +11,7 @@ import io.github.archtiger.nut.trans.base.internal.DictResolver;
  * @author : LiXin
  * @date : 2026/12/09 13:42
  */
-public interface Dict<K, V> {
+public non-sealed interface Dict<K, V> extends TransSource {
     K getKey();
 
     V getValue();

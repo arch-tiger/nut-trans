@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  * @author : LiXin
  * @date : 2026/12/11
  */
-public interface TransResolver<K, V> {
+public non-sealed interface TransResolver<K, V> extends TransSource {
 
     /**
      * 获取解析器实例：字典枚举首次取用时按类建索引并注册，其余类型须先注册。
