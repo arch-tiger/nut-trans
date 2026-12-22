@@ -26,7 +26,11 @@ public record TransDeclaration(
         // 解析器类型，与 TransBinding#resolver 一致；执行期按类取实例。
         Class<? extends TransSource> resolver,
         // 执行方向：true 正向、false 反向。
-        boolean forward
+        boolean forward,
+        // 码值字段（origin）的声明类型，构建期用于校验是否兼容解析器 K。
+        Class<?> originType,
+        // 译文字段（target）的声明类型，构建期用于校验是否兼容解析器 V。
+        Class<?> targetType
 ) {
 
     public TransDeclaration {
@@ -49,31 +53,34 @@ public record TransDeclaration(
                             + " in " + target.getDeclaringClass().getName() + " must not be static");
         }
         final String originName = binding.from();
-        requireFieldReachable(target.getDeclaringClass(), originName);
-        return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.forward());
+        final Field originField = requireFieldReachable(target.getDeclaringClass(), originName);
+        return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.forward(),
+                originField.getType(), target.getType());
     }
 
     /**
-     * 校验字段能从给定类沿继承链向上找到，缺失即抛声明非法异常。
+     * 校验字段能从给定类沿继承链向上找到，缺失即抛声明非法异常；返回找到的 Field。
      */
-    private static void requireFieldReachable(Class<?> from, String fieldName) {
-        if (isFieldMissing(from, fieldName)) {
+    private static Field requireFieldReachable(Class<?> from, String fieldName) {
+        final Field field = findField(from, fieldName);
+        if (field == null) {
             throw new IllegalStateException("Origin" + " field " + fieldName
                     + " not reachable from " + from.getName() + " (checked up to Object)");
         }
+        return field;
     }
 
     /**
-     * 判断给定类沿继承链向上（含该类自身）是否找不到指定名字的 declared 字段。
-     * 字段名为 null 或空时视为缺失；到 Object 仍未找到返回 true。
+     * 沿继承链向上（含该类自身）按名字找 declared 字段；
+     * 字段名为 null 或空时返回 null，到 Object 仍未找到返回 null。
      */
-    private static boolean isFieldMissing(Class<?> from, String fieldName) {
-        if (fieldName == null || fieldName.isEmpty()) return true;
+    private static Field findField(Class<?> from, String fieldName) {
+        if (fieldName == null || fieldName.isEmpty()) return null;
         for (Class<?> c = from; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
-                if (f.getName().equals(fieldName)) return false;
+                if (f.getName().equals(fieldName)) return f;
             }
         }
-        return true;
+        return null;
     }
 }

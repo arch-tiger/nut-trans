@@ -22,7 +22,7 @@ class ExecutorValidationTest {
         Integer code = 1;
         @TransBinding(from = "code", resolver = TestResolvers.Empty.class)
         String text = "已支付";
-        @TransBinding(from = "text", resolver = TestResolvers.Empty.class)
+        @TransBinding(from = "text", resolver = TestResolvers.StringKey.class)
         String label;
     }
 

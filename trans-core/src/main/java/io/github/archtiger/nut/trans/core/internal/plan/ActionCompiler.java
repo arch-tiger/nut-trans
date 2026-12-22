@@ -56,7 +56,7 @@ public final class ActionCompiler {
     }
 
     /**
-     * 编译单条声明：解析方向语义 → 校验读/写索引 → 登记冲突检测状态 → 构建动作。
+     * 编译单条声明：按方向解析读/写字段名 → 校验字段索引 → 校验类型兼容 → 构建动作。
      * 返回的 {@link CompiledAction} 携带解析器与方向，由调用方按解析器分组。
      */
     private static CompiledAction compileOne(Class<? extends Translatable> type,
@@ -64,41 +64,90 @@ public final class ActionCompiler {
                                              TransDeclaration meta,
                                              Map<Integer, String> writes,
                                              Set<Integer> reads) {
-        // 方向决定读/写字段：正向读 origin 写 target，反向读 target 写 origin
-        boolean reverse = !meta.forward();
-        String readName = reverse ? meta.targetName() : meta.originName();
-        String writeName = reverse ? meta.originName() : meta.targetName();
-        String readRole = reverse ? "Target" : "Origin";
-        String writeRole = reverse ? "Origin" : "Target";
+        // 步骤1：按方向解析读/写字段名与角色名（异常消息用）
+        DirectionBinding binding = DirectionBinding.of(meta);
+        // 步骤2：校验字段索引（getter/setter 可用、不同槽位、写不冲突、登记读）
+        FieldIndexes indexes = validateFieldIndexes(type, accessors, binding, writes, reads);
+        // 步骤3：按声明类解析唯一解析器实例
+        TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
+        // 步骤4：校验字段类型与解析器 K/V 兼容
+        validateTypeCompatibility(meta, resolver);
+        // 步骤5：构建动作
+        Action action = Action.of(new FieldBinding(accessors, indexes.readIndex(), indexes.writeIndex(), binding.writeName()));
+        return new CompiledAction(action, resolver, binding.reverse());
+    }
 
+    /**
+     * 方向绑定：按 forward 解析读/写字段名与角色名，供后续索引校验与异常消息使用。
+     */
+    private record DirectionBinding(boolean reverse, String readName, String writeName,
+                                    String readRole, String writeRole) {
+        static DirectionBinding of(TransDeclaration meta) {
+            boolean reverse = !meta.forward();
+            String readName = reverse ? meta.targetName() : meta.originName();
+            String writeName = reverse ? meta.originName() : meta.targetName();
+            String readRole = reverse ? "Target" : "Origin";
+            String writeRole = reverse ? "Origin" : "Target";
+            return new DirectionBinding(reverse, readName, writeName, readRole, writeRole);
+        }
+    }
+
+    /**
+     * 字段索引：读字段的 getter 索引与写字段的 setter 索引，已通过可用性与冲突校验。
+     */
+    private record FieldIndexes(int readIndex, int writeIndex) {
+    }
+
+    /**
+     * 校验字段索引：读 getter 可用、写 setter 可用、二者不同槽位、写不被多条声明共享，并登记读索引。
+     */
+    private static FieldIndexes validateFieldIndexes(Class<? extends Translatable> type,
+                                                     FieldAccessors accessors,
+                                                     DirectionBinding binding,
+                                                     Map<Integer, String> writes,
+                                                     Set<Integer> reads) {
         // 读索引恒取 getter、写索引恒取 setter：二者按 bytebean 的 get/set 场景各自负责，不混用；
         // 不可写字段的 setter 索引为 -1，直接据此判不可写，无需另加校验层。
-        int readIndex = accessors.getterIndexOfName(readName);
+        int readIndex = accessors.getterIndexOfName(binding.readName());
         if (readIndex < 0) {
             throw new IllegalStateException(
-                    readRole + " field " + readName + " not found in " + type.getName());
+                    binding.readRole() + " field " + binding.readName() + " not found in " + type.getName());
         }
-        int writeIndex = accessors.setterIndexOfName(writeName);
+        int writeIndex = accessors.setterIndexOfName(binding.writeName());
         if (writeIndex < 0) {
             throw new IllegalStateException(
-                    writeRole + " field " + writeName + " not writable in " + type.getName());
+                    binding.writeRole() + " field " + binding.writeName() + " not writable in " + type.getName());
         }
         if (readIndex == writeIndex) {
             throw new IllegalStateException(
-                    "Origin and target must differ: " + meta.originName() + " in " + type.getName());
+                    "Origin and target must differ: " + binding.readName() + " in " + type.getName());
         }
-        if (writes.putIfAbsent(writeIndex, writeName) != null) {
+        if (writes.putIfAbsent(writeIndex, binding.writeName()) != null) {
             throw new IllegalStateException(
-                    "Field " + writeName + " written by more than one declaration in " + type.getName());
+                    "Field " + binding.writeName() + " written by more than one declaration in " + type.getName());
         }
         // reads 只登记索引：同一读索引被多个 action 复用时合法存在，cross-check 只关心索引存在性
         reads.add(readIndex);
+        return new FieldIndexes(readIndex, writeIndex);
+    }
 
-        FieldBinding field = new FieldBinding(accessors, readIndex, writeIndex, writeName);
-        Action action = Action.of(field);
-        // 构建期按声明的类取唯一解析器实例，方向编码进分组；二者都不进 Action
-        TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
-        return new CompiledAction(action, resolver, reverse);
+    /**
+     * 字段类型与解析器 K/V 兼容校验：origin 字段类型必须可赋值给 K，target 字段类型必须可赋值给 V。
+     * 解析器未参数化时 keyType/valueType 返回 Object，Object 与任意字段类型兼容，等于放行。
+     */
+    private static void validateTypeCompatibility(TransDeclaration meta, TransResolver<?, ?> resolver) {
+        if (!resolver.keyType().isAssignableFrom(meta.originType())) {
+            throw new IllegalStateException("Origin field " + meta.originName() + " of type "
+                    + meta.originType().getName() + " is not assignable to resolver key type "
+                    + resolver.keyType().getName() + " of " + meta.resolver().getName()
+                    + " in " + meta.targetName());
+        }
+        if (!resolver.valueType().isAssignableFrom(meta.targetType())) {
+            throw new IllegalStateException("Target field " + meta.targetName() + " of type "
+                    + meta.targetType().getName() + " is not assignable to resolver value type "
+                    + resolver.valueType().getName() + " of " + meta.resolver().getName()
+                    + " in " + meta.originName());
+        }
     }
 
     /**

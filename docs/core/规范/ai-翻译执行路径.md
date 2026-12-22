@@ -156,14 +156,16 @@ flowchart TD
     More -->|"是"| Each
     More -->|"否"| Cross{"写索引与另一条声明的读索引重合?"}
     Cross -->|"是"| Fail6["抛出 IllegalStateException<br/>写入字段被另一条声明读取，结果依赖动作顺序"]
-    Cross -->|"否"| NewExecutor["创建 Executor"]
+    Cross -->|"否"| TypeCheck{"origin 类型可赋值 K 且 target 类型可赋值 V?"}
+    TypeCheck -->|"否"| Fail7["抛出 IllegalStateException<br/>字段类型与解析器 K/V 不兼容"]
+    TypeCheck -->|"是"| NewExecutor["创建 Executor"]
     EmptyExecutor --> Cached["写入 ClassValue 并返回"]
     NewExecutor --> Cached
 ```
 
 `Executor.CACHE` 按 `Translatable` 的实际类型缓存执行器。`TransDeclarationRegistry.get` 返回 `Optional.empty()` 时直接得到空动作执行器，不生成字段访问器。
 
-动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列；同组内的动作保持该顺序。读索引恒取读字段的 getter 索引、写索引恒取写字段的 setter 索引，各自只按 bytebean 的 get/set 场景负责，不混用；索引为 -1 即该场景不可用，直接据此判不可读/不可写，不另加校验层。构建期校验全部集中在此、执行期不重复判断：读字段与写字段不得是同一槽位；写索引不得重复，也不得与另一条声明的读索引重合；写字段必须可写。违反任一项均抛 `IllegalStateException`。执行器及其按解析器分组的动作表构建后不再读取注册表；缓存不失效，因此某类型首次使用后的注解变化不会进入已有执行器。
+动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列；同组内的动作保持该顺序。读索引恒取读字段的 getter 索引、写索引恒取写字段的 setter 索引，各自只按 bytebean 的 get/set 场景负责，不混用；索引为 -1 即该场景不可用，直接据此判不可读/不可写，不另加校验层。构建期校验全部集中在此、执行期不重复判断：读字段与写字段不得是同一槽位；写索引不得重复，也不得与另一条声明的读索引重合；写字段必须可写；origin 字段类型必须可赋值给解析器 `keyType()`，target 字段类型必须可赋值给解析器 `valueType()`（解析器未参数化时 K/V 按 `Object` 处理，任意类型放行）。违反任一项均抛 `IllegalStateException`。执行器及其按解析器分组的动作表构建后不再读取注册表；缓存不失效，因此某类型首次使用后的注解变化不会进入已有执行器。
 
 ## 5. 单个翻译动作
 

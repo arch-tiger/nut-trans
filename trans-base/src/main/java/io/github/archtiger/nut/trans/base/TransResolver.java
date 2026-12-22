@@ -3,8 +3,12 @@ package io.github.archtiger.nut.trans.base;
 import io.github.archtiger.nut.trans.base.internal.DictResolver;
 import io.github.archtiger.nut.trans.base.internal.TransResolverCache;
 
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -81,6 +85,98 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      */
     default K reverseResolveOne(V value) {
         return reverseResolveAll(Collections.singleton(value)).get(value);
+    }
+
+    /**
+     * 本解析器 K（码值）的运行时真实类型。
+     * <p>
+     * 沿实现类的继承链上溯，找到 {@code TransResolver<K, V>} 这个参数化接口的位置，
+     * 取其第一个类型实参；桥接形态（子类继承自参数化中间抽象类）也能正确解析。
+     * 解不出时按 Object 处理。结果按实现类 ClassValue 缓存，反射只跑一次。
+     */
+    default Class<?> keyType() {
+        return ResolverTypes.get(getClass())[0];
+    }
+
+    /**
+     * 本解析器 V（译文）的运行时真实类型。语义同 {@link #keyType()}，取第二个类型实参。
+     */
+    default Class<?> valueType() {
+        return ResolverTypes.get(getClass())[1];
+    }
+
+    /**
+     * 解析器 K/V 类型的 ClassValue 缓存：按实现类缓存一份 {keyType, valueType}，
+     * 反射解析只跑一次，后续每次 keyType()/valueType() 是一次数组读取。
+     */
+    ClassValue<Class<?>[]> ResolverTypes = new ClassValue<>() {
+        @Override
+        protected Class<?>[] computeValue(Class<?> type) {
+            final Type[] arguments = findTransResolverArguments(type);
+            final Class<?> key = resolveClass(arguments[0]);
+            final Class<?> value = resolveClass(arguments[1]);
+            return new Class<?>[]{key, value};
+        }
+    };
+
+    /**
+     * 沿继承链上溯找 {@code TransResolver} 的参数化 type，返回其两个类型实参；
+     * 找不到时返回两个 Object.class 占位。
+     * <p>
+     * 桥接形态（如 {@code class UserResolver extends BaseResolver<Long, String>}，
+     * 而 {@code BaseResolver<K,V> implements TransResolver<K,V>}）也能正确解析：
+     * 先在 BaseResolver 上拿到 {@code TransResolver<K,V>} 的占位符 (K, V)，
+     * 再用 UserResolver 声明的 {@code BaseResolver<Long,String>} 把占位符映射成实参。
+     */
+    private static Type[] findTransResolverArguments(Class<?> type) {
+        // 沿类继承链上溯，找到第一个实现了 TransResolver（含参数化）的类
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Type iface : c.getGenericInterfaces()) {
+                if (iface instanceof ParameterizedType parameterized
+                        && parameterized.getRawType() == TransResolver.class) {
+                    // 拿到占位符 (K, V)，再沿当前 c 到 type 的 superclass 链映射成实参
+                    return mapTypeVariables(type, c, parameterized.getActualTypeArguments());
+                }
+            }
+        }
+        return new Type[]{Object.class, Object.class};
+    }
+
+    /**
+     * 把 TransResolver 上的类型变量（如 K, V）沿子类链映射成具体类型。
+     * 例如 c = BaseResolver、type = UserResolver：
+     * BaseResolver 上 TransResolver 的实参是 (K, V)，
+     * UserResolver.getGenericSuperclass() = BaseResolver<Long, String>，
+     * 据此把 K→Long、V→String。
+     */
+    private static Type[] mapTypeVariables(Class<?> type, Class<?> declaring, Type[] arguments) {
+        // 从 type 沿 superclass 链上溯到 declaring，收集每一步的实参映射
+        final Map<String, Type> bindings = new HashMap<>();
+        for (Class<?> c = type; c != null && c != declaring; c = c.getSuperclass()) {
+            final Type superclass = c.getGenericSuperclass();
+            if (superclass instanceof ParameterizedType parameterized
+                    && parameterized.getRawType() == c.getSuperclass()) {
+                final TypeVariable<?>[] params = c.getSuperclass().getTypeParameters();
+                final Type[] args = parameterized.getActualTypeArguments();
+                for (int i = 0; i < params.length && i < args.length; i++) {
+                    bindings.putIfAbsent(params[i].getName(), args[i]);
+                }
+            }
+        }
+        // 用 bindings 替换 arguments 中的类型变量
+        final Type[] resolved = new Type[arguments.length];
+        for (int i = 0; i < arguments.length; i++) {
+            Type arg = arguments[i];
+            if (arg instanceof TypeVariable<?> variable) {
+                arg = bindings.getOrDefault(variable.getName(), arg);
+            }
+            resolved[i] = arg;
+        }
+        return resolved;
+    }
+
+    private static Class<?> resolveClass(Type type) {
+        return type instanceof Class<?> clazz ? clazz : Object.class;
     }
 
 }

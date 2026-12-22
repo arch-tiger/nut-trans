@@ -73,6 +73,8 @@ TransKit.apply(order);
 | `resolveAll(Collection<K>)` | 正向 | 批量解析，未命中不出现在结果中 |
 | `reverseResolveOne(V value)` | 反向 | 反查单个译文，无码值返回 null；默认抛 UnsupportedOperationException |
 | `reverseResolveAll(Collection<V>)` | 反向 | 批量反查；默认抛 UnsupportedOperationException |
+| `keyType()` | — | default：解析器 K 的运行时真实类型，沿接口泛型实参解析，未参数化返回 `Object` |
+| `valueType()` | — | default：解析器 V 的运行时真实类型，语义同 `keyType()` |
 
 静态入口：
 
@@ -170,7 +172,7 @@ flowchart TD
     L --> W
     W -->|收集完成| G
     G --> COL[阶段1 按解析器组聚键：Action.readKey 返回本动作的输入键<br/>每组只处理该解析器的动作<br/>产出按 resolver 分组、按方向分开的待解析键]
-    COL --> LOAD[阶段2 批量解析<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>结果建成正/反两张私有结果表]
+    COL --> LOAD[阶段2 批量解析<br/>某方向聚到非空键才调用：resolveAll / reverseResolveAll 各自最多一次<br/>结果建成正/反两张私有结果表]
     LOAD --> AP[阶段3 按解析器组只读回填：Action.apply<br/>正向查正向表<br/>反向查反向表]
     AP --> Z[结束]
 ```
@@ -272,6 +274,7 @@ Order update(Order order);
 - 标注字段只被一条声明写入：同一字段不允许被两条声明写入，正向与反向的写入方都算在内。
 - 标注字段不得同时作为另一条声明的 from 字段（即：A 声明写 X 字段、B 声明从 X 字段读 → 结果依赖动作顺序，视为声明非法）。
 - `forward = false` 时，`from` 指向的码值字段必须非 static、非 final、可写。
+- origin 字段类型必须可赋值给解析器 K，target 字段类型必须可赋值给解析器 V；解析器未参数化时 K/V 按 `Object` 处理，任意字段类型放行。
 
 任一不满足即视为声明非法或翻译失败，不得静默跳过。
 
@@ -294,6 +297,56 @@ Order update(Order order);
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
 - 方法名以动词开头；同一方法名不得用重载承载不同语义；除 `Supplier` 外，不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
+
+## 异常行为清单
+
+以下是框架主动抛出的异常，按触发时机分组。框架不吞异常、不静默跳过声明非法的配置；解析器实现方在 `resolveAll` / `reverseResolveAll` 内部抛出的异常属于实现方责任，不在本清单内。
+
+### 声明扫描期（首次 `Executor.get(type)` 触发，结果按类缓存不失效）
+
+| 触发场景 | 异常类型 | 消息 |
+|:---|:---|:---|
+| 标了 `@TransBinding` 的字段是 static | `IllegalStateException` | `io.github.archtiger.nut.trans.base.TransBinding field <字段名> in <声明类> must not be static` |
+| `from` 指定的来源字段沿继承链向上到 Object 仍找不到 | `IllegalStateException` | `Origin field <字段名> not reachable from <声明类> (checked up to Object)` |
+| 同一目标字段被多条 `@TransBinding` 声明写入 | `IllegalStateException` | `Field <目标字段名> has more than one translation declaration in <类>` |
+| 声明类没有任何可访问字段（`FieldAccessors.of` 返回空） | `IllegalStateException` | `No accessible field in <类>` |
+| 来源字段（正向 origin / 反向 target）的 getter 索引不可用 | `IllegalStateException` | `<Origin\|Target> field <字段名> not found in <类>` |
+| 目标字段（正向 target / 反向 origin）的 setter 索引不可用 | `IllegalStateException` | `<Target\|Origin> field <字段名> not writable in <类>` |
+| 来源字段与目标字段是同一字段 | `IllegalStateException` | `Origin and target must differ: <origin 字段> in <类>` |
+| 同一写字段被多条声明写入 | `IllegalStateException` | `Field <字段名> written by more than one declaration in <类>` |
+| 某字段被一条声明写入、同时被另一条声明读取（读写交叉） | `IllegalStateException` | `Field <字段名> written by one declaration and read by another, so the result depends on action order: <类>` |
+| origin 字段类型不能赋值给解析器 K（码值类型） | `IllegalStateException` | `Origin field <origin 字段> of type <字段类型> is not assignable to resolver key type <K 类型> of <解析器类> in <target 字段>` |
+| target 字段类型不能赋值给解析器 V（译文类型） | `IllegalStateException` | `Target field <target 字段> of type <字段类型> is not assignable to resolver value type <V 类型> of <解析器类> in <origin 字段>` |
+| 注解指定的解析器类型未注册且非字典枚举 | `IllegalStateException` | `Resolver <解析器类全名> not registered` |
+| 字典枚举的 key 为 null | `NullPointerException` | （`Objects.requireNonNull` 默认消息，`dict.getKey()` 不能为 null） |
+| 字典枚举的 value 为 null | `NullPointerException` | （`Objects.requireNonNull` 默认消息，`dict.getValue()` 不能为 null） |
+| 字典枚举不是 enum 声明类（如普通类实现 Dict，编译期已被自类型上界拒绝，运行期兜底） | `IllegalStateException` | `Dict implementation <类> must be an enum declaration class` |
+| 字典枚举存在重复 key | `IllegalStateException` | `Duplicate key <key> in <枚举类>` |
+| 字典枚举存在重复 value | `IllegalStateException` | `Duplicate value <value> in <枚举类>` |
+
+### 注册与登记期
+
+| 触发场景 | 异常类型 | 消息 |
+|:---|:---|:---|
+| `TransResolver.get(null)` | `NullPointerException` | `key must not be null` |
+| `TransResolver.register(null, factory)` | `NullPointerException` | `key must not be null` |
+| `TransResolver.register(type, null)` | `NullPointerException` | `factory must not be null` |
+| `TransResolver.register(type, factory)` 的工厂返回 null | `NullPointerException` | `factory returned null` |
+| `TransTraversal.register(null)` | `NullPointerException` | `type must not be null` |
+| `TransTraversal.registerPackage(null \| "")` | `IllegalArgumentException` | `package prefix must not be null or empty` |
+
+### 执行期（`TransKit.apply / applyAll / applyDeep`）
+
+| 触发场景 | 异常类型 | 消息 |
+|:---|:---|:---|
+| 反向翻译时解析器未覆盖 `reverseResolveAll`（用了默认实现） | `UnsupportedOperationException` | `<解析器类全名> does not support reverse translation` |
+| 对象图遍历深度超过 1000 层 | `IllegalStateException` | `Object graph traversal exceeds max depth 1000` |
+| `applyDeep` 穿透字段时反射读值被模块规则拒绝（`IllegalAccessException`） | `IllegalStateException` | `Field <字段名> not readable in <运行时类>` |
+| 回填时反射写值失败（如类型不兼容） | `IllegalStateException` | `Failed to write field <字段名> of <运行时类>: <底层异常消息>` |
+
+### 零动作（不抛异常）
+
+以下行为按契约静默处理，不抛异常：`apply / applyAll / applyDeep` 入参为 null 或空集合；元素为 null 跳过；实例无翻译声明时零动作；origin（正向）/ target（反向）字段为 null 跳过；解析结果未命中该键时不写字段；`applyDeep` 根对象不实现 `Translatable`；可钻类型未登记的非 `Translatable` 包装层不穿透；`@Trans` 注解标在类或字段上不生效。
 
 ## 尚未纳入契约的范围
 
