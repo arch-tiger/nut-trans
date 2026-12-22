@@ -1,10 +1,8 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.walk.ObjectWalker;
-import io.github.archtiger.nut.trans.base.TransSource;
+import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
+import io.github.archtiger.nut.trans.core.internal.walk.ObjectWalker;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +28,7 @@ class ObjectWalkerTest {
 
     public static class Item implements Translatable {
         Integer code = 1;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         String text;
     }
 
@@ -69,6 +68,7 @@ class ObjectWalkerTest {
 
     public static class ListBean extends ArrayList<Item> implements Translatable {
         Integer code = 1;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         String text;
     }
 
@@ -108,14 +108,18 @@ class ObjectWalkerTest {
     public static class MultiResolverBean implements Translatable {
         Integer code = 1;
         Integer other = 2;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         String text;
+        @TransBinding(from = "other", resolver = TestResolvers.Second.class)
         String label;
     }
 
     public static class SameResolverBean implements Translatable {
         Integer code = 1;
         Integer other = 1;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         String text;
+        @TransBinding(from = "other", resolver = TestResolvers.Forward.class)
         String label;
     }
 
@@ -150,11 +154,9 @@ class ObjectWalkerTest {
         Item item = new Item();
     }
 
-    private static final Class<? extends TransSource> ITEM_RESOLVER = TestResolvers.FORWARD;
-    private static final Class<? extends TransSource> OTHER_RESOLVER = TestResolvers.SECOND;
-
     @BeforeAll
     static void register() {
+        TestResolvers.ensureRegistered();
         // 方案3：这些包装夹具非 Translatable，须登记为可钻才会被 applyDeep 穿透
         TransTraversal.register(Wrapper.class);
         TransTraversal.register(ContainerHolder.class);
@@ -172,15 +174,6 @@ class ObjectWalkerTest {
         TransTraversal.register(ExceptionHolder.class);
         TransTraversal.register(BizFailException.class);
         TransTraversal.registerPackage(PkgBean.class.getName());
-
-        TransDeclarationRegistry.register(Item.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, true)));
-        TransDeclarationRegistry.register(ListBean.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, true)));
-        TransDeclarationRegistry.register(MultiResolverBean.class, List.of(
-                new TransDeclaration("code", "text", ITEM_RESOLVER, true),
-                new TransDeclaration("other", "label", OTHER_RESOLVER, true)));
-        TransDeclarationRegistry.register(SameResolverBean.class, List.of(
-                new TransDeclaration("code", "text", ITEM_RESOLVER, true),
-                new TransDeclaration("other", "label", ITEM_RESOLVER, true)));
     }
 
     @Test

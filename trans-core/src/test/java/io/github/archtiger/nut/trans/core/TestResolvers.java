@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 测试用解析器：按键值表解析并记录调用次数，便于断言"每方向每 resolver 只解析一次"。
- * 每种数据对应一个 Class 并在此注册，供 TransDeclaration 以 Class 声明时复用同一实例。
+ * 每种数据对应一个 Class 并在此注册，供 @TransBinding 以 Class 声明时复用同一实例。
  */
 final class TestResolvers {
 
@@ -132,6 +132,13 @@ final class TestResolvers {
     static final Class<? extends Counting> ONE = One.class;
     static final Class<? extends Counting> THREE = Three.class;
     static final Class<? extends TransSource> STRING_KEY = StringKey.class;
+
+    /**
+     * 确保测试解析器已注册；注解里的 Class 字面量不会触发本类静态初始化，需显式调用。
+     */
+    static void ensureRegistered() {
+        // 调用静态方法即触发上面的静态注册块
+    }
 
     static Counting of(Class<? extends Counting> key) {
         return TransResolver.<Counting>get(key);

@@ -1,7 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.task.TranslationTask;
+import io.github.archtiger.nut.trans.core.internal.TranslationTask;
 import io.github.archtiger.nut.trans.core.internal.walk.ObjectWalker;
 
 import java.util.Collection;

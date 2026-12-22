@@ -1,18 +1,18 @@
 package io.github.archtiger.nut.trans.core.internal.plan;
 
 import io.github.archtiger.nut.trans.base.Translatable;
+import io.github.archtiger.nut.trans.core.internal.TranslationTask;
 
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * 翻译动作：单个字段对的编排，执行链上的消费执行器。
  * <p>
- * 只持有 {@link FieldBinding}——bytebean 字段读写（含方向与写字段名）已封装其中。
+ * 只持有 {@link FieldBinding}——bytebean 字段读写（含读/写索引与写字段名）已封装其中。
  * 本类不持有解析器、不认识方向、不碰 bytebean 细节、不解析、不反射、不查注册表。
- * {@link TranslationTask} 生产聚合集合与结果上下文，{@link #collectKeys} 把读出的输入并入传入的集合，
- * {@link #apply} 查传入的结果表后写回；本类只消费传入的数据并执行读写，仅模块内可见。
+ * {@link #readKey} 只读出本动作的输入并返回（空输入返回 null），由 {@link TranslationTask} 判空后合并进任务聚合表；
+ * {@link #apply} 读输入字段查传入的结果表后写回，不缓存输入键。
  *
  * @author : LiXin
  * @date : 2026/12/11
@@ -33,18 +33,15 @@ public final class Action {
     }
 
     /**
-     * 单实例聚键：读输入并入调用方传入的聚合集合，null 输入跳过。
-     * 集合归属的解析器与方向由生产方选定，本类不参与分组。
+     * 读出本动作的输入键并返回，不修改调用方集合；输入为 null 时返回 null。
+     * 返回值由调用方判空后并入聚合表。
      */
-    public void collectKeys(Translatable instance, Set<Object> keys) {
-        final Object input = binding.read(instance);
-        if (input != null) {
-            keys.add(input);
-        }
+    public Object readKey(Translatable instance) {
+        return binding.read(instance);
     }
 
     /**
-     * 单实例回填：查调用方传入的结果表，命中才写；表为 null、输入为 null 或未命中时不写。
+     * 单实例回填：读输入字段查结果表，命中才写；表为 null、键为 null 或未命中时不写。
      *
      * @throws IllegalStateException 字段写入失败，异常信息带字段名
      */
@@ -52,11 +49,11 @@ public final class Action {
         if (table == null) {
             return;
         }
-        final Object input = binding.read(instance);
-        if (input == null) {
+        final Object key = binding.read(instance);
+        if (key == null) {
             return;
         }
-        final Object result = table.get(input);
+        final Object result = table.get(key);
         if (result != null) {
             binding.write(instance, result);
         }

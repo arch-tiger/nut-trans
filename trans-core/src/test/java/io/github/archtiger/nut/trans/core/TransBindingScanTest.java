@@ -3,21 +3,17 @@ package io.github.archtiger.nut.trans.core;
 import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * 类级注册语义与注解扫描。
+ * 注解扫描语义。
  */
 class TransBindingScanTest {
 
@@ -51,26 +47,6 @@ class TransBindingScanTest {
         }
     }
 
-    public static class ManualDuplicate implements Translatable {
-        Integer code = 1;
-        String text;
-    }
-
-    public static class ManualConflict implements Translatable {
-        Integer code = 1;
-        String text;
-        String other;
-    }
-
-    // 注解标在译文字段（target）上，from 指向码值来源
-    public static class MixedDeclared implements Translatable {
-        Integer annotatedCode = 2;
-        Integer manualCode = 3;
-        @TransBinding(from = "annotatedCode", resolver = AnnotatedResolver.class)
-        String annotatedText;
-        String manualText;
-    }
-
     // 码值和译文都在基类，子类继承 Translatable，翻译应生效
     public static class AnnotatedBase {
         Integer baseCode = 4;
@@ -95,12 +71,6 @@ class TransBindingScanTest {
         String childText;   // 自己的译文目标
     }
 
-    public static class ManualOverAnnotation implements Translatable {
-        Integer code = 1;
-        @TransBinding(from = "code", resolver = AnnotatedResolver.class)
-        String text;
-    }
-
     public static class MissingResolver implements Translatable {
         Integer code = 1;
         @TransBinding(from = "code", resolver = UnregisteredResolver.class)
@@ -111,34 +81,6 @@ class TransBindingScanTest {
     public static class MissingFromField implements Translatable {
         @TransBinding(from = "nonExistent", resolver = AnnotatedResolver.class)
         String text;
-    }
-
-    @Test
-    void register_duplicateOriginInList_throws() {
-        final TransDeclaration meta = new TransDeclaration(
-                "code", "text", TestResolvers.ONE, true);
-        assertThrows(IllegalStateException.class,
-                () -> TransDeclarationRegistry.register(ManualDuplicate.class, List.of(meta, meta)));
-    }
-
-    @Test
-    void register_secondTime_throws() {
-        TransDeclarationRegistry.register(ManualConflict.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.ONE, true)));
-        assertThrows(IllegalStateException.class, () -> TransDeclarationRegistry.register(ManualConflict.class, List.of(
-                new TransDeclaration("code", "other", TestResolvers.ONE, true))));
-    }
-
-    @Test
-    void scan_manualRegisteredClass_skipsAnnotations() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
-        TransDeclarationRegistry.register(MixedDeclared.class, List.of(new TransDeclaration(
-                "manualCode", "manualText", TestResolvers.THREE, true)));
-
-        final MixedDeclared instance = new MixedDeclared();
-        TransKit.apply(instance);
-        assertEquals("手动", instance.manualText);
-        assertNull(instance.annotatedText); // 有手动注册时跳过注解扫描
     }
 
     @Test
@@ -161,17 +103,6 @@ class TransBindingScanTest {
         // 两条声明 from 都是 "code"，运行时都解析到 ShadowChild.code = 6
         assertEquals("T6", instance.childText);
         assertEquals("T6", instance.baseText);   // 继承来的 target 注解也生效
-    }
-
-    @Test
-    void scan_manualRegisteredClass_annotationIgnored() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
-        TransDeclarationRegistry.register(ManualOverAnnotation.class, List.of(new TransDeclaration(
-                "code", "text", TestResolvers.ONE, true)));
-
-        final ManualOverAnnotation instance = new ManualOverAnnotation();
-        TransKit.apply(instance);
-        assertEquals("一", instance.text);
     }
 
     @Test

@@ -48,34 +48,20 @@ TransKit.apply(order);
 
 `trans-core` 只提供能力，不负责装配：
 
-- 提供：注册 API、`@TransBinding` 注解、对象图遍历与穿透范围配置、执行器构建与执行入口。
-- 不负责：何时调用 `TransDeclarationRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
+- 提供：解析器注册 API、`@TransBinding` 注解、声明扫描、对象图遍历与穿透范围配置、执行器构建与执行入口。
+- 不负责：何时调用 `TransKit`。翻译声明由 `TransDeclarationRegistry` 在首次使用时扫描并缓存，上层无需装配声明；对象图穿透范围仍由 `TransTraversal` 配置。
 - 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
-- 模块：`trans-base` 是 JPMS 模块 `io.github.archtiger.nut.trans.base`，承载声明类型与解析器 API（含 `Dict`、`TransResolver` 及解析器缓存）；`trans-core` 是 `io.github.archtiger.nut.trans.core`，只导出 `io.github.archtiger.nut.trans.core`，执行上下文、任务编排器、执行器、动作、声明、遍历器与注解扫描器在不导出的 `.internal` 子包（按职责分为 `decl` / `plan` / `task` / `walk`）。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
+- 模块：`trans-base` 是 JPMS 模块 `io.github.archtiger.nut.trans.base`，承载声明类型与解析器 API（含 `Dict`、`TransResolver` 及解析器缓存）；`trans-core` 是 `io.github.archtiger.nut.trans.core`，只导出 `io.github.archtiger.nut.trans.core`，任务编排器、执行器、动作、声明、声明扫描与缓存在不导出的 `.internal` 子包（按职责分为 `decl` / `plan` / `task` / `walk`）。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
 
 ## 核心组件
 
-### 注册入口
+### 解析器注册入口
 
-两个入口各管一类注册，互不替代。
+`TransResolver.register(type, factory)` 注册解析器实例，按解析器类幂等复用；未注册的普通解析器首次翻译抛 `IllegalStateException`。字典枚举实现 `Dict` 时无需显式注册，首次取解析器按枚举类建一份键/值索引并注册。
 
-| 入口 | 调用方 | 注册内容 | 键 | 重复注册 |
-|:---|:---|:---|:---|:---|
-| `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
-| `TransDeclarationRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同 target（写入）字段重复即抛；同类二次注册即抛 |
+### 声明扫描入口
 
-字典枚举不需要显式注册：枚举实现 `Dict`（继承 `TransResolver`）时，首次取解析器按枚举类建一份键/值索引并注册；其余类型未注册时解析抛 `IllegalStateException`。
-
-翻译声明有两种来源，共用一个注册表：
-
-- **手动注册**：装配期一次性调用 `TransDeclarationRegistry.register(type, metas)`，注册该类的全部声明，早于任何翻译。
-- **注解扫描**：类没有手动注册时，执行器在**首次翻译该类型时**扫描字段上的 `@TransBinding`，收集成列表后走同一个 `register`；已有手动注册的类完全跳过扫描。
-
-同一类只能注册一次：注册时列表转成不可变 Map 后锁进缓存，二次注册抛 `IllegalStateException`；列表内同一个 target（被写入）字段重复同样抛异常。手动注册必须早于首次翻译，晚到的注册不会进入已构建的执行器。注解沿类继承链进行，声明永远跟随 target（译文字段）：子类 declared 的 target 字段遮蔽父类同名字段时以子类为准；子类未声明的 target 字段上的注解从祖先继承生效。`from` 指定的码值来源也沿继承链向上查找，到 Object 仍未找到即声明非法。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
-
-声明冲突一律快速失败：不做静默覆盖，也不按注册顺序决定谁生效。列表内重复声明、同类二次注册都直接抛异常；静默覆盖会让实际生效的声明取决于注册与扫描的先后，配置漂移要到运行期才暴露。快速失败把冲突留在启动装配或首次翻译的调用栈上，冲突方当场可见。
-
-一个类的声明只能二选一：要么由手动注册的列表提供，要么由字段注解扫描提供，两者不可混用——有手动注册就不再扫描注解，没有手动注册才扫描。理由是混用时一旦出错，即使快速报错，也要同时对照注解与注册代码才能定位冲突的两份声明；单一来源才能让排查只看一处。
+翻译声明只来自字段上的 `@TransBinding`。`TransDeclarationRegistry` 在首次取某类型时沿继承链扫描注解并缓存结果：有声明缓存不可变 Map，无声明缓存空结果，之后不再扫描。子类同名字段遮蔽父类同名字段时以子类为准；`from` 指定的来源字段沿继承链向上查找，到 Object 仍未找到即声明非法。同一目标字段被多条声明写入时立即抛异常。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
 
 ### TransResolver<K, V>
 
@@ -100,17 +86,9 @@ UserResolver cached = TransResolver.get(UserResolver.class);
 
 字典枚举无需注册：首次取解析器时按枚举类建一份索引并注册，同一枚举类只建一份。
 
-### Context
+### 任务结果表
 
-翻译任务的执行上下文，一次任务创建一个：有可解析键时由 `TranslationTask` 在按组聚键完成后创建，全程没有待解析键时任务直接结束、不创建上下文。它按解析器分组保存正/反两张解析结果表：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TranslationTask` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果再交由 `Context.of(forward, reverse)` 装载——`of` 只持有入参，不解析也不拷贝；回填时只查表、不再访问解析器。命名空间即解析器实例，上下文因此依赖 `TransResolver`，但不认识方向。构造返回后上下文即密封：只读、只按命名空间取整张结果表，不允许中途修改。解析器接口不接收上下文，业务代码不直接调用上下文方法。
-
-- `Context` 位于不导出的 `internal` 包，不是对外类型；外部只能经 `TransKit` 触发创建。
-- `forwardTable(namespace)`：取该解析器的正向结果表（码值 → 译文），无对应表时返回 null。
-- `reverseTable(namespace)`：取该解析器的反向结果表（译文 → 码值），无对应表时返回 null。
-- 命名空间按实例身份区分，键按 `equals` 区分；同一命名空间在每个方向上只批量解析一次。
-- 解析在创建上下文的过程中完成、早于任何字段写入：解析器抛异常时本次任务零写入。
-- 反向同样批量解析，回填查反向表写码值字段，不再逐条回源。
-- 上下文非线程安全，任务内单线程使用；随任务结束由 GC 回收，解析器返回的表不被清理。
+执行翻译任务时由 `TranslationTask` 按解析器分组维护正/反两张结果表（任务内私有、只消费一次）：收集方把待解析键直接并入按方向分开的聚合表（不产生每实例的中间集合），`TranslationTask` 对每个解析器各调一次 `resolveAll` 或 `reverseResolveAll`，结果直接建成两张结果表；回填时只查表、不再访问解析器。命名空间即解析器实例，因此两张表按解析器分组，但不认识方向。结果表填充完成后即只读使用，不允许中途修改。解析器接口不接收结果表，业务代码不直接接触结果表。
 
 ### Dict<K, V, E>
 
@@ -156,37 +134,27 @@ Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 
 ### TransDeclarationRegistry + TransDeclaration
 
-翻译声明注册表。按类型缓存 `TransDeclaration`，执行期只读；`TransDeclaration` 位于不导出的 `internal.decl` 包，module path 下不对外可见。
-
-```java
-// 注册翻译声明
-TransDeclarationRegistry.register(Order.class, List.of(
-    new TransDeclaration("userId", "userName", UserResolver.class, true)
-));
-
-// 查询（返回不可变视图）
-Map<String, TransDeclaration> metas = TransDeclarationRegistry.get(Order.class);
-```
+内部声明扫描与缓存入口。首次按类型取声明时扫描 `@TransBinding`：有声明返回不可变 Map，无声明返回空结果并缓存，之后只读复用。`TransDeclaration` 与 `TransDeclarationRegistry` 位于不导出的 `internal.decl` 包，业务代码不直接调用。
 
 ### TransKit.apply / applyAll / applyDeep
 
-唯一的对外执行入口，只暴露 `apply` / `applyAll` / `applyDeep` 并判空包装，把一次任务交给 `TranslationTask`：按声明把待翻译对象分组到解析器、聚键、创建上下文并按解析器组回填。执行期只按字段索引按方向读写，不反射、不查注册表；执行器计划由 `Executor` 按类缓存，深度遍历的字段访问计划由 `ObjectWalker` 自持，`TransKit` 不持有缓存与任务状态。
+唯一的对外执行入口，只暴露 `apply` / `applyAll` / `applyDeep` 并判空包装，把一次任务交给 `TranslationTask`：按声明把待翻译对象分组到解析器、聚键、批量解析并按解析器组回填。执行期只按字段索引按方向读写，不反射、不查注册表；执行器计划由 `Executor` 按类缓存，深度遍历的字段访问计划由 `ObjectWalker` 自持，`TransKit` 不持有缓存与任务状态。
 
 ```java
 TransKit.apply(order);              // 只翻译当前 Order 对象
-TransKit.applyAll(orders);          // 批量翻译集合，一次任务共享执行上下文
+TransKit.applyAll(orders);          // 批量翻译集合，一次任务共用结果表
 TransKit.applyDeep(result);         // 先收集对象图，再分组批量翻译
 ```
 
-- `apply(Translatable)`：参数必须是 `Translatable`，包装为单元素集合后走批量路径，同样创建执行上下文；不解包容器，也不遍历嵌套字段；null 时零动作。
-- `applyAll(Collection<? extends Translatable>)`：批量翻译集合中的对象，一次任务创建一个执行上下文，分四步执行——先按声明把每个实例登记到涉及的解析器（同一实例对同一解析器只出现一次），再按解析器组收集待解析键（正向码值与反向译文分别归组），创建上下文时每个解析器按方向各批量解析一次并锁定结果，最后按解析器组回填字段（每组只处理该解析器的动作）；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复分组与回填；元素类型未注册翻译声明时不翻译、不抛异常；同一任务内只按本批开始前的字段值翻译，不基于本次写入结果再次翻译。批量入口不重载 `apply`，因为同时实现 `Translatable` 与 `Collection<? extends Translatable>` 的类型会让两个重载无法区分。
-- `applyDeep`：由 `ObjectWalker` 收集对象图中的全部 `Translatable` 对象并返回列表，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透**可钻类型**的实例字段；收集完成后由 `TranslationTask` 按声明分组，与 `applyAll` 共用后续按组聚键、上下文构造与回填。收集阶段只发现，不分组、不翻译，翻译阶段写出的对象不再进入本次收集。同一对象与同一容器在一次遍历中只处理一次，共享容器不重复解包；容器自身实现 `Translatable` 时（仅业务自定义的 `Map` / `Iterable` 可能），先收集容器自身再解包，其自身字段不参与下钻。
+- `apply(Translatable)`：参数必须是 `Translatable`，包装为单元素集合后走批量路径，同样走批量解析与回填；不解包容器，也不遍历嵌套字段；null 时零动作。
+- `applyAll(Collection<? extends Translatable>)`：批量翻译集合中的对象，一次任务共用正/反两张结果表，分四步执行——先按声明把每个实例登记到涉及的解析器（同一实例对同一解析器只出现一次），再按解析器组收集待解析键（正向码值与反向译文分别归组），批量解析时每个解析器按方向各解析一次，最后按解析器组回填字段（每组只处理该解析器的动作）；不解包元素内部字段，也不收集嵌套对象；集合为 null 或空时零动作，元素为 null 时跳过；元素按集合迭代顺序处理，同一元素重复出现会重复分组与回填；元素类型未注册翻译声明时不翻译、不抛异常；同一任务内只按本批开始前的字段值翻译，不基于本次写入结果再次翻译。批量入口不重载 `apply`，因为同时实现 `Translatable` 与 `Collection<? extends Translatable>` 的类型会让两个重载无法区分。
+- `applyDeep`：由 `ObjectWalker` 收集对象图中的全部 `Translatable` 对象并返回列表，先解包 `Iterable`、数组、`Map` 值、`Optional`，再穿透**可钻类型**的实例字段；收集完成后由 `TranslationTask` 按声明分组，与 `applyAll` 共用后续按组聚键、批量解析与回填。收集阶段只发现，不分组、不翻译，翻译阶段写出的对象不再进入本次收集。同一对象与同一容器在一次遍历中只处理一次，共享容器不重复解包；容器自身实现 `Translatable` 时（仅业务自定义的 `Map` / `Iterable` 可能），先收集容器自身再解包，其自身字段不参与下钻。
 - `applyDeep` 的根对象不必实现 `Translatable`；类型选择按运行时类，泛型包装、接口或抽象类的实际实现都按运行时对象继续发现，不解析泛型类型实参。
 - `ObjectWalker` 不按声明类型预剪枝；同一实例只收集一次，按 DFS 先序返回 `List<Translatable>`，不分组。遍历深度超过 1000 层时抛异常。
 - `Executor`、`Action`、`ObjectWalker`、`TranslationTask` 不属于独立对外执行入口，外部通过 `TransKit` 执行。
 - 字段不可读或声明非法时立即抛出，不静默跳过。
 - 不保证原子性：正反两个方向的批量解析都在回填前完成，解析器异常时本次任务零写入；回填按解析器组逐实例推进，字段访问或写入抛异常时，异常带字段名，已写入的字段不回滚，本次任务剩余动作与对象不再执行。
-- 字段访问计划与执行器的缓存按运行时类型各自维护且不失效，首次使用后注册的元数据不生效。
+- 字段访问计划、声明扫描与执行器的缓存按运行时类型各自维护且不失效，首次使用后的注解变化不生效。
 
 ### 执行流程
 
@@ -201,13 +169,13 @@ flowchart TD
     B -- 是 --> L[加入返回列表]
     L --> W
     W -->|收集完成| G
-    G --> COL[阶段1 按解析器组聚键：Action.collectKeys<br/>每组只处理该解析器的动作<br/>产出按 resolver 分组、按方向分开的待解析键]
-    COL --> LOAD[阶段2 TranslationTask.createContext<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>Context.of(forward, reverse) 只装载<br/>返回即密封]
+    G --> COL[阶段1 按解析器组聚键：Action.readKey 返回本动作的输入键<br/>每组只处理该解析器的动作<br/>产出按 resolver 分组、按方向分开的待解析键]
+    COL --> LOAD[阶段2 批量解析<br/>每个 resolver 正向一次 resolveAll、反向一次 reverseResolveAll<br/>结果建成正/反两张私有结果表]
     LOAD --> AP[阶段3 按解析器组只读回填：Action.apply<br/>正向查正向表<br/>反向查反向表]
     AP --> Z[结束]
 ```
 
-执行器计划在 `Executor.get(type)` 首次调用时按运行时类型构建：读 `TransDeclarationRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。分组、收集与回填复用同一份计划：按解析器组把待解析键并入正/反两组聚合表，由 `TranslationTask.createContext` 按方向批量解析后交给 `Context.of(forward, reverse)` 装载，返回即密封；回填阶段只读两张表写字段，生产方与消费方只通过上下文传递信息。
+执行器计划在 `Executor.get(type)` 首次调用时按运行时类型构建：读 `TransDeclarationRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。分组、收集与回填复用同一份计划：按解析器组把待解析键并入正/反两组聚合表，由 `TranslationTask` 按方向批量解析建成任务内私有的正/反两张结果表；回填阶段只读两张表写字段，生产方与消费方只通过这两张表传递信息。
 
 `apply(Translatable)` 包装为单元素集合后走同一四阶段；`applyDeep` 先收集完整对象图，再按声明分组并走同一执行链，翻译阶段写出的对象不进入本次收集。
 
@@ -254,10 +222,9 @@ void batchSave(SaveRequest request);
 
 翻译标识由两部分组成：类型级标记接口 `io.github.archtiger.nut.trans.base.Translatable` 与字段级注解 `@TransBinding`。以下规则是对外行为契约的唯一来源。
 
-### 规则 1 注册与执行的类型都必须实现 Translatable
+### 规则 1 执行类型必须实现 Translatable
 
-- 注册翻译元数据时，目标类型必须实现 `Translatable`，否则不得注册。
-- 执行翻译时，框架只翻译实现了 `Translatable` 的类型实例；未实现该接口的类型，即使字段标注了 `@TransBinding`，也不参与翻译。
+- 执行翻译时，框架只翻译实现了 `Translatable` 的类型实例；未实现该接口的类型，即使字段标注了 `@TransBinding`，也不参与声明扫描和翻译。
 
 ### 规则 2 注解标在被写入的字段上，from 指向读取来源
 
@@ -298,18 +265,17 @@ void batchSave(SaveRequest request);
 ### 规则 6 resolver 必须已注册且支持声明的方向
 
 - `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为字典枚举（首次取解析器时按枚举类建索引并注册）。未注册时翻译失败并抛出异常。
-- `forward = false` 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），在创建上下文、批量反向解析时抛出，不静默跳过，也不会留下部分写入。
-- 同一 resolver 的 `resolveAll` 与 `reverseResolveAll` 须返回不同的 Map 实例；共用同一对象时创建上下文即抛 IllegalStateException，不静默按方向覆盖。
+- `forward = false` 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），在批量反向解析时抛出，不静默跳过，也不会留下部分写入。
 
 ### 规则 7 公开 API 命名遵循统一术语
 
 - 同一概念全库只用一个术语。
-- 公开翻译域类型以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransDeclarationRegistry`、`TransKit`、`TransBinding`、`TransTraversal`。
-- 不导出的 `internal` 实现类按职责命名：`TransDeclaration`、`TranslationTask`、`Executor`、`ActionCompiler`、`Action`、`Context`、`ObjectWalker`、`BindingScanner`、`NodeClassifier`、`TraversalConfig`。
+- 公开翻译域类型以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransKit`、`TransBinding`、`TransTraversal`。
+- 不导出的 `internal` 实现类按职责命名：`TransDeclaration`、`TransDeclarationRegistry`、`TranslationTask`、`Executor`、`ActionCompiler`、`Action`、`ObjectWalker`、`NodeClassifier`、`TraversalConfig`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
 - 方法名以动词开头；同一方法名不得用重载承载不同语义；除 `Supplier` 外，不得直接暴露 JDK 泛型函数式类型（如 `Function`、`BiFunction`）。
 
 ## 尚未纳入契约的范围
 
-事务与回滚、跨任务译文缓存、继承组合、翻译器注册表的线程安全、批量预取的分批大小上限尚未定义，不属于本契约。任务内的一次性批量预取与正/反两张结果表已在 `Context` 章节定义。
+事务与回滚、跨任务译文缓存、继承组合、翻译器注册表的线程安全、批量预取的分批大小上限尚未定义，不属于本契约。任务内的一次性批量预取与正/反两张结果表已在「任务结果表」章节定义。

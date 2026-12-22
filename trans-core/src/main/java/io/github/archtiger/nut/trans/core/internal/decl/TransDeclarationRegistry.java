@@ -1,30 +1,37 @@
 package io.github.archtiger.nut.trans.core.internal.decl;
 
+import io.github.archtiger.bytebean.core.ReflectUtil;
+import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.Translatable;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Optional;
+import java.util.Set;
 
 /**
- * 翻译声明注册表：一个类一次性注册完整声明，注册后锁定。
+ * 翻译声明注册表：按业务类型缓存扫描结果，无声明时缓存 {@link Optional#empty()}。
  * <p>
- * 列表内同一目标字段重复立即抛异常；同一类二次注册同样抛异常。
- * 手动注册与注解扫描共用本入口，但同一类只由一方完成注册：已手动注册的类不再扫描注解，
- * 未注册的类由执行器首次构建时扫描并注册。缓存按类索引，类型卸载时随之回收。
+ * 注解扫描与缓存同在此处，外部只需 {@link #get}；首次 get 时扫描并锁定结果，之后只读复用。
+ * 同一目标字段被多条声明写入时立即抛异常。缓存不失效，类型卸载时随之回收。
  *
  * @author : LiXin
  * @date : 2026/12/11
  */
 public final class TransDeclarationRegistry {
 
-    private static final ClassValue<AtomicReference<Map<String, TransDeclaration>>> CACHE = new ClassValue<>() {
+    private static final ClassValue<Optional<Map<String, TransDeclaration>>> CACHE = new ClassValue<>() {
         @Override
-        protected AtomicReference<Map<String, TransDeclaration>> computeValue(Class<?> type) {
-            return new AtomicReference<>();
+        @SuppressWarnings("unchecked")
+        protected Optional<Map<String, TransDeclaration>> computeValue(Class<?> type) {
+            return scan((Class<? extends Translatable>) type);
         }
     };
 
@@ -32,40 +39,37 @@ public final class TransDeclarationRegistry {
     }
 
     /**
-     * 注册业务类型的完整翻译声明，转为不可变 Map 后锁定。
-     *
-     * @param type  业务类型，非 null
-     * @param metas 该类型的全部声明，非 null；空列表表示注册为空声明
-     * @throws IllegalStateException 列表内目标字段重复，或该类型已注册（手动或扫描）
+     * 取该类型的声明表：首次调用扫描注解，无声明缓存为空 Optional，之后只读复用。
      */
-    public static <T extends Translatable> void register(Class<T> type, List<TransDeclaration> metas) {
+    public static Optional<Map<String, TransDeclaration>> get(Class<? extends Translatable> type) {
         Objects.requireNonNull(type, "type is null");
-        Objects.requireNonNull(metas, "metas is null");
-        final Map<String, TransDeclaration> table = new LinkedHashMap<>(Math.max(1, metas.size()));
+        return CACHE.get(type);
+    }
+
+    /**
+     * 沿继承链收集 {@link TransBinding} 声明；子类同名字段遮蔽父类时跳过父类那份，
+     * static 与合成字段跳过。字段来自 ByteBean {@link ReflectUtil#getFields}。
+     */
+    private static Optional<Map<String, TransDeclaration>> scan(Class<? extends Translatable> type) {
+        final List<TransDeclaration> metas = new ArrayList<>();
+        final Set<String> shadowed = new HashSet<>();
+        for (Field field : ReflectUtil.getFields(type)) {
+            if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
+            if (!shadowed.add(field.getName())) continue;
+            if (field.getAnnotation(TransBinding.class) != null) {
+                metas.add(TransDeclaration.of(field));
+            }
+        }
+        if (metas.isEmpty()) {
+            return Optional.empty();
+        }
+        final Map<String, TransDeclaration> table = new HashMap<>(metas.size());
         for (TransDeclaration meta : metas) {
-            // target 是"被写入"方：同一个 target 只允许一条声明，多个 origin 可以共享同一 resolver 写不同 target
             if (table.putIfAbsent(meta.targetName(), meta) != null) {
                 throw new IllegalStateException("Field " + meta.targetName()
                         + " has more than one translation declaration in " + type.getName());
             }
         }
-        if (!CACHE.get(type).compareAndSet(null, Collections.unmodifiableMap(table))) {
-            throw new IllegalStateException(type.getName() + " already registered");
-        }
-    }
-
-    /**
-     * 取该类型的声明表，未注册时返回空 Map；返回值即注册时锁定的不可变 Map，不再包装。
-     */
-    public static Map<String, TransDeclaration> get(Class<? extends Translatable> type) {
-        final Map<String, TransDeclaration> table = CACHE.get(type).get();
-        return table == null ? Collections.emptyMap() : table;
-    }
-
-    /**
-     * 该类型是否已完成注册；执行器据此决定是否扫描注解。
-     */
-    public static boolean isRegistered(Class<? extends Translatable> type) {
-        return CACHE.get(type).get() != null;
+        return Optional.of(Collections.unmodifiableMap(table));
     }
 }

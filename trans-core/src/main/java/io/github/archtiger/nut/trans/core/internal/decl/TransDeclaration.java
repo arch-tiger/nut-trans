@@ -10,7 +10,7 @@ import java.util.Objects;
 /**
  * 翻译声明：单条字段级翻译关系，绑定码值字段名、目标字段名、解析器类型与执行方向。
  * <p>
- * record 自身不可变。由 {@code BindingScanner} 从注解构建，执行端只消费这个 record。
+ * record 自身不可变。由 {@link TransDeclarationRegistry} 从注解构建，执行端只消费这个 record。
  * resolver 与 {@link TransBinding#resolver()} 同为 {@link Class}，执行期按类取唯一实例，
  * 避免同一解析器声明出多个实例。
  * <p>
@@ -55,7 +55,6 @@ public record TransDeclaration(
 
     /**
      * 校验字段能从给定类沿继承链向上找到，缺失即抛声明非法异常。
-     * role 用于拼统一的消息。
      */
     private static void requireFieldReachable(Class<?> from, String fieldName) {
         if (isFieldMissing(from, fieldName)) {

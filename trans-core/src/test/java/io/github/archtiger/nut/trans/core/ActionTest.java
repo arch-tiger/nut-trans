@@ -1,11 +1,9 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,44 +14,57 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ActionTest {
 
+    @BeforeAll
+    static void register() {
+        TestResolvers.ensureRegistered();
+    }
+
     public static class FwdHit implements Translatable {
         Integer code = 1;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         String text;
     }
 
     public static class FwdMiss implements Translatable {
         Integer code = 9;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         String text = "原值";
     }
 
     public static class FwdNullCode implements Translatable {
         Integer code = null;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         String text = "原值";
     }
 
     public static class RevHit implements Translatable {
         Integer code;
+        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         String text = "已支付";
     }
 
     public static class RevMiss implements Translatable {
         Integer code = 5;
+        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         String text = "未知";
     }
 
     public static class RevNullTarget implements Translatable {
         Integer code = 5;
+        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         String text = null;
     }
 
     public static class TypeMismatch implements Translatable {
         Integer code = 1;
+        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
         Long number;
     }
 
     // TC-EXEC-043: 反向的 target 只需可读，final 字段不应被要求可写
     public static class RevFinalTarget implements Translatable {
         Integer code = 5;
+        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         final String text = "已支付";
     }
 
@@ -64,14 +75,12 @@ class ActionTest {
     }
 
     public static class ShadowChild extends ShadowParent {
+        @TransBinding(from = "code", resolver = TestResolvers.ShadowReverse.class, forward = false)
         final String text = "子类值";
     }
 
     @Test
     void forwardHit_writesTranslation() {
-        TransDeclarationRegistry.register(FwdHit.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.FORWARD, true)));
-
         final FwdHit bean = new FwdHit();
         TransKit.apply(bean);
 
@@ -80,9 +89,6 @@ class ActionTest {
 
     @Test
     void forwardMiss_keepsOriginalValue() {
-        TransDeclarationRegistry.register(FwdMiss.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.FORWARD, true)));
-
         final FwdMiss bean = new FwdMiss();
         TransKit.apply(bean);
 
@@ -93,8 +99,6 @@ class ActionTest {
     void forwardNullCode_skipsResolverAndValue() {
         final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.FORWARD);
         final int before = resolver.forwardCalls.get();
-        TransDeclarationRegistry.register(FwdNullCode.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.FORWARD, true)));
 
         final FwdNullCode bean = new FwdNullCode();
         TransKit.apply(bean);
@@ -105,9 +109,6 @@ class ActionTest {
 
     @Test
     void reverseHit_writesCode() {
-        TransDeclarationRegistry.register(RevHit.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.REVERSE, false)));
-
         final RevHit bean = new RevHit();
         TransKit.apply(bean);
 
@@ -116,9 +117,6 @@ class ActionTest {
 
     @Test
     void reverseMiss_keepsOriginalCode() {
-        TransDeclarationRegistry.register(RevMiss.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.REVERSE, false)));
-
         final RevMiss bean = new RevMiss();
         TransKit.apply(bean);
 
@@ -129,8 +127,6 @@ class ActionTest {
     void reverseNullTarget_skipsResolverAndCode() {
         final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.REVERSE);
         final int before = resolver.reverseCalls.get();
-        TransDeclarationRegistry.register(RevNullTarget.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.REVERSE, false)));
 
         final RevNullTarget bean = new RevNullTarget();
         TransKit.apply(bean);
@@ -141,9 +137,6 @@ class ActionTest {
 
     @Test
     void writeTypeMismatch_reportsFieldName() {
-        TransDeclarationRegistry.register(TypeMismatch.class, List.of(new TransDeclaration("code", "number",
-                TestResolvers.FORWARD, true)));
-
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new TypeMismatch()));
         assertTrue(e.getMessage().contains("number"), e.getMessage());
@@ -152,9 +145,6 @@ class ActionTest {
     // TC-EXEC-043: 反向的 target 为 final 仍可读
     @Test
     void reverseFinalTarget_readsViaGetter() {
-        TransDeclarationRegistry.register(RevFinalTarget.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.REVERSE, false)));
-
         final RevFinalTarget bean = new RevFinalTarget();
         TransKit.apply(bean);
 
@@ -164,9 +154,6 @@ class ActionTest {
     // TC-EXEC-044: 父子同名字段遮蔽，反向读子类 final 槽、写码值字段
     @Test
     void reverseShadowedTarget_readsSubclassSlot() {
-        TransDeclarationRegistry.register(ShadowChild.class, List.of(new TransDeclaration("code", "text",
-                TestResolvers.SHADOW_REVERSE, false)));
-
         final ShadowChild bean = new ShadowChild();
         TransKit.apply(bean);
 

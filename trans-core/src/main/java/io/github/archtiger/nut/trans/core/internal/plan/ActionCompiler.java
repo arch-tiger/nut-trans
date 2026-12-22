@@ -27,12 +27,6 @@ public final class ActionCompiler {
     }
 
     /**
-     * 一个解析器名下的动作，按方向分开；方向由声明在构建期编码，执行期不再判定。
-     */
-    public record ResolverActions(Action[] forward, Action[] reverse) {
-    }
-
-    /**
      * 把已注册的声明列表编译成按解析器分组的动作表。
      *
      * @param type      业务类型，仅用于拼异常消息
@@ -47,55 +41,99 @@ public final class ActionCompiler {
         if (metas.isEmpty()) {
             return Collections.emptyMap();
         }
-        final Map<TransResolver<?, ?>, Builder> grouped = new IdentityHashMap<>(metas.size());
-        final Map<Integer, String> writes = new HashMap<>(metas.size());
-        final Map<Integer, String> reads = new HashMap<>(metas.size());
-        for (TransDeclaration meta : metas) {
-            final boolean reverse = !meta.forward();
-            final String readName = reverse ? meta.targetName() : meta.originName();
-            final String writeName = reverse ? meta.originName() : meta.targetName();
-            final String readRole = reverse ? "Target" : "Origin";
-            final String writeRole = reverse ? "Origin" : "Target";
+        // 校验登记区：读/写索引的冲突检测状态，循环结束后再做读写交叉校验
+        Map<Integer, String> writes = new HashMap<>(metas.size());
+        Set<Integer> reads = new HashSet<>(metas.size());
+        // 分组构建区：按解析器身份累积动作，循环结束后冻结
+        Map<TransResolver<?, ?>, Builder> grouped = new IdentityHashMap<>(metas.size());
 
-            // 读索引恒取 getter、写索引恒取 setter：二者按 bytebean 的 get/set 场景各自负责，不混用；
-            // 不可写字段的 setter 索引为 -1，直接据此判不可写，无需另加校验层。
-            final int readIndex = accessors.getterIndexOfName(readName);
-            if (readIndex < 0) {
-                throw new IllegalStateException(
-                        readRole + " field " + readName + " not found in " + type.getName());
-            }
-            final int writeIndex = accessors.setterIndexOfName(writeName);
-            if (writeIndex < 0) {
-                throw new IllegalStateException(
-                        writeRole + " field " + writeName + " not writable in " + type.getName());
-            }
-            if (readIndex == writeIndex) {
-                throw new IllegalStateException(
-                        "Origin and target must differ: " + meta.originName() + " in " + type.getName());
-            }
-            if (writes.putIfAbsent(writeIndex, writeName) != null) {
-                throw new IllegalStateException(
-                        "Field " + writeName + " written by more than one declaration in " + type.getName());
-            }
-            // 同一读索引被多个 action 复用时只保留首个字段名，cross-check 只关心索引存在性
-            reads.putIfAbsent(readIndex, readName);
-            final FieldBinding field = new FieldBinding(accessors, readIndex, writeIndex, writeName);
-            final Action action = Action.of(field);
-            // 构建期按声明的类取唯一解析器实例，方向编码进分组；二者都不进 Action
-            final TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
-            final Builder builder = grouped.computeIfAbsent(resolver, key -> new Builder());
-            (reverse ? builder.reverse : builder.forward).add(action);
+        for (TransDeclaration meta : metas) {
+            CompiledAction action = compileOne(type, accessors, meta, writes, reads);
+            action.addTo(grouped);
         }
+        checkReadWriteCross(type, writes, reads);
+        return freeze(grouped);
+    }
+
+    /**
+     * 编译单条声明：解析方向语义 → 校验读/写索引 → 登记冲突检测状态 → 构建动作。
+     * 返回的 {@link CompiledAction} 携带解析器与方向，由调用方按解析器分组。
+     */
+    private static CompiledAction compileOne(Class<? extends Translatable> type,
+                                             FieldAccessors accessors,
+                                             TransDeclaration meta,
+                                             Map<Integer, String> writes,
+                                             Set<Integer> reads) {
+        // 方向决定读/写字段：正向读 origin 写 target，反向读 target 写 origin
+        boolean reverse = !meta.forward();
+        String readName = reverse ? meta.targetName() : meta.originName();
+        String writeName = reverse ? meta.originName() : meta.targetName();
+        String readRole = reverse ? "Target" : "Origin";
+        String writeRole = reverse ? "Origin" : "Target";
+
+        // 读索引恒取 getter、写索引恒取 setter：二者按 bytebean 的 get/set 场景各自负责，不混用；
+        // 不可写字段的 setter 索引为 -1，直接据此判不可写，无需另加校验层。
+        int readIndex = accessors.getterIndexOfName(readName);
+        if (readIndex < 0) {
+            throw new IllegalStateException(
+                    readRole + " field " + readName + " not found in " + type.getName());
+        }
+        int writeIndex = accessors.setterIndexOfName(writeName);
+        if (writeIndex < 0) {
+            throw new IllegalStateException(
+                    writeRole + " field " + writeName + " not writable in " + type.getName());
+        }
+        if (readIndex == writeIndex) {
+            throw new IllegalStateException(
+                    "Origin and target must differ: " + meta.originName() + " in " + type.getName());
+        }
+        if (writes.putIfAbsent(writeIndex, writeName) != null) {
+            throw new IllegalStateException(
+                    "Field " + writeName + " written by more than one declaration in " + type.getName());
+        }
+        // reads 只登记索引：同一读索引被多个 action 复用时合法存在，cross-check 只关心索引存在性
+        reads.add(readIndex);
+
+        FieldBinding field = new FieldBinding(accessors, readIndex, writeIndex, writeName);
+        Action action = Action.of(field);
+        // 构建期按声明的类取唯一解析器实例，方向编码进分组；二者都不进 Action
+        TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
+        return new CompiledAction(action, resolver, reverse);
+    }
+
+    /**
+     * 读写交叉校验：某字段被一条声明写入、同时被另一条读取时，结果依赖动作执行顺序，判声明非法。
+     */
+    private static void checkReadWriteCross(Class<? extends Translatable> type,
+                                            Map<Integer, String> writes,
+                                            Set<Integer> reads) {
         writes.forEach((index, field) -> {
-            final String readField = reads.get(index);
-            if (readField != null) {
+            if (reads.contains(index)) {
                 throw new IllegalStateException("Field " + field + " written by one declaration and read by "
                         + "another, so the result depends on action order: " + type.getName());
             }
         });
-        final Map<TransResolver<?, ?>, ResolverActions> frozen = new IdentityHashMap<>(grouped.size());
+    }
+
+    /**
+     * 冻结分组：把每个解析器名下的 Builder 转成不可变的 ResolverActions，包一层不可变 Map。
+     */
+    private static Map<TransResolver<?, ?>, ResolverActions> freeze(
+            Map<TransResolver<?, ?>, Builder> grouped) {
+        Map<TransResolver<?, ?>, ResolverActions> frozen = new IdentityHashMap<>(grouped.size());
         grouped.forEach((resolver, builder) -> frozen.put(resolver, builder.freeze()));
         return Collections.unmodifiableMap(frozen);
+    }
+
+    /**
+     * 单条声明编译后的产物：动作本体 + 分组所需的解析器与方向。
+     * 作用是把"构建动作"与"按解析器分组"两步解耦，让 compileOne 不必直接操作分组 Map。
+     */
+    private record CompiledAction(Action action, TransResolver<?, ?> resolver, boolean reverse) {
+        void addTo(Map<TransResolver<?, ?>, Builder> grouped) {
+            Builder builder = grouped.computeIfAbsent(resolver, r -> new Builder());
+            (reverse ? builder.reverse : builder.forward).add(action);
+        }
     }
 
     private static final class Builder {

@@ -1,8 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +19,7 @@ class TransKitBatchTest {
 
     public static class BatchBean implements Translatable {
         Integer code;
+        @TransBinding(from = "code", resolver = TestResolvers.Batch.class)
         String text;
     }
 
@@ -30,25 +30,22 @@ class TransKitBatchTest {
 
     public static class RepeatBean implements Translatable {
         Integer code;
+        @TransBinding(from = "code", resolver = TestResolvers.Batch.class)
         String text;
     }
 
     public static class TwoFieldBean implements Translatable {
         Integer code = 1;
         Integer other = 2;
+        @TransBinding(from = "code", resolver = TestResolvers.Batch.class)
         String text;
+        @TransBinding(from = "other", resolver = TestResolvers.Second.class)
         String label;
     }
 
     @BeforeAll
     static void register() {
-        TransDeclarationRegistry.register(BatchBean.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.BATCH, true)));
-        TransDeclarationRegistry.register(RepeatBean.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.BATCH, true)));
-        TransDeclarationRegistry.register(TwoFieldBean.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.BATCH, true),
-                new TransDeclaration("other", "label", TestResolvers.SECOND, true)));
+        TestResolvers.ensureRegistered();
     }
 
     private static BatchBean bean(int code) {
