@@ -3,11 +3,7 @@ package io.github.archtiger.nut.trans.core.internal.walk;
 import io.github.archtiger.nut.trans.base.Translatable;
 
 import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 /**
  * 对象图遍历器：唯一入口 {@link #apply(Object)} 输入根对象，返回发现的 {@link Translatable} 列表。
