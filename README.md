@@ -48,7 +48,7 @@ TransKit.apply(order);
 
 `trans-core` 只提供能力，不负责装配：
 
-- 提供：注册 API、`@TransBinding` 注解、`TransDeclaration` 工厂、对象图遍历与穿透范围配置、执行器构建与执行入口。
+- 提供：注册 API、`@TransBinding` 注解、对象图遍历与穿透范围配置、执行器构建与执行入口。
 - 不负责：何时调用 `TransDeclarationRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
 - 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
 - 模块：`trans-base` 是 JPMS 模块 `io.github.archtiger.nut.trans.base`，承载声明类型与解析器 API（含 `Dict`、`TransResolver` 及解析器缓存）；`trans-core` 是 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（含 `TransDeclaration`），执行上下文、执行器、动作、遍历器与注解扫描器在不导出的 `.internal` 包。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
@@ -141,26 +141,17 @@ String translated = resolver.resolveOne(2);              // "已支付"
 Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 ```
 
-### 声明入口：TransDeclaration / TransBinding
+### 声明入口：@TransBinding
 
-翻译意图的两种声明方式，**执行策略在此确定**：
-
-| 方式 | 适用场景 | 策略 |
-|:---|:---|:---|
-| `TransDeclaration.of(...)` 手动构造 | 编程式注册 | 由 `policy` 参数指定，默认 FORWARD |
-| `@TransBinding` 注解 | 声明在字段上 | 由 `policy` 属性指定，默认 FORWARD |
+翻译意图声明在字段上，**执行策略在此确定**：
 
 ```java
-// 手动声明（Lambda 工厂传入 getter 引用，resolver 传实现类）
-TransDeclaration.of(Order::getUserId, Order::getUserName, UserResolver.class);                        // FORWARD
-TransDeclaration.of(ReverseOrder::getStatusText, ReverseOrder::getCode, OrderStatusDict.class, TransPolicy.REVERSE);
-
-// 注解声明（标在被写入的目标字段上，from 指向读取来源）
+// 标在被写入的目标字段上，from 指向读取来源
 @TransBinding(from = "userId", resolver = UserResolver.class)
 @TransBinding(from = "statusText", resolver = OrderStatusDict.class, policy = TransPolicy.REVERSE)
 ```
 
-两种声明的 `resolver` 一致，都是解析器实现类 `Class<? extends TransSource>`；执行期按该类取唯一实例，同一解析器不会因声明来源不同而生成多个实例。
+`resolver` 是解析器实现类 `Class<? extends TransSource>`；执行期按该类取唯一实例，同一解析器不会因声明来源不同而生成多个实例。`policy` 默认 FORWARD。
 
 策略在声明时确定后，执行端只按声明执行——FORWARD 时：收集全部 origin 码值（from 指向的字段） → 每个解析器一次 `resolveAll` 预取 → 从正向表查译文写入 target（标注字段）；REVERSE 时方向相反。
 
@@ -171,7 +162,7 @@ TransDeclaration.of(ReverseOrder::getStatusText, ReverseOrder::getCode, OrderSta
 ```java
 // 注册翻译声明
 TransDeclarationRegistry.register(Order.class, List.of(
-    TransDeclaration.of(Order::getUserId, Order::getUserName, UserResolver.class)
+    new TransDeclaration("userId", "userName", UserResolver.class, TransPolicy.FORWARD)
 ));
 
 // 查询（返回不可变视图）

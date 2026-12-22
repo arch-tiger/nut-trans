@@ -2,6 +2,8 @@ package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.Translatable;
+import io.github.archtiger.nut.trans.core.internal.TransDeclaration;
+import io.github.archtiger.nut.trans.core.internal.TransDeclarationRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

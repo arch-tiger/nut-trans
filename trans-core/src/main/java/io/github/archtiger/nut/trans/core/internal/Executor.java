@@ -1,10 +1,12 @@
 package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
+import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.TransDeclarationRegistry;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.*;
 
 /**
@@ -41,7 +43,9 @@ public final class Executor {
 
     private final FieldAccessors accessors;
     private final Action[] actions;
-    /** 本类动作涉及的解析器，按身份去重、保持动作顺序；构建期算好，分组期只读 */
+    /**
+     * 本类动作涉及的解析器，按身份去重、保持动作顺序；构建期算好，分组期只读
+     */
     private final TransResolver<?, ?>[] resolvers;
 
     private Executor(FieldAccessors accessors, Action[] actions, TransResolver<?, ?>[] resolvers) {
@@ -113,7 +117,7 @@ public final class Executor {
     private static Executor build(Class<? extends Translatable> type) {
         synchronized (SCAN_LOCKS.get(type)) {
             if (!TransDeclarationRegistry.isRegistered(type)) {
-                BindingScanner.scan(type);
+                scan(type);
             }
         }
         final Optional<FieldAccessors> holder = FieldAccessors.of(type);
@@ -143,5 +147,27 @@ public final class Executor {
             }
         }
         return resolvers.toArray(new TransResolver<?, ?>[0]);
+    }
+
+    /**
+     * 扫描类型及其父类声明的字段，把带 {@link TransBinding} 的目标字段一次性注册。
+     * 继承链上子类同名字段遮蔽父类时，跳过父类那份；static 与合成字段跳过；
+     * from 字段沿继承链向上到 Object 仍未找到时立即抛异常。
+     *
+     * @param type 业务类型，非 null
+     */
+    private static void scan(Class<? extends Translatable> type) {
+        final List<TransDeclaration> metas = new ArrayList<>();
+        final Set<String> shadowed = new HashSet<>();
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
+                if (!shadowed.add(field.getName())) continue; // 被下层遮蔽
+                if (field.getAnnotation(TransBinding.class) != null) {
+                    metas.add(TransDeclaration.of(field));
+                }
+            }
+        }
+        TransDeclarationRegistry.register(type, metas);
     }
 }

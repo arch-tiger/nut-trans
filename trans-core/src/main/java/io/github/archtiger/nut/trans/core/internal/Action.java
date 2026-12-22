@@ -4,7 +4,6 @@ import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.base.TransPolicy;
-import io.github.archtiger.nut.trans.core.TransDeclaration;
 
 import java.util.Map;
 import java.util.Objects;
