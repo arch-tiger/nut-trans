@@ -11,6 +11,7 @@
     <modules>
         <module>trans-base</module>
         <module>trans-core</module>
+        <module>trans-spring-boot-starter</module>
     </modules>
 
     <properties>
@@ -19,6 +20,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <bytebean.version>0.7.0</bytebean.version>
         <junit.version>5.14.2</junit.version>
+        <!-- Spring 编译期基线：仅 starter 模块编译期借用，provided 不传递，运行期由应用方 classpath 决定 -->
+        <spring-boot.version>3.3.5</spring-boot.version>
+        <aspectj.version>1.9.22</aspectj.version>
     </properties>
 
     <dependencyManagement>
@@ -48,6 +52,17 @@
                 <artifactId>junit-jupiter</artifactId>
                 <version>${junit.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <!-- starter 编译期借用的 Spring 依赖：版本统一在此管理，子模块不写版本号 -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-autoconfigure</artifactId>
+                <version>${spring-boot.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.aspectj</groupId>
+                <artifactId>aspectjweaver</artifactId>
+                <version>${aspectj.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

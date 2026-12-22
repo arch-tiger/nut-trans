@@ -14,5 +14,8 @@ public enum TransPosition {
     RETURN,
 
     /** 方法全部参数：null 或非 Translatable 的参数零动作 */
-    PARAMETER
+    PARAMETER,
+
+    /** 方法参数与返回值都翻译：等价于 PARAMETER + RETURN 的组合 */
+    BOTH
 }

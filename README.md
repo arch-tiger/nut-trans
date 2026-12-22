@@ -205,6 +205,7 @@ flowchart TD
 
 - `RETURN`：方法正常返回后翻译返回值。
 - `PARAMETER`：方法执行前翻译每个参数。
+- `BOTH`：方法执行前翻译每个参数，返回后翻译返回值（`PARAMETER` + `RETURN` 的组合）。
 - 位置值为 null 时零动作；根对象不必实现 `Translatable`，可钻包装层与嵌套对象图中的 `Translatable` 都会被翻译。
 
 ```java
@@ -216,7 +217,21 @@ void save(Order order);
 
 @Trans(TransPosition.PARAMETER)
 void batchSave(SaveRequest request);
+
+@Trans(TransPosition.BOTH)
+Order update(Order order);
 ```
+
+### Spring Boot 自动装配：trans-spring-boot-starter
+
+`@Trans` 的拦截由 `trans-spring-boot-starter` 完成：引入依赖后自动装配一个 AOP 切面拦截标注 `@Trans` 的方法，无需应用方手写配置。
+
+- 注解只支持方法级；标在类、字段上不生效。
+- `RETURN`：方法正常返回后，对返回值执行 `TransKit.applyDeep`；返回值为 null 时零动作。方法抛异常时不执行翻译。
+- `PARAMETER`：方法执行前，对每个参数执行 `TransKit.applyDeep`；参数为 null 时跳过。
+- `BOTH`：方法执行前翻译每个参数，返回后翻译返回值；两条规则各自适用。
+- 翻译过程中抛出的异常直接向上抛出，不静默吞掉；此时方法本身若已执行完毕，返回的是带翻译异常的调用结果。
+- starter 不传递 Spring Boot 版本，编译期以 Spring Boot 3.x 的 API 为基线，运行期由应用方 classpath 决定实际版本，Spring Boot 3.x 与 4.x 均可使用。
 
 ## 翻译标识契约
 
