@@ -1,5 +1,6 @@
 package io.github.archtiger.nut.trans.spring.autoconfigure;
 
+import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.spring.aop.TransAspect;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -7,9 +8,15 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.context.annotation.Bean;
 
 /**
- * nut-trans Spring Boot 自动装配：classpath 存在 AspectJ（{@link ProceedingJoinPoint}）时，
- * 注册 {@link TransAspect} 切面，使 {@code @Trans} 方法级翻译生效。
+ * nut-trans Spring Boot 自动装配。
  * <p>
+ * 两件事独立生效：
+ * <ul>
+ *   <li>{@link ResolverRegistrar}：无条件装配，把容器中所有 {@link TransResolver} 类型 Bean
+ *       批量登记进全局注册表，省去手写 {@code TransResolver.register}。</li>
+ *   <li>{@link TransAspect}：仅在 classpath 存在 AspectJ（{@link ProceedingJoinPoint}）时装配，
+ *       使 {@code @Trans} 方法级翻译生效。</li>
+ * </ul>
  * 不传递 Spring Boot 版本；编译期以 Spring Boot 3.x API 为基线，运行期由应用方 classpath 决定实际版本，
  * 因此 Spring Boot 3.x 与 4.x 均可加载本配置。
  *
@@ -17,15 +24,25 @@ import org.springframework.context.annotation.Bean;
  * @date : 2026/12/22
  */
 @AutoConfiguration
-@ConditionalOnClass(ProceedingJoinPoint.class)
 public class TransAutoConfiguration {
 
     /**
-     * 注册 {@code @Trans} 翻译切面 Bean。
+     * 注册解析器 Bean 自动登记器：容器单例就绪后批量注册所有 {@link TransResolver} Bean。
+     *
+     * @return 解析器注册器实例
+     */
+    @Bean
+    public ResolverRegistrar resolverRegistrar() {
+        return new ResolverRegistrar();
+    }
+
+    /**
+     * 注册 {@code @Trans} 翻译切面 Bean：仅在 classpath 存在 AspectJ 时生效。
      *
      * @return 翻译切面实例
      */
     @Bean
+    @ConditionalOnClass(ProceedingJoinPoint.class)
     public TransAspect transAspect() {
         return new TransAspect();
     }

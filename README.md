@@ -224,7 +224,11 @@ Order update(Order order);
 
 ### Spring Boot 自动装配：trans-spring-boot-starter
 
-`@Trans` 的拦截由 `trans-spring-boot-starter` 完成：引入依赖后自动装配一个 AOP 切面拦截标注 `@Trans` 的方法，无需应用方手写配置。
+引入依赖后自动装配两件事，均无需应用方手写配置。
+
+**解析器自动注册**：容器单例全部就绪后，把容器中所有 `TransResolver` 类型的 Bean 批量登记进全局注册表，省去手写 `TransResolver.register`。Resolver 只要声明为 Spring Bean（如 `@Component` 或 `@Bean` 方法）即可，注册 key 为去除 CGLIB 代理后的原始类，与 `@TransBinding(resolver = XxxResolver.class)` 对得上；已注册的类型幂等复用。
+
+**`@Trans` 方法拦截**：自动装配一个 AOP 切面拦截标注 `@Trans` 的方法。
 
 - 注解只支持方法级；标在类、字段上不生效。
 - `RETURN`：方法正常返回后，对返回值执行 `TransKit.applyDeep`；返回值为 null 时零动作。方法抛异常时不执行翻译。
