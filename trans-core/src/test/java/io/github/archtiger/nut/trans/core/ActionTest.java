@@ -5,7 +5,6 @@ import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -69,8 +68,8 @@ class ActionTest {
 
     @Test
     void forwardHit_writesTranslation() {
-        TransRegistry.register(FwdHit.class, List.of(new TransMeta<Integer, String>("code", "text",
-                TestResolvers.forwardOnly(Map.of(1, "已支付")), TransPolicy.FORWARD)));
+        TransRegistry.register(FwdHit.class, List.of(new TransMeta("code", "text",
+                TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final FwdHit bean = new FwdHit();
         TransKit.apply(bean);
@@ -80,8 +79,8 @@ class ActionTest {
 
     @Test
     void forwardMiss_keepsOriginalValue() {
-        TransRegistry.register(FwdMiss.class, List.of(new TransMeta<Integer, String>("code", "text",
-                TestResolvers.forwardOnly(Map.of(1, "已支付")), TransPolicy.FORWARD)));
+        TransRegistry.register(FwdMiss.class, List.of(new TransMeta("code", "text",
+                TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final FwdMiss bean = new FwdMiss();
         TransKit.apply(bean);
@@ -91,20 +90,22 @@ class ActionTest {
 
     @Test
     void forwardNullCode_skipsResolverAndValue() {
-        final TestResolvers.Counting resolver = TestResolvers.forwardOnly(Map.of(1, "已支付"));
-        TransRegistry.register(FwdNullCode.class, List.of(new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD)));
+        final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.FORWARD);
+        final int before = resolver.forwardCalls.get();
+        TransRegistry.register(FwdNullCode.class, List.of(new TransMeta("code", "text",
+                TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final FwdNullCode bean = new FwdNullCode();
         TransKit.apply(bean);
 
         assertEquals("原值", bean.text);
-        assertEquals(0, resolver.forwardCalls.get(), "码值为 null 时不应调用 resolver");
+        assertEquals(before, resolver.forwardCalls.get(), "码值为 null 时不应调用 resolver");
     }
 
     @Test
     void reverseHit_writesCode() {
-        TransRegistry.register(RevHit.class, List.of(new TransMeta<Integer, String>("code", "text",
-                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE)));
+        TransRegistry.register(RevHit.class, List.of(new TransMeta("code", "text",
+                TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevHit bean = new RevHit();
         TransKit.apply(bean);
@@ -114,8 +115,8 @@ class ActionTest {
 
     @Test
     void reverseMiss_keepsOriginalCode() {
-        TransRegistry.register(RevMiss.class, List.of(new TransMeta<Integer, String>("code", "text",
-                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE)));
+        TransRegistry.register(RevMiss.class, List.of(new TransMeta("code", "text",
+                TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevMiss bean = new RevMiss();
         TransKit.apply(bean);
@@ -125,20 +126,22 @@ class ActionTest {
 
     @Test
     void reverseNullTarget_skipsResolverAndCode() {
-        final TestResolvers.Counting resolver = new TestResolvers.Counting(Map.of(), Map.of("已支付", 1));
-        TransRegistry.register(RevNullTarget.class, List.of(new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.REVERSE)));
+        final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.REVERSE);
+        final int before = resolver.reverseCalls.get();
+        TransRegistry.register(RevNullTarget.class, List.of(new TransMeta("code", "text",
+                TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevNullTarget bean = new RevNullTarget();
         TransKit.apply(bean);
 
         assertEquals(5, bean.code);
-        assertEquals(0, resolver.reverseCalls.get(), "目标字段为 null 时不应调用 resolver");
+        assertEquals(before, resolver.reverseCalls.get(), "目标字段为 null 时不应调用 resolver");
     }
 
     @Test
     void writeTypeMismatch_reportsFieldName() {
-        TransRegistry.register(TypeMismatch.class, List.of(new TransMeta<Integer, String>("code", "number", TestResolvers.forwardOnly(Map.of(1, "已支付")),
-                        TransPolicy.FORWARD)));
+        TransRegistry.register(TypeMismatch.class, List.of(new TransMeta("code", "number",
+                TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new TypeMismatch()));
@@ -148,8 +151,8 @@ class ActionTest {
     // TC-EXEC-043: REVERSE 的 target 为 final 仍可读
     @Test
     void reverseFinalTarget_readsViaGetter() {
-        TransRegistry.register(RevFinalTarget.class, List.of(new TransMeta<Integer, String>("code", "text",
-                new TestResolvers.Counting(Map.of(), Map.of("已支付", 1)), TransPolicy.REVERSE)));
+        TransRegistry.register(RevFinalTarget.class, List.of(new TransMeta("code", "text",
+                TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevFinalTarget bean = new RevFinalTarget();
         TransKit.apply(bean);
@@ -160,8 +163,8 @@ class ActionTest {
     // TC-EXEC-044: 父子同名字段遮蔽，REVERSE 读子类 final 槽、写码值字段
     @Test
     void reverseShadowedTarget_readsSubclassSlot() {
-        TransRegistry.register(ShadowChild.class, List.of(new TransMeta<Integer, String>("code", "text",
-                new TestResolvers.Counting(Map.of(), Map.of("子类值", 42, "父类值", 99)), TransPolicy.REVERSE)));
+        TransRegistry.register(ShadowChild.class, List.of(new TransMeta("code", "text",
+                TestResolvers.SHADOW_REVERSE, TransPolicy.REVERSE)));
 
         final ShadowChild bean = new ShadowChild();
         TransKit.apply(bean);

@@ -1,9 +1,6 @@
 package io.github.archtiger.nut.trans.core.internal;
 
-import io.github.archtiger.nut.trans.base.Dict;
 import io.github.archtiger.nut.trans.base.TransBinding;
-import io.github.archtiger.nut.trans.base.TransResolver;
-import io.github.archtiger.nut.trans.base.TransSource;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.TransMeta;
 import io.github.archtiger.nut.trans.core.TransRegistry;
@@ -34,34 +31,17 @@ public final class BindingScanner {
      * @param type 业务类型，非 null
      */
     public static void scan(Class<? extends Translatable> type) {
-        final List<TransMeta<?, ?>> metas = new ArrayList<>();
+        final List<TransMeta> metas = new ArrayList<>();
         final Set<String> shadowed = new HashSet<>();
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field field : c.getDeclaredFields()) {
                 if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
                 if (!shadowed.add(field.getName())) continue; // 被下层遮蔽
-                final TransBinding binding = field.getAnnotation(TransBinding.class);
-                if (binding != null) {
-                    metas.add(buildMeta(field, binding));
+                if (field.getAnnotation(TransBinding.class) != null) {
+                    metas.add(TransMeta.of(field));
                 }
             }
         }
         TransRegistry.register(type, metas);
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static TransMeta<?, ?> buildMeta(Field target, TransBinding binding) {
-        final TransResolver<?, ?> resolver = resolverOf(binding.resolver());
-        return TransMeta.of(target, (TransResolver) resolver);
-    }
-
-    private static TransResolver<?, ?> resolverOf(Class<? extends TransSource> key) {
-        final boolean resolverType = TransResolver.class.isAssignableFrom(key);
-        final boolean dictEnum = key.isEnum() && Dict.class.isAssignableFrom(key);
-        if (!resolverType && !dictEnum) {
-            throw new IllegalArgumentException("Invalid resolver key " + key.getName()
-                    + ": expected TransResolver or enum implementing Dict");
-        }
-        return TransResolver.get(key);
     }
 }

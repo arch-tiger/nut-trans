@@ -53,8 +53,10 @@ class ContextTest {
 
     @Test
     void sharedMapBetweenDirections_rejected() {
-        final SharedMapResolver resolver = new SharedMapResolver();
-        TransRegistry.register(SharedMapBean.class, List.of(new TransMeta<Integer, String>("code", "text", resolver, TransPolicy.FORWARD), new TransMeta<Integer, String>("code2", "text2", resolver, TransPolicy.REVERSE)));
+        TransResolver.register(SharedMapResolver.class, SharedMapResolver::new);
+        TransRegistry.register(SharedMapBean.class, List.of(
+                new TransMeta("code", "text", SharedMapResolver.class, TransPolicy.FORWARD),
+                new TransMeta("code2", "text2", SharedMapResolver.class, TransPolicy.REVERSE)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new SharedMapBean()));
@@ -63,7 +65,7 @@ class ContextTest {
 
     @Test
     void close_isIdempotentAndClearsLookup() {
-        final TransResolver<Integer, String> resolver = TestResolvers.forwardOnly(Map.of());
+        final TransResolver<Integer, String> resolver = TestResolvers.of(TestResolvers.EMPTY);
         final Map<TransResolver<?, ?>, Map<Object, Object>> forward = new IdentityHashMap<>();
         final Map<Object, Object> table = new HashMap<>();
         table.put(1, "已支付");

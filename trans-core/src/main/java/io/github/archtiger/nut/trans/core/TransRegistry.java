@@ -21,9 +21,9 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class TransRegistry {
 
-    private static final ClassValue<AtomicReference<Map<String, TransMeta<?, ?>>>> CACHE = new ClassValue<>() {
+    private static final ClassValue<AtomicReference<Map<String, TransMeta>>> CACHE = new ClassValue<>() {
         @Override
-        protected AtomicReference<Map<String, TransMeta<?, ?>>> computeValue(Class<?> type) {
+        protected AtomicReference<Map<String, TransMeta>> computeValue(Class<?> type) {
             return new AtomicReference<>();
         }
     };
@@ -38,11 +38,11 @@ public final class TransRegistry {
      * @param metas 该类型的全部声明，非 null；空列表表示注册为空声明
      * @throws IllegalStateException 列表内码值字段重复，或该类型已注册（手动或扫描）
      */
-    public static <T extends Translatable> void register(Class<T> type, List<TransMeta<?, ?>> metas) {
+    public static <T extends Translatable> void register(Class<T> type, List<TransMeta> metas) {
         Objects.requireNonNull(type, "type is null");
         Objects.requireNonNull(metas, "metas is null");
-        final Map<String, TransMeta<?, ?>> table = new LinkedHashMap<>(Math.max(1, metas.size()));
-        for (TransMeta<?, ?> meta : metas) {
+        final Map<String, TransMeta> table = new LinkedHashMap<>(Math.max(1, metas.size()));
+        for (TransMeta meta : metas) {
             // target 是"被写入"方：同一个 target 只允许一条声明，多个 origin 可以共享同一 resolver 写不同 target
             if (table.putIfAbsent(meta.targetName(), meta) != null) {
                 throw new IllegalStateException("Field " + meta.targetName()
@@ -57,8 +57,8 @@ public final class TransRegistry {
     /**
      * 取该类型的声明表，未注册时返回空 Map；返回值即注册时锁定的不可变 Map，不再包装。
      */
-    public static Map<String, TransMeta<?, ?>> get(Class<? extends Translatable> type) {
-        final Map<String, TransMeta<?, ?>> table = CACHE.get(type).get();
+    public static Map<String, TransMeta> get(Class<? extends Translatable> type) {
+        final Map<String, TransMeta> table = CACHE.get(type).get();
         return table == null ? Collections.emptyMap() : table;
     }
 

@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.base.TransResolver;
+import io.github.archtiger.nut.trans.base.TransSource;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -9,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 测试用解析器：按键值表解析并记录调用次数，便于断言"每方向每 resolver 只解析一次"。
+ * 每种数据对应一个 Class 并在此注册，供 TransMeta 以 Class 声明时复用同一实例。
  */
 final class TestResolvers {
 
@@ -54,7 +56,84 @@ final class TestResolvers {
         }
     }
 
-    static Counting forwardOnly(Map<Integer, String> forward) {
-        return new Counting(forward, Map.of());
+    static final class Forward extends Counting {
+        Forward() {
+            super(Map.of(1, "已支付"), Map.of("已支付", 1));
+        }
+    }
+
+    static final class Reverse extends Counting {
+        Reverse() {
+            super(Map.of(), Map.of("已支付", 1));
+        }
+    }
+
+    static final class ShadowReverse extends Counting {
+        ShadowReverse() {
+            super(Map.of(), Map.of("子类值", 42, "父类值", 99));
+        }
+    }
+
+    static final class Batch extends Counting {
+        Batch() {
+            super(Map.of(1, "已支付", 2, "未知"), Map.of());
+        }
+    }
+
+    static final class Second extends Counting {
+        Second() {
+            super(Map.of(2, "乙"), Map.of());
+        }
+    }
+
+    static final class Empty extends Counting {
+        Empty() {
+            super(Map.of(), Map.of());
+        }
+    }
+
+    static final class One extends Counting {
+        One() {
+            super(Map.of(1, "一"), Map.of());
+        }
+    }
+
+    static final class Three extends Counting {
+        Three() {
+            super(Map.of(3, "手动"), Map.of());
+        }
+    }
+
+    static final class StringKey implements TransResolver<String, String> {
+        @Override
+        public Map<String, String> resolveAll(Collection<String> codes) {
+            return Map.of();
+        }
+    }
+
+    static {
+        TransResolver.register(Forward.class, Forward::new);
+        TransResolver.register(Reverse.class, Reverse::new);
+        TransResolver.register(ShadowReverse.class, ShadowReverse::new);
+        TransResolver.register(Batch.class, Batch::new);
+        TransResolver.register(Second.class, Second::new);
+        TransResolver.register(Empty.class, Empty::new);
+        TransResolver.register(One.class, One::new);
+        TransResolver.register(Three.class, Three::new);
+        TransResolver.register(StringKey.class, StringKey::new);
+    }
+
+    static final Class<? extends Counting> FORWARD = Forward.class;
+    static final Class<? extends Counting> REVERSE = Reverse.class;
+    static final Class<? extends Counting> SHADOW_REVERSE = ShadowReverse.class;
+    static final Class<? extends Counting> BATCH = Batch.class;
+    static final Class<? extends Counting> SECOND = Second.class;
+    static final Class<? extends Counting> EMPTY = Empty.class;
+    static final Class<? extends Counting> ONE = One.class;
+    static final Class<? extends Counting> THREE = Three.class;
+    static final Class<? extends TransSource> STRING_KEY = StringKey.class;
+
+    static Counting of(Class<? extends Counting> key) {
+        return TransResolver.<Counting>get(key);
     }
 }

@@ -36,14 +36,14 @@ final class ActionCompiler {
      */
     static Action[] compile(Class<? extends Translatable> type,
                                  FieldAccessors accessors,
-                                 Collection<TransMeta<?, ?>> metas) {
+                                 Collection<TransMeta> metas) {
         if (metas.isEmpty()) {
             return new Action[0];
         }
         final List<Action> actions = new ArrayList<>(metas.size());
         final Map<Integer, String> writes = new HashMap<>(metas.size());
         final Map<Integer, String> reads = new HashMap<>(metas.size());
-        for (TransMeta<?, ?> meta : metas) {
+        for (TransMeta meta : metas) {
             final boolean reverse = meta.policy() == TransPolicy.REVERSE;
             final String readName = reverse ? meta.targetName() : meta.originName();
             final String writeName = reverse ? meta.originName() : meta.targetName();

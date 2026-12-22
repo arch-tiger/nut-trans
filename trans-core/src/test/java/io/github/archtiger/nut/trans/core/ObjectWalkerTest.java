@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.core.internal.ObjectWalker;
 import io.github.archtiger.nut.trans.base.TransPolicy;
+import io.github.archtiger.nut.trans.base.TransSource;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -148,10 +149,8 @@ class ObjectWalkerTest {
         Item item = new Item();
     }
 
-    private static final TestResolvers.Counting ITEM_RESOLVER =
-            TestResolvers.forwardOnly(Map.of(1, "已支付"));
-    private static final TestResolvers.Counting OTHER_RESOLVER =
-            TestResolvers.forwardOnly(Map.of(2, "乙"));
+    private static final Class<? extends TransSource> ITEM_RESOLVER = TestResolvers.FORWARD;
+    private static final Class<? extends TransSource> OTHER_RESOLVER = TestResolvers.SECOND;
 
     @BeforeAll
     static void register() {
@@ -173,14 +172,14 @@ class ObjectWalkerTest {
         TransTraversal.register(BizFailException.class);
         TransTraversal.registerPackage(PkgBean.class.getName());
 
-        TransRegistry.register(Item.class, List.of(new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
-        TransRegistry.register(ListBean.class, List.of(new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
+        TransRegistry.register(Item.class, List.of(new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
+        TransRegistry.register(ListBean.class, List.of(new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
         TransRegistry.register(MultiResolverBean.class, List.of(
-                new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
-                new TransMeta<Integer, String>("other", "label", OTHER_RESOLVER, TransPolicy.FORWARD)));
+                new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
+                new TransMeta("other", "label", OTHER_RESOLVER, TransPolicy.FORWARD)));
         TransRegistry.register(SameResolverBean.class, List.of(
-                new TransMeta<Integer, String>("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
-                new TransMeta<Integer, String>("other", "label", ITEM_RESOLVER, TransPolicy.FORWARD)));
+                new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
+                new TransMeta("other", "label", ITEM_RESOLVER, TransPolicy.FORWARD)));
     }
 
     @Test
@@ -300,13 +299,14 @@ class ObjectWalkerTest {
         for (int i = 0; i < 20; i++) {
             holder.items.add(new Item());
         }
-        ITEM_RESOLVER.forwardCalls.set(0);
-        ITEM_RESOLVER.forwardKeys.set(0);
+        final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.FORWARD);
+        final int beforeCalls = resolver.forwardCalls.get();
+        final int beforeKeys = resolver.forwardKeys.get();
 
         TransKit.applyDeep(holder);
 
-        assertEquals(1, ITEM_RESOLVER.forwardCalls.get(), "遍历中聚键后仍只批量解析一次");
-        assertEquals(1, ITEM_RESOLVER.forwardKeys.get(), "20 个同码值对象只登记一个键");
+        assertEquals(beforeCalls + 1, resolver.forwardCalls.get(), "遍历中聚键后仍只批量解析一次");
+        assertEquals(beforeKeys + 1, resolver.forwardKeys.get(), "20 个同码值对象只登记一个键");
         assertEquals("已支付", holder.items.get(19).text);
     }
 

@@ -47,7 +47,7 @@ TransKit.applyDeep(root)
 | `Action` | 只做单实例查表回填：读恒用 getter 索引、写恒用 setter 索引（各按 bytebean 的 get/set 场景负责，不混用）；FORWARD 读 origin 查正向表写 target，REVERSE 读 target 查反向表写 origin；不收集、不登记 |
 | `TransRegistry` | 类级注册：一次注册完整声明列表并锁定，列表内重复或同类二次注册即抛；`get` 返回锁定的不可变 Map |
 | `BindingScanner` | 类未手动注册时，首次构建收集注解声明成列表后一次注册；沿继承链、同名字段取子类声明 |
-| `TransMeta` | 提供字段名、解析器实例和 `FORWARD` / `REVERSE` 策略 |
+| `TransMeta` | 提供字段名、解析器类型和 `FORWARD` / `REVERSE` 策略 |
 
 ## 2. 总体流程
 
@@ -155,7 +155,7 @@ flowchart TD
     Same -->|"否"| Unique{"写索引已登记?"}
     Unique -->|"是"| Fail5["抛出 IllegalStateException<br/>同一字段被多条声明写入"]
     Unique -->|"否"| Register["登记读索引 reads.put(readIndex, 读字段名)"]
-    Register --> Action["创建 Action<br/>readIndex + writeIndex + meta"]
+    Register --> Action["创建 Action<br/>readIndex + writeIndex + meta<br/>按 meta.resolver 类取解析器实例"]
     Action --> More{"还有 meta?"}
     More -->|"是"| Each
     More -->|"否"| Cross{"写索引与另一条声明的读索引重合?"}
@@ -206,7 +206,7 @@ flowchart TD
 
 两个方向的解析输入都来自任务内的工作集，回填期不访问解析器：FORWARD 查 `get`，REVERSE 查 `getReverse`。未实现 `reverseResolveAll` 的解析器在构造期抛 `UnsupportedOperationException`，因早于任何写入，不会留下部分写入。
 
-字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。若 `TransMeta` 持有的是 `Dict` 枚举常量，批量方法先经 `Dict.resolver()` 和 `TransResolver.get(enumClass)` 从 `TransResolverCache` 取得 `DictResolver`。自定义解析器是否经过 `TransResolverCache` 取决于其自身实现，不是执行链的统一行为。
+字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。`TransMeta` 与 `@TransBinding` 一样持有解析器类，构建期统一由 `TransResolver.get(类)` 取实例：字典枚举按枚举类建索引并注册，自定义解析器取已注册实例。同一解析器因此只有一个实例参与执行，不会因声明来源不同而分裂成多组。
 
 ## 6. 缓存、异常与中断
 

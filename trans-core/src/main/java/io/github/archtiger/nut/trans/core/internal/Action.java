@@ -47,10 +47,10 @@ final class Action {
      * 由执行器构建期调用：从 TransMeta 展开方向、解析器与写字段名。
      * readIndex / writeIndex 由调用方已校验合法且不同。
      */
-    static Action of(int readIndex, int writeIndex, TransMeta<?, ?> meta) {
+    static Action of(int readIndex, int writeIndex, TransMeta meta) {
         final boolean forward = meta.policy() == TransPolicy.FORWARD;
         final String writeFieldName = forward ? meta.targetName() : meta.originName();
-        return new Action(readIndex, writeIndex, meta.resolver(), forward, writeFieldName);
+        return new Action(readIndex, writeIndex, TransResolver.get(meta.resolver()), forward, writeFieldName);
     }
 
     int readIndex() {

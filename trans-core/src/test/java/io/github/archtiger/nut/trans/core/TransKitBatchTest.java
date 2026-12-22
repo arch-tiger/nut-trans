@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -40,16 +39,15 @@ class TransKitBatchTest {
         String label;
     }
 
-    private static final TestResolvers.Counting RESOLVER =
-            new TestResolvers.Counting(Map.of(1, "已支付", 2, "未知"), Map.of());
-    private static final TestResolvers.Counting SECOND_RESOLVER =
-            new TestResolvers.Counting(Map.of(2, "乙"), Map.of());
-
     @BeforeAll
     static void register() {
-        TransRegistry.register(BatchBean.class, List.of(new TransMeta<Integer, String>("code", "text", RESOLVER, TransPolicy.FORWARD)));
-        TransRegistry.register(RepeatBean.class, List.of(new TransMeta<Integer, String>("code", "text", RESOLVER, TransPolicy.FORWARD)));
-        TransRegistry.register(TwoFieldBean.class, List.of(new TransMeta<Integer, String>("code", "text", RESOLVER, TransPolicy.FORWARD), new TransMeta<Integer, String>("other", "label", SECOND_RESOLVER, TransPolicy.FORWARD)));
+        TransRegistry.register(BatchBean.class, List.of(
+                new TransMeta("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
+        TransRegistry.register(RepeatBean.class, List.of(
+                new TransMeta("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
+        TransRegistry.register(TwoFieldBean.class, List.of(
+                new TransMeta("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD),
+                new TransMeta("other", "label", TestResolvers.SECOND, TransPolicy.FORWARD)));
     }
 
     private static BatchBean bean(int code) {
@@ -61,13 +59,14 @@ class TransKitBatchTest {
     @Test
     void batch_resolvesOncePerDirection() {
         final List<BatchBean> beans = Arrays.asList(bean(1), bean(2), bean(2));
-        RESOLVER.forwardCalls.set(0);
-        RESOLVER.forwardKeys.set(0);
+        final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.BATCH);
+        final int beforeCalls = resolver.forwardCalls.get();
+        final int beforeKeys = resolver.forwardKeys.get();
 
         TransKit.applyAll(beans);
 
-        assertEquals(1, RESOLVER.forwardCalls.get(), "一批任务只应调用一次 resolveAll");
-        assertEquals(2, RESOLVER.forwardKeys.get(), "待解析键应按 equals 去重");
+        assertEquals(beforeCalls + 1, resolver.forwardCalls.get(), "一批任务只应调用一次 resolveAll");
+        assertEquals(beforeKeys + 2, resolver.forwardKeys.get(), "待解析键应按 equals 去重");
         assertEquals("已支付", beans.get(0).text);
         assertEquals("未知", beans.get(1).text);
         assertEquals("未知", beans.get(2).text);

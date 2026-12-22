@@ -114,26 +114,25 @@ class TransBindingScanTest {
 
     @Test
     void register_duplicateOriginInList_throws() {
-        final TransMeta<Integer, String> meta = new TransMeta<>(
-                "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD);
+        final TransMeta meta = new TransMeta(
+                "code", "text", TestResolvers.ONE, TransPolicy.FORWARD);
         assertThrows(IllegalStateException.class,
                 () -> TransRegistry.register(ManualDuplicate.class, List.of(meta, meta)));
     }
 
     @Test
     void register_secondTime_throws() {
-        final TestResolvers.Counting resolver = TestResolvers.forwardOnly(Map.of(1, "一"));
         TransRegistry.register(ManualConflict.class, List.of(
-                new TransMeta<>("code", "text", resolver, TransPolicy.FORWARD)));
+                new TransMeta("code", "text", TestResolvers.ONE, TransPolicy.FORWARD)));
         assertThrows(IllegalStateException.class, () -> TransRegistry.register(ManualConflict.class, List.of(
-                new TransMeta<>("code", "other", resolver, TransPolicy.FORWARD))));
+                new TransMeta("code", "other", TestResolvers.ONE, TransPolicy.FORWARD))));
     }
 
     @Test
     void scan_manualRegisteredClass_skipsAnnotations() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
-        TransRegistry.register(MixedDeclared.class, List.of(new TransMeta<>(
-                "manualCode", "manualText", TestResolvers.forwardOnly(Map.of(3, "手动")), TransPolicy.FORWARD)));
+        TransRegistry.register(MixedDeclared.class, List.of(new TransMeta(
+                "manualCode", "manualText", TestResolvers.THREE, TransPolicy.FORWARD)));
 
         final MixedDeclared instance = new MixedDeclared();
         TransKit.apply(instance);
@@ -166,8 +165,8 @@ class TransBindingScanTest {
     @Test
     void scan_manualRegisteredClass_annotationIgnored() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
-        TransRegistry.register(ManualOverAnnotation.class, List.of(new TransMeta<>(
-                "code", "text", TestResolvers.forwardOnly(Map.of(1, "一")), TransPolicy.FORWARD)));
+        TransRegistry.register(ManualOverAnnotation.class, List.of(new TransMeta(
+                "code", "text", TestResolvers.ONE, TransPolicy.FORWARD)));
 
         final ManualOverAnnotation instance = new ManualOverAnnotation();
         TransKit.apply(instance);

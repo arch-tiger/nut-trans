@@ -151,14 +151,16 @@ Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 | `@TransBinding` 注解 | 声明在字段上 | 由 `policy` 属性指定，默认 FORWARD |
 
 ```java
-// 手动声明（Lambda 工厂传入 getter 引用）
-TransMeta.of(Order::getUserId, Order::getUserName, resolver);                        // FORWARD
-TransMeta.of(ReverseOrder::getStatusText, ReverseOrder::getCode, resolver, TransPolicy.REVERSE);
+// 手动声明（Lambda 工厂传入 getter 引用，resolver 传实现类）
+TransMeta.of(Order::getUserId, Order::getUserName, UserResolver.class);                        // FORWARD
+TransMeta.of(ReverseOrder::getStatusText, ReverseOrder::getCode, OrderStatusDict.class, TransPolicy.REVERSE);
 
 // 注解声明（标在被写入的目标字段上，from 指向读取来源）
 @TransBinding(from = "userId", resolver = UserResolver.class)
 @TransBinding(from = "statusText", resolver = OrderStatusDict.class, policy = TransPolicy.REVERSE)
 ```
+
+两种声明的 `resolver` 一致，都是解析器实现类 `Class<? extends TransSource>`；执行期按该类取唯一实例，同一解析器不会因声明来源不同而生成多个实例。
 
 策略在声明时确定后，执行端只按声明执行——FORWARD 时：收集全部 origin 码值（from 指向的字段） → 每个解析器一次 `resolveAll` 预取 → 从正向表查译文写入 target（标注字段）；REVERSE 时方向相反。
 
@@ -169,11 +171,11 @@ TransMeta.of(ReverseOrder::getStatusText, ReverseOrder::getCode, resolver, Trans
 ```java
 // 注册翻译声明
 TransRegistry.register(Order.class, List.of(
-    TransMeta.of(Order::getUserId, Order::getUserName, resolver)
+    TransMeta.of(Order::getUserId, Order::getUserName, UserResolver.class)
 ));
 
 // 查询（返回不可变视图）
-Map<String, TransMeta<?, ?>> metas = TransRegistry.get(Order.class);
+Map<String, TransMeta> metas = TransRegistry.get(Order.class);
 ```
 
 ### TransKit.apply / applyAll / applyDeep
