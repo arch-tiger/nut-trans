@@ -11,7 +11,6 @@
     <modules>
         <module>trans-base</module>
         <module>trans-core</module>
-        <module>trans-mybatis-plus</module>
     </modules>
 
     <properties>
