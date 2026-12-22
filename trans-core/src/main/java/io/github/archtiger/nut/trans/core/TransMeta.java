@@ -2,11 +2,8 @@ package io.github.archtiger.nut.trans.core;
 
 import cn.hutool.core.lang.func.Func1;
 import cn.hutool.core.lang.func.LambdaUtil;
-import cn.hutool.core.util.ClassUtil;
-import io.github.archtiger.nut.trans.base.Dict;
 import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.TransPolicy;
-import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.TransSource;
 import io.github.archtiger.nut.trans.base.Translatable;
 
@@ -38,11 +35,6 @@ public record TransMeta(
 
     public TransMeta {
         Objects.requireNonNull(resolver, "resolver must not be null");
-        if (!TransResolver.class.isAssignableFrom(resolver)
-                && !(resolver.isEnum() && Dict.class.isAssignableFrom(resolver))) {
-            throw new IllegalArgumentException("Invalid resolver key " + resolver.getName()
-                    + ": expected TransResolver or enum implementing Dict");
-        }
         if (policy == null) {
             policy = TransPolicy.FORWARD;
         }
@@ -66,14 +58,10 @@ public record TransMeta(
             Class<? extends TransSource> resolver,
             TransPolicy policy
     ) {
-        final Class<?> originDeclaring = ClassUtil.loadClass(
-                LambdaUtil.resolve(origin).getImplClass());
+        final Class<?> originDeclaring = LambdaUtil.getRealClass(origin);
         final String originName = LambdaUtil.getFieldName(origin);
         final String targetName = LambdaUtil.getFieldName(target);
-        if (!isFieldReachable(originDeclaring, targetName)) {
-            throw new IllegalArgumentException("Target field " + targetName
-                    + " not reachable from " + originDeclaring.getName() + " (checked up to Object)");
-        }
+        requireFieldReachable(originDeclaring, targetName, "Target");
         return new TransMeta(originName, targetName, resolver, policy);
     }
 
@@ -93,26 +81,32 @@ public record TransMeta(
                             + " in " + target.getDeclaringClass().getName() + " must not be static");
         }
         final String originName = binding.from();
-        if (!isFieldReachable(target.getDeclaringClass(), originName)) {
-            throw new IllegalStateException("Origin field '" + originName
-                    + "' declared on annotation of field '" + target.getName()
-                    + "' not found in " + target.getDeclaringClass().getName()
-                    + " or its ancestors (checked up to Object)");
-        }
+        requireFieldReachable(target.getDeclaringClass(), originName, "Origin");
         return new TransMeta(originName, target.getName(), binding.resolver(), binding.policy());
     }
 
     /**
-     * 从给定类沿继承链向上（含该类自身）查找指定名字的 declared 字段，
-     * 找到返回 true，到 Object 仍未找到返回 false。
+     * 校验字段能从给定类沿继承链向上找到，缺失即抛声明非法异常。
+     * role 取 Target / Origin，用于拼统一的消息。
      */
-    private static boolean isFieldReachable(Class<?> from, String fieldName) {
-        if (fieldName == null || fieldName.isEmpty()) return false;
+    private static void requireFieldReachable(Class<?> from, String fieldName, String role) {
+        if (isFieldMissing(from, fieldName)) {
+            throw new IllegalStateException(role + " field " + fieldName
+                    + " not reachable from " + from.getName() + " (checked up to Object)");
+        }
+    }
+
+    /**
+     * 判断给定类沿继承链向上（含该类自身）是否找不到指定名字的 declared 字段。
+     * 字段名为 null 或空时视为缺失；到 Object 仍未找到返回 true。
+     */
+    private static boolean isFieldMissing(Class<?> from, String fieldName) {
+        if (fieldName == null || fieldName.isEmpty()) return true;
         for (Class<?> c = from; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
-                if (f.getName().equals(fieldName)) return true;
+                if (f.getName().equals(fieldName)) return false;
             }
         }
-        return false;
+        return true;
     }
 }

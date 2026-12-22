@@ -16,15 +16,19 @@ import java.util.*;
  */
 public final class DictResolver<K, V> implements TransResolver<K, V> {
 
-    private final Map<Object, Dict<?, ?>> keyToDict;
-    private final Map<Object, Dict<?, ?>> valueToDict;
+    private final Map<Object, Dict<?, ?, ?>> keyToDict;
+    private final Map<Object, Dict<?, ?, ?>> valueToDict;
 
-    private DictResolver(Class<?> clazz) {
+    private DictResolver(Class<? extends Dict<?, ?, ?>> clazz) {
         final Object[] constants = clazz.getEnumConstants();
-        final Map<Object, Dict<?, ?>> byKey = new HashMap<>();
-        final Map<Object, Dict<?, ?>> byValue = new HashMap<>();
+        if (constants == null) {
+            throw new IllegalStateException("Dict implementation " + clazz.getName()
+                    + " must be an enum declaration class");
+        }
+        final Map<Object, Dict<?, ?, ?>> byKey = new HashMap<>();
+        final Map<Object, Dict<?, ?, ?>> byValue = new HashMap<>();
         for (Object constant : constants) {
-            final Dict<?, ?> dict = (Dict<?, ?>) constant;
+            final Dict<?, ?, ?> dict = (Dict<?, ?, ?>) constant;
             final Object key = Objects.requireNonNull(dict.getKey());
             final Object value = Objects.requireNonNull(dict.getValue());
             if (byKey.putIfAbsent(key, dict) != null) {
@@ -43,15 +47,15 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
      * <p>
      * 入参由类型上界保证为实现 {@link Dict} 的枚举声明类。
      */
-    public static <K, V, T extends Enum<T> & Dict<K, V>> DictResolver<K, V> of(Class<T> enumType) {
+    public static <K, V, E extends Enum<E> & Dict<K, V, E>> DictResolver<K, V> of(Class<E> enumType) {
         return TransResolver.register(enumType, () -> new DictResolver<>(enumType));
     }
 
-    public Map<Object, Dict<?, ?>> getKeyToDict() {
+    public Map<Object, Dict<?, ?, ?>> getKeyToDict() {
         return keyToDict;
     }
 
-    public Map<Object, Dict<?, ?>> getValueToDict() {
+    public Map<Object, Dict<?, ?, ?>> getValueToDict() {
         return valueToDict;
     }
 
@@ -60,7 +64,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     public Map<K, V> resolveAll(Collection<K> codes) {
         final Map<K, V> resolved = new HashMap<>(Math.min(codes.size(), keyToDict.size()));
         for (K code : codes) {
-            final Dict<?, ?> dict = keyToDict.get(code);
+            final Dict<?, ?, ?> dict = keyToDict.get(code);
             if (dict != null) {
                 resolved.put(code, (V) dict.getValue());
             }
@@ -71,7 +75,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public V resolveOne(K code) {
-        final Dict<?, ?> dict = keyToDict.get(code);
+        final Dict<?, ?, ?> dict = keyToDict.get(code);
         return dict == null ? null : (V) dict.getValue();
     }
 
@@ -80,7 +84,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     public Map<V, K> reverseResolveAll(Collection<V> values) {
         final Map<V, K> resolved = new HashMap<>(Math.min(values.size(), valueToDict.size()));
         for (V value : values) {
-            final Dict<?, ?> dict = valueToDict.get(value);
+            final Dict<?, ?, ?> dict = valueToDict.get(value);
             if (dict != null) {
                 resolved.put(value, (K) dict.getKey());
             }
@@ -91,7 +95,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public K reverseResolveOne(V value) {
-        final Dict<?, ?> dict = valueToDict.get(value);
+        final Dict<?, ?, ?> dict = valueToDict.get(value);
         return dict == null ? null : (K) dict.getKey();
     }
 

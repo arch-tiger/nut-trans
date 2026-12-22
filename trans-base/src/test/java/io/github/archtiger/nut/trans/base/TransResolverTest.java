@@ -101,7 +101,7 @@ class TransResolverTest {
 
     // ========== 夹具 ==========
 
-    enum DictWithBody implements Dict<Integer, String> {
+    enum DictWithBody implements Dict<Integer, String, DictWithBody> {
         A {
             @Override
             public Integer getKey() { return 1; }

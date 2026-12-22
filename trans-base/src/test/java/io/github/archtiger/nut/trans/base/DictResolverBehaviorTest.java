@@ -16,7 +16,7 @@ class DictResolverBehaviorTest {
         return TransResolver.get(key);
     }
 
-    enum CodeDict implements Dict<Integer, String> {
+    enum CodeDict implements Dict<Integer, String, CodeDict> {
         A(1, "甲"),
         B(2, "乙"),
         C(3, "丙");
@@ -33,7 +33,7 @@ class DictResolverBehaviorTest {
         @Override public String getValue() { return text; }
     }
 
-    enum DictWithBody implements Dict<Integer, String> {
+    enum DictWithBody implements Dict<Integer, String, DictWithBody> {
         A {
             @Override public Integer getKey() { return 1; }
             @Override public String getValue() { return "甲"; }
@@ -149,7 +149,7 @@ class DictResolverBehaviorTest {
                 () -> TransResolver.get((Class) PlainEnum.class));
     }
 
-    enum DuplicateKeyDict implements Dict<Integer, String> {
+    enum DuplicateKeyDict implements Dict<Integer, String, DuplicateKeyDict> {
         FIRST(1, "甲"),
         SECOND(1, "乙");
 
@@ -169,7 +169,7 @@ class DictResolverBehaviorTest {
         ONLY
     }
 
-    enum DuplicateValueDict implements Dict<Integer, String> {
+    enum DuplicateValueDict implements Dict<Integer, String, DuplicateValueDict> {
         A(1, "相同"),
         B(2, "相同");
 

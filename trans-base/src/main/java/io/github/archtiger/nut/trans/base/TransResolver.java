@@ -20,13 +20,10 @@ import java.util.function.Supplier;
 public non-sealed interface TransResolver<K, V> extends TransSource {
 
     /**
-     * 获取解析器实例：字典枚举首次取用时按类建索引并注册，其余类型须先注册。
-     * <p>
-     * <b>入参须为声明类</b>，不要传带常量专属类体的枚举常量 {@code getClass()}
-     * （匿名子类本身不是 enum，无法命中字典自动注册分支）。
+     * 获取解析器实例：字典类型首次取用时按类建索引并注册，其余类型须先注册。
      * 常规用法是 {@code TransResolver.get(StatusDict.class)}。
      *
-     * @throws IllegalStateException 该类型未注册且非字典枚举
+     * @throws IllegalStateException 该类型未注册且非字典类型
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static <R extends TransResolver<?, ?>> R get(Class<? extends TransSource> key) {
@@ -35,7 +32,7 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
         if (resolver != null) {
             return (R) resolver;
         }
-        if (key.isEnum() && Dict.class.isAssignableFrom(key)) {
+        if (Dict.class.isAssignableFrom(key)) {
             return (R) DictResolver.of((Class) key);
         }
         throw new IllegalStateException("Resolver " + key.getName() + " not registered");

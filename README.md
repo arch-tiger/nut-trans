@@ -113,12 +113,12 @@ UserResolver cached = TransResolver.get(UserResolver.class);
 - 上下文非线程安全，任务内单线程使用；执行结束（含异常）时由框架丢弃对结果表的引用，使批量结果尽早可回收，解析器返回的表不被清理。
 - `Context` 实现 `AutoCloseable`，由框架在任务结束时关闭；业务代码不要关闭或复用，关闭后上下文不可再用。
 
-### Dict<K, V>
+### Dict<K, V, E>
 
-字典枚举专用的解析器：枚举实现 `Dict<K, V>`（继承 `TransResolver`），解析委托按枚举类缓存的 `DictResolver` 索引，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
+字典枚举专用的解析器：枚举实现 `Dict<K, V, E>`（继承 `TransResolver`），其中 `E` 必须是枚举自身类型，普通类无法通过编译。解析委托按枚举类缓存的 `DictResolver` 索引，**FORWARD 和 REVERSE 翻译开箱即用**，不需要额外实现。
 
 ```java
-public enum OrderStatusDict implements Dict<Integer, String> {
+public enum OrderStatusDict implements Dict<Integer, String, OrderStatusDict> {
     PAID(2, "已支付"),
     CANCELLED(3, "已取消");
 
