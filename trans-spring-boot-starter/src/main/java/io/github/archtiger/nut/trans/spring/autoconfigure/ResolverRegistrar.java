@@ -37,10 +37,10 @@ public class ResolverRegistrar implements SmartInitializingSingleton, Applicatio
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void afterSingletonsInstantiated() {
-        Map<String, TransResolver> resolvers = applicationContext.getBeansOfType(TransResolver.class);
+        final Map<String, TransResolver> resolvers = applicationContext.getBeansOfType(TransResolver.class);
         for (TransResolver resolver : resolvers.values()) {
             // getBeansOfType 已保证 Bean 是 TransResolver（即 TransSource 子类型），强转匹配 register 的 key 约束
-            Class<? extends TransSource> key = (Class<? extends TransSource>) AopUtils.getTargetClass(resolver);
+            final Class<? extends TransSource> key = (Class<? extends TransSource>) AopUtils.getTargetClass(resolver);
             TransResolver.register(key, () -> resolver);
         }
     }
