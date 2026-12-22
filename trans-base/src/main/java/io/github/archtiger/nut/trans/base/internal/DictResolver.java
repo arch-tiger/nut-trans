@@ -18,8 +18,6 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
 
     private final Map<Object, Dict<?, ?, ?>> keyToDict;
     private final Map<Object, Dict<?, ?, ?>> valueToDict;
-    private final Map<Object, Object> keyToValue;
-    private final Map<Object, Object> valueToKey;
 
     private DictResolver(Class<? extends Dict<?, ?, ?>> clazz) {
         final Object[] constants = clazz.getEnumConstants();
@@ -27,27 +25,21 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
             throw new IllegalStateException("Dict implementation " + clazz.getName()
                     + " must be an enum declaration class");
         }
-        final Map<Object, Dict<?, ?, ?>> byKey = new HashMap<>();
-        final Map<Object, Dict<?, ?, ?>> byValue = new HashMap<>();
-        final Map<Object, Object> byKeyValue = new HashMap<>();
-        final Map<Object, Object> byValueKey = new HashMap<>();
+        final Map<Object, Dict<?, ?, ?>> dictByKey = new HashMap<>();
+        final Map<Object, Dict<?, ?, ?>> dictByValue = new HashMap<>();
         for (Object constant : constants) {
             final Dict<?, ?, ?> dict = (Dict<?, ?, ?>) constant;
             final Object key = Objects.requireNonNull(dict.getKey());
             final Object value = Objects.requireNonNull(dict.getValue());
-            if (byKey.putIfAbsent(key, dict) != null) {
+            if (dictByKey.putIfAbsent(key, dict) != null) {
                 throw new IllegalStateException("Duplicate key " + key + " in " + clazz.getName());
             }
-            if (byValue.putIfAbsent(value, dict) != null) {
+            if (dictByValue.putIfAbsent(value, dict) != null) {
                 throw new IllegalStateException("Duplicate value " + value + " in " + clazz.getName());
             }
-            byKeyValue.put(key, value);
-            byValueKey.put(value, key);
         }
-        this.keyToDict = Collections.unmodifiableMap(byKey);
-        this.valueToDict = Collections.unmodifiableMap(byValue);
-        this.keyToValue = Collections.unmodifiableMap(byKeyValue);
-        this.valueToKey = Collections.unmodifiableMap(byValueKey);
+        this.keyToDict = Collections.unmodifiableMap(dictByKey);
+        this.valueToDict = Collections.unmodifiableMap(dictByValue);
     }
 
     /**
@@ -70,11 +62,11 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public Map<K, V> resolveAll(Collection<K> codes) {
-        final Map<K, V> resolved = new HashMap<>(Math.min(codes.size(), keyToValue.size()));
+        final Map<K, V> resolved = new HashMap<>(Math.min(codes.size(), keyToDict.size()));
         for (K code : codes) {
-            final V value = (V) keyToValue.get(code);
-            if (value != null) {
-                resolved.put(code, value);
+            final Dict<?, ?, ?> dict = keyToDict.get(code);
+            if (dict != null) {
+                resolved.put(code, (V) dict.getValue());
             }
         }
         return resolved;
@@ -83,17 +75,18 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public V resolveOne(K code) {
-        return (V) keyToValue.get(code);
+        final Dict<?, ?, ?> dict = keyToDict.get(code);
+        return dict == null ? null : (V) dict.getValue();
     }
 
     @SuppressWarnings("unchecked")
     @Override
     public Map<V, K> reverseResolveAll(Collection<V> values) {
-        final Map<V, K> resolved = new HashMap<>(Math.min(values.size(), valueToKey.size()));
+        final Map<V, K> resolved = new HashMap<>(Math.min(values.size(), valueToDict.size()));
         for (V value : values) {
-            final K key = (K) valueToKey.get(value);
-            if (key != null) {
-                resolved.put(value, key);
+            final Dict<?, ?, ?> dict = valueToDict.get(value);
+            if (dict != null) {
+                resolved.put(value, (K) dict.getKey());
             }
         }
         return resolved;
@@ -102,7 +95,8 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public K reverseResolveOne(V value) {
-        return (K) valueToKey.get(value);
+        final Dict<?, ?, ?> dict = valueToDict.get(value);
+        return dict == null ? null : (K) dict.getKey();
     }
 
 }
