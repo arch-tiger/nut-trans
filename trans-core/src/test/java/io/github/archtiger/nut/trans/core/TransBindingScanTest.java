@@ -1,11 +1,10 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.TransBinding;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.TransDeclarationRegistry;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
@@ -117,7 +116,7 @@ class TransBindingScanTest {
     @Test
     void register_duplicateOriginInList_throws() {
         final TransDeclaration meta = new TransDeclaration(
-                "code", "text", TestResolvers.ONE, TransPolicy.FORWARD);
+                "code", "text", TestResolvers.ONE, true);
         assertThrows(IllegalStateException.class,
                 () -> TransDeclarationRegistry.register(ManualDuplicate.class, List.of(meta, meta)));
     }
@@ -125,16 +124,16 @@ class TransBindingScanTest {
     @Test
     void register_secondTime_throws() {
         TransDeclarationRegistry.register(ManualConflict.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.ONE, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", TestResolvers.ONE, true)));
         assertThrows(IllegalStateException.class, () -> TransDeclarationRegistry.register(ManualConflict.class, List.of(
-                new TransDeclaration("code", "other", TestResolvers.ONE, TransPolicy.FORWARD))));
+                new TransDeclaration("code", "other", TestResolvers.ONE, true))));
     }
 
     @Test
     void scan_manualRegisteredClass_skipsAnnotations() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         TransDeclarationRegistry.register(MixedDeclared.class, List.of(new TransDeclaration(
-                "manualCode", "manualText", TestResolvers.THREE, TransPolicy.FORWARD)));
+                "manualCode", "manualText", TestResolvers.THREE, true)));
 
         final MixedDeclared instance = new MixedDeclared();
         TransKit.apply(instance);
@@ -168,7 +167,7 @@ class TransBindingScanTest {
     void scan_manualRegisteredClass_annotationIgnored() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         TransDeclarationRegistry.register(ManualOverAnnotation.class, List.of(new TransDeclaration(
-                "code", "text", TestResolvers.ONE, TransPolicy.FORWARD)));
+                "code", "text", TestResolvers.ONE, true)));
 
         final ManualOverAnnotation instance = new ManualOverAnnotation();
         TransKit.apply(instance);

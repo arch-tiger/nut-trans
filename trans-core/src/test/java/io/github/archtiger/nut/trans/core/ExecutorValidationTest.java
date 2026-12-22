@@ -1,9 +1,8 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.TransDeclarationRegistry;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -52,16 +51,16 @@ class ExecutorValidationTest {
         // 同一个 target 字段被两条声明绑定 → Registry.register 立即拒绝
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransDeclarationRegistry.register(DupWrite.class, List.of(
-                        new TransDeclaration("code", "text", TestResolvers.EMPTY, TransPolicy.FORWARD),
-                        new TransDeclaration("code2", "text", TestResolvers.EMPTY, TransPolicy.FORWARD))));
+                        new TransDeclaration("code", "text", TestResolvers.EMPTY, true),
+                        new TransDeclaration("code2", "text", TestResolvers.EMPTY, true))));
         assertTrue(e.getMessage().contains("more than one translation declaration"), e.getMessage());
     }
 
     @Test
     void crossReadAndWrite_rejected() {
         TransDeclarationRegistry.register(CrossRead.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.EMPTY, TransPolicy.FORWARD),
-                new TransDeclaration("text", "label", TestResolvers.EMPTY, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", TestResolvers.EMPTY, true),
+                new TransDeclaration("text", "label", TestResolvers.EMPTY, true)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new CrossRead()));
@@ -71,7 +70,7 @@ class ExecutorValidationTest {
     @Test
     void sameOriginAndTarget_rejected() {
         TransDeclarationRegistry.register(SameField.class, List.of(
-                new TransDeclaration("text", "text", TestResolvers.STRING_KEY, TransPolicy.FORWARD)));
+                new TransDeclaration("text", "text", TestResolvers.STRING_KEY, true)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new SameField()));
@@ -81,7 +80,7 @@ class ExecutorValidationTest {
     @Test
     void reverseWithFinalOrigin_rejected() {
         TransDeclarationRegistry.register(RevFinalOrigin.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.EMPTY, TransPolicy.REVERSE)));
+                new TransDeclaration("code", "text", TestResolvers.EMPTY, false)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new RevFinalOrigin()));
@@ -91,7 +90,7 @@ class ExecutorValidationTest {
     @Test
     void finalTarget_rejected() {
         TransDeclarationRegistry.register(FinalTarget.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.EMPTY, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", TestResolvers.EMPTY, true)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new FinalTarget()));
@@ -101,7 +100,7 @@ class ExecutorValidationTest {
     @Test
     void missingOrigin_rejected() {
         TransDeclarationRegistry.register(NoOrigin.class, List.of(
-                new TransDeclaration("missing", "text", TestResolvers.EMPTY, TransPolicy.FORWARD)));
+                new TransDeclaration("missing", "text", TestResolvers.EMPTY, true)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new NoOrigin()));
@@ -111,7 +110,7 @@ class ExecutorValidationTest {
     @Test
     void nullResolver_rejected() {
         final NullPointerException e = assertThrows(NullPointerException.class,
-                () -> new TransDeclaration("code", "text", null, TransPolicy.FORWARD));
+                () -> new TransDeclaration("code", "text", null, true));
         assertTrue(e.getMessage().contains("resolver must not be null"), e.getMessage());
     }
 }

@@ -1,9 +1,8 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.TransDeclarationRegistry;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -44,12 +43,12 @@ class TransKitBatchTest {
     @BeforeAll
     static void register() {
         TransDeclarationRegistry.register(BatchBean.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", TestResolvers.BATCH, true)));
         TransDeclarationRegistry.register(RepeatBean.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", TestResolvers.BATCH, true)));
         TransDeclarationRegistry.register(TwoFieldBean.class, List.of(
-                new TransDeclaration("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD),
-                new TransDeclaration("other", "label", TestResolvers.SECOND, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", TestResolvers.BATCH, true),
+                new TransDeclaration("other", "label", TestResolvers.SECOND, true)));
     }
 
     private static BatchBean bean(int code) {

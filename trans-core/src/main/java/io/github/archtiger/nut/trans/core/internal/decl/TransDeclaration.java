@@ -1,7 +1,6 @@
-package io.github.archtiger.nut.trans.core.internal;
+package io.github.archtiger.nut.trans.core.internal.decl;
 
 import io.github.archtiger.nut.trans.base.TransBinding;
-import io.github.archtiger.nut.trans.base.TransPolicy;
 import io.github.archtiger.nut.trans.base.TransSource;
 
 import java.lang.reflect.Field;
@@ -9,32 +8,29 @@ import java.lang.reflect.Modifier;
 import java.util.Objects;
 
 /**
- * 翻译声明：单条字段级翻译关系，绑定码值字段名、目标字段名、解析器类型与执行策略。
+ * 翻译声明：单条字段级翻译关系，绑定码值字段名、目标字段名、解析器类型与执行方向。
  * <p>
  * record 自身不可变。由 {@code BindingScanner} 从注解构建，执行端只消费这个 record。
  * resolver 与 {@link TransBinding#resolver()} 同为 {@link Class}，执行期按类取唯一实例，
  * 避免同一解析器声明出多个实例。
  * <p>
  * originName / targetName 是**字段角色**，不绑定声明位置：
- * FORWARD 时从 originName 读码值、向 targetName 写译文；
- * REVERSE 时从 targetName 读译文、向 originName 写码值。
+ * forward 为 true 时从 originName 读码值、向 targetName 写译文；
+ * forward 为 false 时从 targetName 读译文、向 originName 写码值。
  */
 public record TransDeclaration(
-        // 码值字段名，FORWARD 读 / REVERSE 写。
+        // 码值字段名，正向读 / 反向写。
         String originName,
-        // 译文字段名，FORWARD 写 / REVERSE 读。
+        // 译文字段名，正向写 / 反向读。
         String targetName,
         // 解析器类型，与 TransBinding#resolver 一致；执行期按类取实例。
         Class<? extends TransSource> resolver,
-        // 执行策略，默认 FORWARD。
-        TransPolicy policy
+        // 执行方向：true 正向、false 反向。
+        boolean forward
 ) {
 
     public TransDeclaration {
         Objects.requireNonNull(resolver, "resolver must not be null");
-        if (policy == null) {
-            policy = TransPolicy.FORWARD;
-        }
     }
 
     /**
@@ -54,7 +50,7 @@ public record TransDeclaration(
         }
         final String originName = binding.from();
         requireFieldReachable(target.getDeclaringClass(), originName);
-        return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.policy());
+        return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.forward());
     }
 
     /**

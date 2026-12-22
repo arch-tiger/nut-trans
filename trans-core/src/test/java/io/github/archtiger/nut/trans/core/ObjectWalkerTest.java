@@ -1,11 +1,10 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.ObjectWalker;
-import io.github.archtiger.nut.trans.base.TransPolicy;
+import io.github.archtiger.nut.trans.core.internal.walk.ObjectWalker;
 import io.github.archtiger.nut.trans.base.TransSource;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.internal.TransDeclaration;
-import io.github.archtiger.nut.trans.core.internal.TransDeclarationRegistry;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
+import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -174,14 +173,14 @@ class ObjectWalkerTest {
         TransTraversal.register(BizFailException.class);
         TransTraversal.registerPackage(PkgBean.class.getName());
 
-        TransDeclarationRegistry.register(Item.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
-        TransDeclarationRegistry.register(ListBean.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(Item.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, true)));
+        TransDeclarationRegistry.register(ListBean.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, true)));
         TransDeclarationRegistry.register(MultiResolverBean.class, List.of(
-                new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
-                new TransDeclaration("other", "label", OTHER_RESOLVER, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", ITEM_RESOLVER, true),
+                new TransDeclaration("other", "label", OTHER_RESOLVER, true)));
         TransDeclarationRegistry.register(SameResolverBean.class, List.of(
-                new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
-                new TransDeclaration("other", "label", ITEM_RESOLVER, TransPolicy.FORWARD)));
+                new TransDeclaration("code", "text", ITEM_RESOLVER, true),
+                new TransDeclaration("other", "label", ITEM_RESOLVER, true)));
     }
 
     @Test

@@ -9,5 +9,4 @@ module io.github.archtiger.nut.trans.core {
     requires static org.junit.jupiter.api;
 
     exports io.github.archtiger.nut.trans.core;
-    exports io.github.archtiger.nut.trans.core.internal;
 }

@@ -1,4 +1,4 @@
-package io.github.archtiger.nut.trans.core.internal;
+package io.github.archtiger.nut.trans.core.internal.walk;
 
 import io.github.archtiger.bytebean.core.ReflectUtil;
 import io.github.archtiger.nut.trans.base.Translatable;
@@ -18,7 +18,8 @@ import java.util.Optional;
  * 再按 {@code kind} 分发即可，不必再做 instanceof 或类型判定。
  * <p>
  * 字段穿透计划直接持反射 {@link Field}——字段访问由 ByteBean {@link ReflectUtil} 收集时尝试开放，
- * 遍历只读值，不需要字节码访问器；访问器留给真正执行翻译的 {@link Executor} 构建。
+ * 遍历只读值，不需要字节码访问器；访问器留给真正执行翻译的
+ * {@link io.github.archtiger.nut.trans.core.internal.plan.Executor} 构建。
  * 节点元数据按类由 {@code ClassValue} 缓存，类型卸载时随之回收；容器与标量的节点是单例常量，
  * 只有 OBJECT 类别的节点需要在首次访问时构建字段穿透计划。
  *

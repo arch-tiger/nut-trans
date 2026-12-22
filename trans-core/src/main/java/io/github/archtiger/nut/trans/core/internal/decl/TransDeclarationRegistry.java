@@ -1,4 +1,4 @@
-package io.github.archtiger.nut.trans.core.internal;
+package io.github.archtiger.nut.trans.core.internal.decl;
 
 import io.github.archtiger.nut.trans.base.Translatable;
 

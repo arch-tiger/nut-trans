@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.TraversalConfig;
+import io.github.archtiger.nut.trans.core.internal.walk.TraversalConfig;
 
 /**
  * 深度遍历的可钻类型登记入口：扩展 {@link TransKit#applyDeep(Object)} 穿透的字段范围。
