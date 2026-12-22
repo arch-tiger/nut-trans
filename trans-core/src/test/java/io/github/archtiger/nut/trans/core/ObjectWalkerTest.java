@@ -172,14 +172,14 @@ class ObjectWalkerTest {
         TransTraversal.register(BizFailException.class);
         TransTraversal.registerPackage(PkgBean.class.getName());
 
-        TransRegistry.register(Item.class, List.of(new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
-        TransRegistry.register(ListBean.class, List.of(new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
-        TransRegistry.register(MultiResolverBean.class, List.of(
-                new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
-                new TransMeta("other", "label", OTHER_RESOLVER, TransPolicy.FORWARD)));
-        TransRegistry.register(SameResolverBean.class, List.of(
-                new TransMeta("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
-                new TransMeta("other", "label", ITEM_RESOLVER, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(Item.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(ListBean.class, List.of(new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(MultiResolverBean.class, List.of(
+                new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
+                new TransDeclaration("other", "label", OTHER_RESOLVER, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(SameResolverBean.class, List.of(
+                new TransDeclaration("code", "text", ITEM_RESOLVER, TransPolicy.FORWARD),
+                new TransDeclaration("other", "label", ITEM_RESOLVER, TransPolicy.FORWARD)));
     }
 
     @Test

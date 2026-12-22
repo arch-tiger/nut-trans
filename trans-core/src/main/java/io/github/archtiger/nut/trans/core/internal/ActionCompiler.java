@@ -1,14 +1,14 @@
 package io.github.archtiger.nut.trans.core.internal;
 
 import io.github.archtiger.bytebean.core.FieldAccessors;
-import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.base.TransPolicy;
-import io.github.archtiger.nut.trans.core.TransMeta;
+import io.github.archtiger.nut.trans.base.Translatable;
+import io.github.archtiger.nut.trans.core.TransDeclaration;
 
 import java.util.*;
 
 /**
- * Action 构建器：输入已注册的 TransMeta 列表与对应类型的 FieldAccessors，
+ * Action 构建器：输入已注册的 TransDeclaration 列表与对应类型的 FieldAccessors，
  * 做构建期校验并产出不可变的 Action[]。
  * <p>
  * 本类只负责"校验 + 构建"，不接触注册表、不触发注解扫描、不持有缓存：
@@ -35,15 +35,15 @@ final class ActionCompiler {
      * @throws IllegalStateException 任一声明的字段索引不可用、同字段冲突或读写交叉
      */
     static Action[] compile(Class<? extends Translatable> type,
-                                 FieldAccessors accessors,
-                                 Collection<TransMeta> metas) {
+                            FieldAccessors accessors,
+                            Collection<TransDeclaration> metas) {
         if (metas.isEmpty()) {
             return new Action[0];
         }
         final List<Action> actions = new ArrayList<>(metas.size());
         final Map<Integer, String> writes = new HashMap<>(metas.size());
         final Map<Integer, String> reads = new HashMap<>(metas.size());
-        for (TransMeta meta : metas) {
+        for (TransDeclaration meta : metas) {
             final boolean reverse = meta.policy() == TransPolicy.REVERSE;
             final String readName = reverse ? meta.targetName() : meta.originName();
             final String writeName = reverse ? meta.originName() : meta.targetName();

@@ -48,10 +48,10 @@ TransKit.apply(order);
 
 `trans-core` 只提供能力，不负责装配：
 
-- 提供：注册 API、`@TransBinding` 注解、`TransMeta` 工厂、对象图遍历与穿透范围配置、执行器构建与执行入口。
-- 不负责：何时调用 `TransRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
+- 提供：注册 API、`@TransBinding` 注解、`TransDeclaration` 工厂、对象图遍历与穿透范围配置、执行器构建与执行入口。
+- 不负责：何时调用 `TransDeclarationRegistry.register`、是否扫描注解、扫描哪些包。这些由上层模块（如 `trans-mybatis-plus`）决定。
 - 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
-- 模块：`trans-base` 是 JPMS 模块 `io.github.archtiger.nut.trans.base`，承载声明类型与解析器 API（含 `Dict`、`TransResolver` 及解析器缓存）；`trans-core` 是 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（含 `TransMeta`），执行上下文、执行器、动作、遍历器与注解扫描器在不导出的 `.internal` 包。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
+- 模块：`trans-base` 是 JPMS 模块 `io.github.archtiger.nut.trans.base`，承载声明类型与解析器 API（含 `Dict`、`TransResolver` 及解析器缓存）；`trans-core` 是 `io.github.archtiger.nut.trans.core`，导出 `io.github.archtiger.nut.trans.core`（含 `TransDeclaration`），执行上下文、执行器、动作、遍历器与注解扫描器在不导出的 `.internal` 包。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
 
 ## 核心组件
 
@@ -62,13 +62,13 @@ TransKit.apply(order);
 | 入口 | 调用方 | 注册内容 | 键 | 重复注册 |
 |:---|:---|:---|:---|:---|
 | `TransResolver.register(type, factory)` | 应用 | 解析器实例（工厂创建） | 解析器类 | 幂等，复用已注册实例 |
-| `TransRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同 target（写入）字段重复即抛；同类二次注册即抛 |
+| `TransDeclarationRegistry.register(type, metas)` | 上层装配模块（手动）与执行器（注解扫描） | 业务类型的完整声明列表 | 业务类型 | 列表内同 target（写入）字段重复即抛；同类二次注册即抛 |
 
 字典枚举不需要显式注册：枚举实现 `Dict`（继承 `TransResolver`）时，首次取解析器按枚举类建一份键/值索引并注册；其余类型未注册时解析抛 `IllegalStateException`。
 
 翻译声明有两种来源，共用一个注册表：
 
-- **手动注册**：装配期一次性调用 `TransRegistry.register(type, metas)`，注册该类的全部声明，早于任何翻译。
+- **手动注册**：装配期一次性调用 `TransDeclarationRegistry.register(type, metas)`，注册该类的全部声明，早于任何翻译。
 - **注解扫描**：类没有手动注册时，执行器在**首次翻译该类型时**扫描字段上的 `@TransBinding`，收集成列表后走同一个 `register`；已有手动注册的类完全跳过扫描。
 
 同一类只能注册一次：注册时列表转成不可变 Map 后锁进缓存，二次注册抛 `IllegalStateException`；列表内同一个 target（被写入）字段重复同样抛异常。手动注册必须早于首次翻译，晚到的注册不会进入已构建的执行器。注解沿类继承链进行，声明永远跟随 target（译文字段）：子类 declared 的 target 字段遮蔽父类同名字段时以子类为准；子类未声明的 target 字段上的注解从祖先继承生效。`from` 指定的码值来源也沿继承链向上查找，到 Object 仍未找到即声明非法。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
@@ -141,19 +141,19 @@ String translated = resolver.resolveOne(2);              // "已支付"
 Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 ```
 
-### 声明入口：TransMeta / TransBinding
+### 声明入口：TransDeclaration / TransBinding
 
 翻译意图的两种声明方式，**执行策略在此确定**：
 
 | 方式 | 适用场景 | 策略 |
 |:---|:---|:---|
-| `TransMeta.of(...)` 手动构造 | 编程式注册 | 由 `policy` 参数指定，默认 FORWARD |
+| `TransDeclaration.of(...)` 手动构造 | 编程式注册 | 由 `policy` 参数指定，默认 FORWARD |
 | `@TransBinding` 注解 | 声明在字段上 | 由 `policy` 属性指定，默认 FORWARD |
 
 ```java
 // 手动声明（Lambda 工厂传入 getter 引用，resolver 传实现类）
-TransMeta.of(Order::getUserId, Order::getUserName, UserResolver.class);                        // FORWARD
-TransMeta.of(ReverseOrder::getStatusText, ReverseOrder::getCode, OrderStatusDict.class, TransPolicy.REVERSE);
+TransDeclaration.of(Order::getUserId, Order::getUserName, UserResolver.class);                        // FORWARD
+TransDeclaration.of(ReverseOrder::getStatusText, ReverseOrder::getCode, OrderStatusDict.class, TransPolicy.REVERSE);
 
 // 注解声明（标在被写入的目标字段上，from 指向读取来源）
 @TransBinding(from = "userId", resolver = UserResolver.class)
@@ -164,18 +164,18 @@ TransMeta.of(ReverseOrder::getStatusText, ReverseOrder::getCode, OrderStatusDict
 
 策略在声明时确定后，执行端只按声明执行——FORWARD 时：收集全部 origin 码值（from 指向的字段） → 每个解析器一次 `resolveAll` 预取 → 从正向表查译文写入 target（标注字段）；REVERSE 时方向相反。
 
-### TransRegistry + TransMeta
+### TransDeclarationRegistry + TransDeclaration
 
-翻译元数据注册表。按类型缓存 `TransMeta`，执行期只读。
+翻译声明注册表。按类型缓存 `TransDeclaration`，执行期只读。
 
 ```java
 // 注册翻译声明
-TransRegistry.register(Order.class, List.of(
-    TransMeta.of(Order::getUserId, Order::getUserName, UserResolver.class)
+TransDeclarationRegistry.register(Order.class, List.of(
+    TransDeclaration.of(Order::getUserId, Order::getUserName, UserResolver.class)
 ));
 
 // 查询（返回不可变视图）
-Map<String, TransMeta> metas = TransRegistry.get(Order.class);
+Map<String, TransDeclaration> metas = TransDeclarationRegistry.get(Order.class);
 ```
 
 ### TransKit.apply / applyAll / applyDeep
@@ -217,7 +217,7 @@ flowchart TD
     AP --> Z[结束]
 ```
 
-执行器计划在 `Executor.get(type)` 首次调用时按运行时类型构建：读 `TransRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。分组、收集与回填复用同一份计划：按解析器组把待解析键并入正/反两组聚合表，由 `TransKit.createContext` 按方向批量解析后交给 `Context.of(forward, reverse)` 装载，返回即密封；回填阶段只读两张表写字段，生产方与消费方只通过上下文传递信息。
+执行器计划在 `Executor.get(type)` 首次调用时按运行时类型构建：读 `TransDeclarationRegistry` 元数据，用 `FieldAccessors` 解析字段索引，之后由 `ClassValue` 缓存不失效。分组、收集与回填复用同一份计划：按解析器组把待解析键并入正/反两组聚合表，由 `TransKit.createContext` 按方向批量解析后交给 `Context.of(forward, reverse)` 装载，返回即密封；回填阶段只读两张表写字段，生产方与消费方只通过上下文传递信息。
 
 `apply(Translatable)` 包装为单元素集合后走同一四阶段；`applyDeep` 先收集完整对象图，再按声明分组并走同一执行链，翻译阶段写出的对象不进入本次收集。
 
@@ -318,7 +318,7 @@ void batchSave(SaveRequest request);
 ### 规则 7 公开 API 命名遵循统一术语
 
 - 同一概念全库只用一个术语。
-- 公开翻译域类型以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransRegistry`、`TransKit`、`TransMeta`、`TransBinding`、`TransPolicy`、`TransTraversal`。
+- 公开翻译域类型以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransDeclarationRegistry`、`TransKit`、`TransDeclaration`、`TransBinding`、`TransPolicy`、`TransTraversal`。
 - 不导出的 `internal` 实现类按职责命名：`Executor`、`Action`、`Context`、`ObjectWalker`、`BindingScanner`、`NodeClassifier`、`TraversalConfig`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。

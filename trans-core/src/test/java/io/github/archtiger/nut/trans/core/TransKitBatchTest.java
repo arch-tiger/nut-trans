@@ -41,13 +41,13 @@ class TransKitBatchTest {
 
     @BeforeAll
     static void register() {
-        TransRegistry.register(BatchBean.class, List.of(
-                new TransMeta("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
-        TransRegistry.register(RepeatBean.class, List.of(
-                new TransMeta("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
-        TransRegistry.register(TwoFieldBean.class, List.of(
-                new TransMeta("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD),
-                new TransMeta("other", "label", TestResolvers.SECOND, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(BatchBean.class, List.of(
+                new TransDeclaration("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(RepeatBean.class, List.of(
+                new TransDeclaration("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD)));
+        TransDeclarationRegistry.register(TwoFieldBean.class, List.of(
+                new TransDeclaration("code", "text", TestResolvers.BATCH, TransPolicy.FORWARD),
+                new TransDeclaration("other", "label", TestResolvers.SECOND, TransPolicy.FORWARD)));
     }
 
     private static BatchBean bean(int code) {

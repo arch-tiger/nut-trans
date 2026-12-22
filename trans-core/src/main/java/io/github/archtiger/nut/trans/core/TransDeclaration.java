@@ -12,7 +12,7 @@ import java.lang.reflect.Modifier;
 import java.util.Objects;
 
 /**
- * 翻译元数据：翻译关系的声明载体，绑定字段名对、解析器类型与执行策略。
+ * 翻译声明：单条字段级翻译关系，绑定码值字段名、目标字段名、解析器类型与执行策略。
  * <p>
  * record 自身不可变。两个工厂入口：Lambda 版（手动注册）和 Field 版（由 {@code BindingScanner} 从
  * 注解构建），执行端只消费这个 record，不关心来源。resolver 与 {@link TransBinding#resolver()} 同为
@@ -22,7 +22,7 @@ import java.util.Objects;
  * FORWARD 时从 originName 读码值、向 targetName 写译文；
  * REVERSE 时从 targetName 读译文、向 originName 写码值。
  */
-public record TransMeta(
+public record TransDeclaration(
         // 码值字段名，FORWARD 读 / REVERSE 写。
         String originName,
         // 译文字段名，FORWARD 写 / REVERSE 读。
@@ -33,7 +33,7 @@ public record TransMeta(
         TransPolicy policy
 ) {
 
-    public TransMeta {
+    public TransDeclaration {
         Objects.requireNonNull(resolver, "resolver must not be null");
         if (policy == null) {
             policy = TransPolicy.FORWARD;
@@ -44,7 +44,7 @@ public record TransMeta(
      * Lambda 版手动注册：两个 getter 引用确定 origin/target 字段，resolver 传实现类。
      * 沿继承链向上校验 targetName 能在 origin getter 的声明类或其祖先中找到。
      */
-    public static <T extends Translatable> TransMeta of(
+    public static <T extends Translatable> TransDeclaration of(
             Func1<T, ?> origin,
             Func1<T, ?> target,
             Class<? extends TransSource> resolver
@@ -52,7 +52,7 @@ public record TransMeta(
         return of(origin, target, resolver, TransPolicy.FORWARD);
     }
 
-    public static <T extends Translatable> TransMeta of(
+    public static <T extends Translatable> TransDeclaration of(
             Func1<T, ?> origin,
             Func1<T, ?> target,
             Class<? extends TransSource> resolver,
@@ -62,7 +62,7 @@ public record TransMeta(
         final String originName = LambdaUtil.getFieldName(origin);
         final String targetName = LambdaUtil.getFieldName(target);
         requireFieldReachable(originDeclaring, targetName, "Target");
-        return new TransMeta(originName, targetName, resolver, policy);
+        return new TransDeclaration(originName, targetName, resolver, policy);
     }
 
     /**
@@ -70,7 +70,7 @@ public record TransMeta(
      * {@link TransBinding#from()} 沿继承链向上查找 origin 字段，找不到即声明非法。
      * resolver 类型直接取注解的 {@link TransBinding#resolver()}。
      */
-    public static TransMeta of(Field target) {
+    public static TransDeclaration of(Field target) {
         final TransBinding binding = target.getAnnotation(TransBinding.class);
         if (binding == null) {
             throw new IllegalArgumentException(TransBinding.class.getName() + " missing on " + target.getName());
@@ -82,7 +82,7 @@ public record TransMeta(
         }
         final String originName = binding.from();
         requireFieldReachable(target.getDeclaringClass(), originName, "Origin");
-        return new TransMeta(originName, target.getName(), binding.resolver(), binding.policy());
+        return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.policy());
     }
 
     /**

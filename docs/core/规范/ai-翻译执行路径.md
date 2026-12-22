@@ -34,7 +34,7 @@ TransKit.applyDeep(root)
 
 首次遍历到某类型时 Executor.get(type) 触发 build(type)，分组、聚键与回填共用这份计划：
 ├─ 该类未手动注册时 BindingScanner.scan(type)：收集 @TransBinding 成列表后一次注册
-├─ TransRegistry.get(type)
+├─ TransDeclarationRegistry.get(type)
 └─ FieldAccessors 解析读/写索引：读恒取 getter 索引、写恒取 setter 索引，构建 Action 数组并缓存
 ```
 
@@ -45,9 +45,9 @@ TransKit.applyDeep(root)
 | `ObjectWalker` | 唯一入口输入 root：解包容器（同一容器只解包一次，容器自身实现 `Translatable` 时一并收集）、遍历实例字段、去重，返回 `Translatable` 列表，不分组、不执行翻译、不聚键 |
 | `Executor` | 按运行时类型缓存一组 `Action` 与该类型涉及的解析器；`group` 把实例登记到各解析器分组，按指定解析器收集阶段产出待解析键（不接触上下文），回填阶段执行该解析器的动作 |
 | `Action` | 只做单实例查表回填：读恒用 getter 索引、写恒用 setter 索引（各按 bytebean 的 get/set 场景负责，不混用）；FORWARD 读 origin 查正向表写 target，REVERSE 读 target 查反向表写 origin；不收集、不登记 |
-| `TransRegistry` | 类级注册：一次注册完整声明列表并锁定，列表内重复或同类二次注册即抛；`get` 返回锁定的不可变 Map |
+| `TransDeclarationRegistry` | 类级注册：一次注册完整声明列表并锁定，列表内重复或同类二次注册即抛；`get` 返回锁定的不可变 Map |
 | `BindingScanner` | 类未手动注册时，首次构建收集注解声明成列表后一次注册；沿继承链、同名字段取子类声明 |
-| `TransMeta` | 提供字段名、解析器类型和 `FORWARD` / `REVERSE` 策略 |
+| `TransDeclaration` | 提供字段名、解析器类型和 `FORWARD` / `REVERSE` 策略 |
 
 ## 2. 总体流程
 
@@ -126,7 +126,7 @@ flowchart TD
 6. 字段读取失败时由遍历器抛出 `IllegalStateException`，不静默跳过。
 7. `Translatable.class.isAssignableFrom(type)` 记为 `translatable`，`walk` 据此分流，不再逐值 `instanceof`。
 
-`walk` 按 `edges` 调用 `Field.get` 读取字段值，把每个值交给 `visit`；访问检查已在构建期完成。元数据只决定分发与需要穿透哪些字段，不读取 `TransRegistry`，也不判断字段最终能否到达翻译对象。
+`walk` 按 `edges` 调用 `Field.get` 读取字段值，把每个值交给 `visit`；访问检查已在构建期完成。元数据只决定分发与需要穿透哪些字段，不读取 `TransDeclarationRegistry`，也不判断字段最终能否到达翻译对象。
 
 ## 4. 执行器构建与缓存
 
@@ -136,7 +136,7 @@ flowchart TD
     Cache -->|"是"| ReturnExecutor["返回缓存的执行器"]
     Cache -->|"否"| Build["build(type)"]
     Build --> Scan["BindingScanner.scan(type)"]
-    Scan --> Metas["TransRegistry.get(type)"]
+    Scan --> Metas["TransDeclarationRegistry.get(type)"]
     Metas --> Empty{"metas.isEmpty()?"}
     Empty -->|"是"| EmptyExecutor["accessors = null<br/>actions = 空数组"]
     Empty -->|"否"| Accessors["FieldAccessors.of(type)"]
@@ -167,7 +167,7 @@ flowchart TD
 
 `Executor.CACHE` 按 `Translatable` 的实际类型缓存执行器。没有元数据的类型也会得到空动作执行器，调用时只进行一次空循环。
 
-动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列。读索引恒取读字段的 getter 索引、写索引恒取写字段的 setter 索引，各自只按 bytebean 的 get/set 场景负责，不混用；索引为 -1 即该场景不可用，直接据此判不可读/不可写，不另加校验层。构建期校验全部集中在此、执行期不重复判断：读字段与写字段不得是同一槽位；写索引不得重复，也不得与另一条声明的读索引重合；写字段必须可写。违反任一项均抛 `IllegalStateException`。执行器及其动作数组构建后不再读取注册表；缓存不失效，因此某类型首次构建后新增的 `TransMeta` 不会进入已有执行器。
+动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列。读索引恒取读字段的 getter 索引、写索引恒取写字段的 setter 索引，各自只按 bytebean 的 get/set 场景负责，不混用；索引为 -1 即该场景不可用，直接据此判不可读/不可写，不另加校验层。构建期校验全部集中在此、执行期不重复判断：读字段与写字段不得是同一槽位；写索引不得重复，也不得与另一条声明的读索引重合；写字段必须可写。违反任一项均抛 `IllegalStateException`。执行器及其动作数组构建后不再读取注册表；缓存不失效，因此某类型首次构建后新增的 `TransDeclaration` 不会进入已有执行器。
 
 ## 5. 单个翻译动作
 
@@ -206,13 +206,13 @@ flowchart TD
 
 两个方向的解析输入都来自任务内的工作集，回填期不访问解析器：FORWARD 查 `get`，REVERSE 查 `getReverse`。未实现 `reverseResolveAll` 的解析器在构造期抛 `UnsupportedOperationException`，因早于任何写入，不会留下部分写入。
 
-字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。`TransMeta` 与 `@TransBinding` 一样持有解析器类，构建期统一由 `TransResolver.get(类)` 取实例：字典枚举按枚举类建索引并注册，自定义解析器取已注册实例。同一解析器因此只有一个实例参与执行，不会因声明来源不同而分裂成多组。
+字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。`TransDeclaration` 与 `@TransBinding` 一样持有解析器类，构建期统一由 `TransResolver.get(类)` 取实例：字典枚举按枚举类建索引并注册，自定义解析器取已注册实例。同一解析器因此只有一个实例参与执行，不会因声明来源不同而分裂成多组。
 
 ## 6. 缓存、异常与中断
 
 | 状态 | 归属与生命周期 |
 | :--- | :--- |
-| 类型元数据 | `TransRegistry.CACHE`，按业务类型保存注册时锁定的不可变 Map（码值字段名 → `TransMeta`）；手动注册与注解扫描共用，但同一类只由一方注册：已手动注册的类不再扫描，未注册的类由 `BindingScanner` 首次构建时收集注册 |
+| 类型元数据 | `TransDeclarationRegistry.CACHE`，按业务类型保存注册时锁定的不可变 Map（码值字段名 → `TransDeclaration`）；手动注册与注解扫描共用，但同一类只由一方注册：已手动注册的类不再扫描，未注册的类由 `BindingScanner` 首次构建时收集注册 |
 | 执行器 | `Executor.CACHE`，按运行时类型保存动作序列与涉及的解析器列表，首次 `get` 时构建，不失效；分组、聚键与回填都按实例类型取用 |
 | 节点元数据 | `ObjectWalker.NODES`，按运行时类保存（分发类别、是否可翻译、字段穿透计划），首次处理该类时构建，不失效 |
 | 实例去重集合 | `ObjectWalker.apply` 内每次调用独立创建，对象与容器共用，调用结束随栈回收，不跨调用复用 |

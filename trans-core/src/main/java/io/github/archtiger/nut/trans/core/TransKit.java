@@ -17,7 +17,7 @@ import java.util.Set;
  * 翻译门面：暴露 {@link #apply(Translatable)}、{@link #applyAll(Collection)}、{@link #applyDeep(Object)} 三个入口，
  * 在一次任务内创建上下文并向下传递，自身不持有缓存、不执行字段读写。
  * <p>
- * 执行方向由声明端（TransMeta / TransBinding）指定。三个入口都先把待翻译对象按解析器分组，
+ * 执行方向由声明端（TransDeclaration / TransBinding）指定。三个入口都先把待翻译对象按解析器分组，
  * 再走同一条链：按组聚键 → 创建上下文（按方向批量解析并锁定结果）→ 按组回填。
  * {@link #applyDeep(Object)} 先由 {@link ObjectWalker} 发现对象图，再由本类按声明分组；
  * 其余入口直接按实例的声明分组。单对象入口包装为单元素集合后走批量路径。

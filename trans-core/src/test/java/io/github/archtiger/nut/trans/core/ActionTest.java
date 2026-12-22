@@ -68,7 +68,7 @@ class ActionTest {
 
     @Test
     void forwardHit_writesTranslation() {
-        TransRegistry.register(FwdHit.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(FwdHit.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final FwdHit bean = new FwdHit();
@@ -79,7 +79,7 @@ class ActionTest {
 
     @Test
     void forwardMiss_keepsOriginalValue() {
-        TransRegistry.register(FwdMiss.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(FwdMiss.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final FwdMiss bean = new FwdMiss();
@@ -92,7 +92,7 @@ class ActionTest {
     void forwardNullCode_skipsResolverAndValue() {
         final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.FORWARD);
         final int before = resolver.forwardCalls.get();
-        TransRegistry.register(FwdNullCode.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(FwdNullCode.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final FwdNullCode bean = new FwdNullCode();
@@ -104,7 +104,7 @@ class ActionTest {
 
     @Test
     void reverseHit_writesCode() {
-        TransRegistry.register(RevHit.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(RevHit.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevHit bean = new RevHit();
@@ -115,7 +115,7 @@ class ActionTest {
 
     @Test
     void reverseMiss_keepsOriginalCode() {
-        TransRegistry.register(RevMiss.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(RevMiss.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevMiss bean = new RevMiss();
@@ -128,7 +128,7 @@ class ActionTest {
     void reverseNullTarget_skipsResolverAndCode() {
         final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.REVERSE);
         final int before = resolver.reverseCalls.get();
-        TransRegistry.register(RevNullTarget.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(RevNullTarget.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevNullTarget bean = new RevNullTarget();
@@ -140,7 +140,7 @@ class ActionTest {
 
     @Test
     void writeTypeMismatch_reportsFieldName() {
-        TransRegistry.register(TypeMismatch.class, List.of(new TransMeta("code", "number",
+        TransDeclarationRegistry.register(TypeMismatch.class, List.of(new TransDeclaration("code", "number",
                 TestResolvers.FORWARD, TransPolicy.FORWARD)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -151,7 +151,7 @@ class ActionTest {
     // TC-EXEC-043: REVERSE 的 target 为 final 仍可读
     @Test
     void reverseFinalTarget_readsViaGetter() {
-        TransRegistry.register(RevFinalTarget.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(RevFinalTarget.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.REVERSE, TransPolicy.REVERSE)));
 
         final RevFinalTarget bean = new RevFinalTarget();
@@ -163,7 +163,7 @@ class ActionTest {
     // TC-EXEC-044: 父子同名字段遮蔽，REVERSE 读子类 final 槽、写码值字段
     @Test
     void reverseShadowedTarget_readsSubclassSlot() {
-        TransRegistry.register(ShadowChild.class, List.of(new TransMeta("code", "text",
+        TransDeclarationRegistry.register(ShadowChild.class, List.of(new TransDeclaration("code", "text",
                 TestResolvers.SHADOW_REVERSE, TransPolicy.REVERSE)));
 
         final ShadowChild bean = new ShadowChild();

@@ -3,7 +3,7 @@ package io.github.archtiger.nut.trans.core.internal;
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
-import io.github.archtiger.nut.trans.core.TransRegistry;
+import io.github.archtiger.nut.trans.core.TransDeclarationRegistry;
 
 import java.util.*;
 
@@ -112,7 +112,7 @@ public final class Executor {
 
     private static Executor build(Class<? extends Translatable> type) {
         synchronized (SCAN_LOCKS.get(type)) {
-            if (!TransRegistry.isRegistered(type)) {
+            if (!TransDeclarationRegistry.isRegistered(type)) {
                 BindingScanner.scan(type);
             }
         }
@@ -121,7 +121,7 @@ public final class Executor {
             throw new IllegalStateException("No accessible field in " + type.getName());
         }
         final FieldAccessors accessors = holder.get();
-        final Action[] actions = ActionCompiler.compile(type, accessors, TransRegistry.get(type).values());
+        final Action[] actions = ActionCompiler.compile(type, accessors, TransDeclarationRegistry.get(type).values());
         return new Executor(accessors, actions, distinctResolvers(actions));
     }
 

@@ -54,9 +54,9 @@ class ContextTest {
     @Test
     void sharedMapBetweenDirections_rejected() {
         TransResolver.register(SharedMapResolver.class, SharedMapResolver::new);
-        TransRegistry.register(SharedMapBean.class, List.of(
-                new TransMeta("code", "text", SharedMapResolver.class, TransPolicy.FORWARD),
-                new TransMeta("code2", "text2", SharedMapResolver.class, TransPolicy.REVERSE)));
+        TransDeclarationRegistry.register(SharedMapBean.class, List.of(
+                new TransDeclaration("code", "text", SharedMapResolver.class, TransPolicy.FORWARD),
+                new TransDeclaration("code2", "text2", SharedMapResolver.class, TransPolicy.REVERSE)));
 
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new SharedMapBean()));

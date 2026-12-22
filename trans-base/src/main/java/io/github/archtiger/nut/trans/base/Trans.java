@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
 /**
  * 方法级翻译开关：由上层模块拦截后，对指定的翻译位置执行 {@code TransKit.applyDeep(Object)}。
  * <p>
- * 注解只声明翻译位置；方向与解析器仍由声明端（TransMeta / TransBinding）决定。
+ * 注解只声明翻译位置；方向与解析器仍由声明端（TransDeclaration / TransBinding）决定。
  * 指定位置的值按对象图深度翻译，根对象不必实现 {@code Translatable}。
  *
  * @author : LiXin

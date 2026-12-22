@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * 测试用解析器：按键值表解析并记录调用次数，便于断言"每方向每 resolver 只解析一次"。
- * 每种数据对应一个 Class 并在此注册，供 TransMeta 以 Class 声明时复用同一实例。
+ * 每种数据对应一个 Class 并在此注册，供 TransDeclaration 以 Class 声明时复用同一实例。
  */
 final class TestResolvers {
 

@@ -4,7 +4,7 @@ import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.base.TransPolicy;
-import io.github.archtiger.nut.trans.core.TransMeta;
+import io.github.archtiger.nut.trans.core.TransDeclaration;
 
 import java.util.Map;
 import java.util.Objects;
@@ -13,7 +13,7 @@ import java.util.Objects;
  * 翻译动作：单个字段对的码值读取与结果写入。
  * <p>
  * 索引由 {@link Executor} 构建期解析为 int 以加速读写：读恒用 getter 索引、写恒用 setter 索引，
- * 各按 bytebean 的 get/set 场景负责，不混用。方向、解析器与写字段名在构建期从 {@link TransMeta} 展开为本地字段，
+ * 各按 bytebean 的 get/set 场景负责，不混用。方向、解析器与写字段名在构建期从 {@link TransDeclaration} 展开为本地字段，
  * 执行期只读字段，不再回溯元数据或解析声明。
  * 只消费上下文：FORWARD 读 origin 查正向表写 target，REVERSE 读 target 查反向表写 origin。
  * 待解析键由执行器收集、批量解析在创建上下文之前完成，本类不生产上下文；不反射、不查注册表，仅包内可见。
@@ -44,10 +44,10 @@ final class Action {
     }
 
     /**
-     * 由执行器构建期调用：从 TransMeta 展开方向、解析器与写字段名。
+     * 由执行器构建期调用：从 TransDeclaration 展开方向、解析器与写字段名。
      * readIndex / writeIndex 由调用方已校验合法且不同。
      */
-    static Action of(int readIndex, int writeIndex, TransMeta meta) {
+    static Action of(int readIndex, int writeIndex, TransDeclaration meta) {
         final boolean forward = meta.policy() == TransPolicy.FORWARD;
         final String writeFieldName = forward ? meta.targetName() : meta.originName();
         return new Action(readIndex, writeIndex, TransResolver.get(meta.resolver()), forward, writeFieldName);
