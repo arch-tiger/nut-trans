@@ -22,7 +22,7 @@ import java.util.Map;
  * @author : LiXin
  * @date : 2026/12/23
  */
-public class ResolverRegistrar implements SmartInitializingSingleton, ApplicationContextAware {
+public class TransResolverRegistrar implements SmartInitializingSingleton, ApplicationContextAware {
 
     private ApplicationContext applicationContext;
 

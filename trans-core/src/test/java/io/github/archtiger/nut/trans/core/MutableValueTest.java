@@ -25,17 +25,17 @@ class MutableValueTest {
     public static class ForwardContainer implements Translatable {
         Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<String> text = MutableValue.empty();
+        final MutableValue<String> text = new MutableValue<>();
     }
 
     public static class ReverseContainer implements Translatable {
-        final MutableValue<Integer> code = MutableValue.empty();
+        final MutableValue<Integer> code = new MutableValue<>();
         @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         String text = "已支付";
     }
 
     public static class OriginContainer implements Translatable {
-        final MutableValue<Integer> code = MutableValue.empty();
+        final MutableValue<Integer> code = new MutableValue<>();
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text;
     }
@@ -43,7 +43,7 @@ class MutableValueTest {
     public static class TypeMismatchContainer implements Translatable {
         Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<Long> text = MutableValue.empty();
+        final MutableValue<Long> text = new MutableValue<>();
     }
 
     public static class NullContainer implements Translatable {
@@ -55,13 +55,13 @@ class MutableValueTest {
     public static class NullInnerValue implements Translatable {
         Integer code = null;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<String> text = MutableValue.empty();
+        final MutableValue<String> text = new MutableValue<>();
     }
 
     public static class ContainerCrossRead implements Translatable {
-        final MutableValue<Integer> code = MutableValue.empty();
+        final MutableValue<Integer> code = new MutableValue<>();
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<String> text = MutableValue.empty();
+        final MutableValue<String> text = new MutableValue<>();
         @TransBind(from = "text", resolver = TestResolvers.StringKey.class)
         String label;
     }

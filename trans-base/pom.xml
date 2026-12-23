@@ -22,6 +22,23 @@
             <artifactId>junit-jupiter-engine</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!--
+          Jackson 注解：仅编译期借用类型标注 @JsonValue/@JsonCreator，optional 不传递给下游。
+          应用方 classpath 有 Jackson（2.x 或 3.x，annotations 包名不变）时拉平序列化生效，
+          无 Jackson 时注解无人读取，对运行与其他序列化框架（Gson 等）零影响。
+        -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <!-- 测试期借 databind 实证序列化/反序列化行为，不参与主代码 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

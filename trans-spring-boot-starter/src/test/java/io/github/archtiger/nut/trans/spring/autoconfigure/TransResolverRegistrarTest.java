@@ -13,11 +13,11 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证 {@link ResolverRegistrar} 的批量注册行为。
+ * 验证 {@link TransResolverRegistrar} 的批量注册行为。
  * <p>
  * 直接驱动注册器，不走整个自动装配，聚焦：普通 Bean 注册、被代理 Bean 的 key 解包、空容器不报错。
  */
-class ResolverRegistrarTest {
+class TransResolverRegistrarTest {
 
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withUserConfiguration(RegistrarConfig.class);
@@ -54,19 +54,19 @@ class ResolverRegistrarTest {
     void emptyContainerDoesNotThrow() {
         new ApplicationContextRunner().withUserConfiguration(RegistrarConfig.class).run(context -> {
             // 容器启动即完成注册，无异常即通过
-            assertThat(context.getBean(ResolverRegistrar.class)).isNotNull();
+            assertThat(context.getBean(TransResolverRegistrar.class)).isNotNull();
         });
     }
 
     /**
-     * 基础配置：注册 ResolverRegistrar 与一个普通 TransResolver Bean。
+     * 基础配置：注册 TransResolverRegistrar 与一个普通 TransResolver Bean。
      */
     @Configuration
     static class RegistrarConfig {
 
         @Bean
-        ResolverRegistrar resolverRegistrar() {
-            return new ResolverRegistrar();
+        TransResolverRegistrar transResolverRegistrar() {
+            return new TransResolverRegistrar();
         }
 
         @Bean

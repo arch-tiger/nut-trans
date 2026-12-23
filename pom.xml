@@ -25,6 +25,8 @@
         <spring-framework.version>6.1.14</spring-framework.version>
         <aspectj.version>1.9.22</aspectj.version>
         <assertj.version>3.26.3</assertj.version>
+        <!-- Jackson annotations 编译期基线：仅 trans-base 编译期借用注解类型，optional 不传递，运行期由应用方 classpath 决定 -->
+        <jackson.version>2.17.2</jackson.version>
     </properties>
 
     <dependencyManagement>
@@ -85,6 +87,18 @@
                 <groupId>org.assertj</groupId>
                 <artifactId>assertj-core</artifactId>
                 <version>${assertj.version}</version>
+            </dependency>
+            <!-- trans-base 编译期借用的 Jackson annotations：版本统一在此管理，子模块不写版本号 -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-annotations</artifactId>
+                <version>${jackson.version}</version>
+            </dependency>
+            <!-- trans-base 测试期借用的 Jackson databind：仅驱动序列化行为实证，不参与主代码 -->
+            <dependency>
+                <groupId>com.fasterxml.jackson.core</groupId>
+                <artifactId>jackson-databind</artifactId>
+                <version>${jackson.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

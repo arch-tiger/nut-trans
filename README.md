@@ -194,6 +194,15 @@ private Integer code;
 
 方向在声明时确定后，执行端只按声明执行，调用方不可切换；完整声明与方向规则见[翻译规则](#翻译规则)。
 
+#### MutableValue&lt;T&gt;
+
+可变值容器：在不可变字段上提供可写槽位，供翻译回填原地更新。纯值载体，不含翻译语义。
+
+- 创建：`new MutableValue<>()`（空容器，内部值为 `null`），写入值用 `set(value)`。
+- 读写：`get()` / `set(value)`；聚键读取 `get()`，回填通过 `set()` 原地更新，不替换字段引用。
+- JSON 拉平：字段上标注了 Jackson 的 `@JsonValue` / `@JsonCreator`，classpath 存在 Jackson 时序列化直接输出内部值（字段名由宿主类声明决定），反序列化按宿主字段泛型实参解析标量值并包回容器；classpath 无 Jackson 或使用其他序列化框架（Gson 等）时零影响。
+- 示例：字段 `MutableValue<String> statusText` 内部值为 `"已支付"` 时，JSON 输出 `"statusText":"已支付"`，而非 `{"value":"已支付"}`。
+
 ### trans-core
 
 #### TransKit.apply / applyAll / applyDeep

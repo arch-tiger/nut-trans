@@ -1,10 +1,16 @@
 package io.github.archtiger.nut.trans.base;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
 /**
  * 可变值容器：在不可变字段上提供可写槽位，供翻译回填原地更新。
  * <p>
- * 纯可变值载体，不含任何翻译语义：不引用解析器、不记录方向、不标识 origin/target 角色。
- * 翻译声明仍由 {@link TransBind} 注解驱动，本容器只是被写入的字段类型。
+ * 纯值载体，不含翻译语义；翻译声明由 {@link TransBind} 驱动，本容器只是被写入的字段类型。
+ * <p>
+ * JSON 拉平：{@link JsonValue} 标注 {@link #get()}，序列化时直接输出内部值；
+ * {@link JsonCreator} 标注带参构造器，反序列化时按宿主字段泛型实参包回容器。
+ * 仅在 classpath 存在 Jackson 时生效，其他序列化框架不受影响。
  *
  * @param <T> 内部值类型，与翻译字段的原始类型一致
  * @author : LiXin
@@ -12,31 +18,32 @@ package io.github.archtiger.nut.trans.base;
  */
 public final class MutableValue<T> {
 
-    /**
-     * 当前值：正向翻译前为码值，回填后为译文；反向翻译时角色对调
-     */
     private T value;
 
-    private MutableValue(T value) {
+    /**
+     * 创建空容器，内部值为 null。
+     */
+    public MutableValue() {
+    }
+
+    /**
+     * 按内部值创建容器：Jackson 反序列化的委托入口，泛型由宿主字段声明推断。
+     */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public MutableValue(T value) {
         this.value = value;
     }
 
     /**
-     * 创建空容器：译文字段构造时调用，翻译回填前为 null
+     * 读取当前值；Jackson 序列化的输出值也走这里。
      */
-    public static <T> MutableValue<T> empty() {
-        return new MutableValue<>(null);
-    }
-
-    /**
-     * 读取当前值：聚键与回填阶段都走这里
-     */
+    @JsonValue
     public T get() {
         return value;
     }
 
     /**
-     * 写入新值：翻译回填的唯一入口
+     * 写入新值。
      */
     public void set(T value) {
         this.value = value;

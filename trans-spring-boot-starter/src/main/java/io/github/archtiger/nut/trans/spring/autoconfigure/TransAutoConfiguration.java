@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Bean;
  * <p>
  * 三件事独立生效：
  * <ul>
- *   <li>{@link ResolverRegistrar}：无条件装配，把容器中所有 {@link TransResolver} 类型 Bean
+ *   <li>{@link TransResolverRegistrar}：无条件装配，把容器中所有 {@link TransResolver} 类型 Bean
  *       批量登记进全局注册表，省去手写 {@code TransResolver.register}。</li>
  *   <li>{@link TransTraversalRegistrar}：无条件装配，把 {@link TransTraversalProperties}
  *       配置的类型与包前缀登记进 {@code TransTraversal}。</li>
@@ -36,8 +36,8 @@ public class TransAutoConfiguration {
      * @return 解析器注册器实例
      */
     @Bean
-    public ResolverRegistrar resolverRegistrar() {
-        return new ResolverRegistrar();
+    public TransResolverRegistrar transResolverRegistrar() {
+        return new TransResolverRegistrar();
     }
 
     /**

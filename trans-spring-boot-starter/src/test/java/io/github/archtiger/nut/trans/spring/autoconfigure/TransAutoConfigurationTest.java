@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 验证 {@link TransAutoConfiguration} 的自动装配行为。
  * <p>
  * 用 {@link ApplicationContextRunner} 驱动容器，不启动真实 Spring Boot 应用，只验证：
- * 1. 自动装配类加载后 {@link ResolverRegistrar} 与（AspectJ 在场时）{@link TransAspect} Bean 存在；
+ * 1. 自动装配类加载后 {@link TransResolverRegistrar} 与（AspectJ 在场时）{@link TransAspect} Bean 存在；
  * 2. 容器中声明的 {@link TransResolver} Bean 在单例就绪后被批量登记进全局注册表。
  */
 class TransAutoConfigurationTest {
@@ -26,12 +26,12 @@ class TransAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(TransAutoConfiguration.class));
 
     /**
-     * 自动装配加载后，无条件注册的 ResolverRegistrar Bean 必须存在。
+     * 自动装配加载后，无条件注册的 TransResolverRegistrar Bean 必须存在。
      */
     @Test
     void resolverRegistrarBeanIsRegistered() {
         contextRunner.run(context ->
-                assertThat(context).hasSingleBean(ResolverRegistrar.class));
+                assertThat(context).hasSingleBean(TransResolverRegistrar.class));
     }
 
     /**
@@ -44,12 +44,12 @@ class TransAutoConfigurationTest {
     }
 
     /**
-     * 容器中声明的 TransResolver Bean，在单例就绪后被 ResolverRegistrar 批量登记进全局注册表。
+     * 容器中声明的 TransResolver Bean，在单例就绪后被 TransResolverRegistrar 批量登记进全局注册表。
      */
     @Test
     void resolverBeansAreRegisteredIntoGlobalRegistry() {
         contextRunner.withUserConfiguration(TestResolverConfig.class).run(context -> {
-            // 触发 ResolverRegistrar 的回调已在容器刷新时完成
+            // 触发 TransResolverRegistrar 的回调已在容器刷新时完成
             TransResolver<Object, Object> resolver = TransResolver.get(TestResolverBean.class);
             assertThat(resolver).isNotNull();
             assertThat(resolver).isSameAs(context.getBean(TestResolverBean.class));
