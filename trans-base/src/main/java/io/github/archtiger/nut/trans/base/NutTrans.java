@@ -17,7 +17,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)
-public @interface Trans {
+public @interface NutTrans {
 
     /**
      * 翻译位置：默认返回值。

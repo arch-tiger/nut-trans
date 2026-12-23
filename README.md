@@ -197,7 +197,7 @@ flowchart TD
 - 字段穿透仍跳过两类字段：基本类型字段，以及由 JDK 模块中的类声明的字段（如 `Throwable.backtrace`，模块规则下不可读且承载不了翻译声明）。数组元素为基本类型时整支判为标量，其余数组逐元素解包。
 - 登记入口非线程安全，装配期单线程调用；module path 下业务模型所在包仍需对遍历器开放（见模块职责）。
 
-### @Trans
+### @NutTrans
 
 方法级翻译开关，由上层模块拦截后对指定的翻译位置执行 `TransKit.applyDeep`：解包容器并遍历对象图，翻译其中全部 `Translatable` 对象。注解只声明翻译位置，方向与解析器仍由声明端决定。
 
@@ -211,16 +211,16 @@ flowchart TD
 - 位置值为 null 时零动作；根对象不必实现 `Translatable`，可钻包装层与嵌套对象图中的 `Translatable` 都会被翻译。
 
 ```java
-@Trans
+@NutTrans
 Order detail(Long id);
 
-@Trans(TransPosition.PARAMETER)
+@NutTrans(TransPosition.PARAMETER)
 void save(Order order);
 
-@Trans(TransPosition.PARAMETER)
+@NutTrans(TransPosition.PARAMETER)
 void batchSave(SaveRequest request);
 
-@Trans(TransPosition.BOTH)
+@NutTrans(TransPosition.BOTH)
 Order update(Order order);
 ```
 
@@ -230,7 +230,7 @@ Order update(Order order);
 
 **解析器自动注册**：容器单例全部就绪后，把容器中所有 `TransResolver` 类型的 Bean 批量登记进全局注册表，省去手写 `TransResolver.register`。Resolver 只要声明为 Spring Bean（如 `@Component` 或 `@Bean` 方法）即可，注册 key 为去除 CGLIB 代理后的原始类，与 `@TransBinding(resolver = XxxResolver.class)` 对得上；已注册的类型幂等复用。
 
-**`@Trans` 方法拦截**：自动装配一个 AOP 切面拦截标注 `@Trans` 的方法。
+**`@NutTrans` 方法拦截**：自动装配一个 AOP 切面拦截标注 `@NutTrans` 的方法。
 
 - 注解只支持方法级；标在类、字段上不生效。
 - `RETURN`：方法正常返回后，对返回值执行 `TransKit.applyDeep`；返回值为 null 时零动作。方法抛异常时不执行翻译。
@@ -346,7 +346,7 @@ Order update(Order order);
 
 ### 零动作（不抛异常）
 
-以下行为按契约静默处理，不抛异常：`apply / applyAll / applyDeep` 入参为 null 或空集合；元素为 null 跳过；实例无翻译声明时零动作；origin（正向）/ target（反向）字段为 null 跳过；解析结果未命中该键时不写字段；`applyDeep` 根对象不实现 `Translatable`；可钻类型未登记的非 `Translatable` 包装层不穿透；`@Trans` 注解标在类或字段上不生效。
+以下行为按契约静默处理，不抛异常：`apply / applyAll / applyDeep` 入参为 null 或空集合；元素为 null 跳过；实例无翻译声明时零动作；origin（正向）/ target（反向）字段为 null 跳过；解析结果未命中该键时不写字段；`applyDeep` 根对象不实现 `Translatable`；可钻类型未登记的非 `Translatable` 包装层不穿透；`@NutTrans` 注解标在类或字段上不生效。
 
 ## 尚未纳入契约的范围
 

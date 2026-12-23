@@ -1,7 +1,7 @@
 package io.github.archtiger.nut.trans.base;
 
 /**
- * 翻译位置：{@link Trans} 标记的方法边界上，翻译哪些对象。
+ * 翻译位置：{@link NutTrans} 标记的方法边界上，翻译哪些对象。
  * <p>
  * 一个对象上的字段对按各自声明的策略执行，翻译位置不筛选方向。
  *

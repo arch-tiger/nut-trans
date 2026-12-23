@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.spring.aop;
 
-import io.github.archtiger.nut.trans.base.Trans;
+import io.github.archtiger.nut.trans.base.NutTrans;
 import io.github.archtiger.nut.trans.base.TransPosition;
 import io.github.archtiger.nut.trans.core.TransKit;
 import org.aspectj.lang.JoinPoint;
@@ -9,10 +9,10 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
 
 /**
- * {@link Trans} 方法级翻译切面：拦截标注 {@code @Trans} 的方法，按声明的翻译位置执行 {@link TransKit#applyDeep}。
+ * {@link NutTrans} 方法级翻译切面：拦截标注 {@code @NutTrans} 的方法，按声明的翻译位置执行 {@link TransKit#applyDeep}。
  * <p>
  * 职责单一——只做拦截与位置分发：{@link Before} 处理参数翻译，{@link AfterReturning} 处理返回值翻译，
- * 各自读取绑定进来的 {@link Trans} 注解判断是否适用。翻译异常直接向上抛出，不静默吞掉。
+ * 各自读取绑定进来的 {@link NutTrans} 注解判断是否适用。翻译异常直接向上抛出，不静默吞掉。
  * 方向与解析器仍由声明端（TransBinding）决定，切面不感知。
  *
  * @author : LiXin
@@ -29,7 +29,7 @@ public class TransAspect {
      * @param trans 被拦截方法上的注解，由切点参数绑定注入
      */
     @Before("@annotation(trans)")
-    public void translateParameters(JoinPoint point, Trans trans) {
+    public void translateParameters(JoinPoint point, NutTrans trans) {
         if (trans.value() == TransPosition.PARAMETER || trans.value() == TransPosition.BOTH) {
             for (Object arg : point.getArgs()) {
                 TransKit.applyDeep(arg);
@@ -45,7 +45,7 @@ public class TransAspect {
      * @param result 目标方法返回值，由 returning 绑定注入
      */
     @AfterReturning(pointcut = "@annotation(trans)", returning = "result")
-    public void translateReturn(Trans trans, Object result) {
+    public void translateReturn(NutTrans trans, Object result) {
         if (trans.value() == TransPosition.RETURN || trans.value() == TransPosition.BOTH) {
             TransKit.applyDeep(result);
         }
