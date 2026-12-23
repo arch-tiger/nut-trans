@@ -2,8 +2,8 @@ package io.github.archtiger.nut.trans.base.internal;
 
 import io.github.archtiger.nut.trans.base.Dict;
 import io.github.archtiger.nut.trans.base.TransResolver;
+import io.github.archtiger.nut.trans.base.internal.type.GenericTypes;
 
-import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.*;
 
@@ -44,22 +44,10 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
         }
         this.keyToDict = Collections.unmodifiableMap(dictByKey);
         this.valueToDict = Collections.unmodifiableMap(dictByValue);
-        final Type[] typeArguments = dictInterfaceArguments(clazz);
-        this.keyType = typeArguments[0] instanceof Class<?> k ? k : Object.class;
-        this.valueType = typeArguments[1] instanceof Class<?> v ? v : Object.class;
-    }
-
-    /**
-     * 沿枚举实现的 {@code Dict<K, V, E>} 接口取 K/V 实参；枚举声明类直接参数化 Dict，实参确定。
-     */
-    private static Type[] dictInterfaceArguments(Class<? extends Dict<?, ?, ?>> clazz) {
-        for (Type type : clazz.getGenericInterfaces()) {
-            if (type instanceof ParameterizedType parameterized
-                    && parameterized.getRawType() == Dict.class) {
-                return parameterized.getActualTypeArguments();
-            }
-        }
-        return new Type[]{Object.class, Object.class};
+        // 枚举声明类直接参数化 Dict，findArguments 命中即取 K/V，桥接映射为空操作
+        final Type[] typeArguments = GenericTypes.findArguments(clazz, Dict.class);
+        this.keyType = GenericTypes.toClass(typeArguments[0]);
+        this.valueType = typeArguments.length > 1 ? GenericTypes.toClass(typeArguments[1]) : Object.class;
     }
 
     @Override
