@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -21,50 +21,50 @@ class ActionTest {
 
     public static class FwdHit implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text;
     }
 
     public static class FwdMiss implements Translatable {
         Integer code = 9;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text = "原值";
     }
 
     public static class FwdNullCode implements Translatable {
         Integer code = null;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text = "原值";
     }
 
     public static class RevHit implements Translatable {
         Integer code;
-        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         String text = "已支付";
     }
 
     public static class RevMiss implements Translatable {
         Integer code = 5;
-        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         String text = "未知";
     }
 
     public static class RevNullTarget implements Translatable {
         Integer code = 5;
-        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         String text = null;
     }
 
     public static class TypeMismatch implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         Long number;
     }
 
     // TC-EXEC-043: 反向的 target 只需可读，final 字段不应被要求可写
     public static class RevFinalTarget implements Translatable {
         Integer code = 5;
-        @TransBinding(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         final String text = "已支付";
     }
 
@@ -75,7 +75,7 @@ class ActionTest {
     }
 
     public static class ShadowChild extends ShadowParent {
-        @TransBinding(from = "code", resolver = TestResolvers.ShadowReverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.ShadowReverse.class, forward = false)
         final String text = "子类值";
     }
 

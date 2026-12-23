@@ -35,13 +35,13 @@ class ResolverRegistrarTest {
     }
 
     /**
-     * 被 CGLIB 代理的 Bean：key 解包为原始类（与 @TransBinding 声明对齐），value 仍为代理对象。
+     * 被 CGLIB 代理的 Bean：key 解包为原始类（与 @TransBind 声明对齐），value 仍为代理对象。
      */
     @Test
     void proxiedResolverUsesOriginalClassAsKey() {
         contextRunner.withUserConfiguration(ProxiedConfig.class).run(context -> {
             ProxiedResolver proxiedBean = context.getBean(ProxiedResolver.class);
-            // key 必须是原始类而非代理类，否则与 @TransBinding(resolver = ProxiedResolver.class) 对不上
+            // key 必须是原始类而非代理类，否则与 @TransBind(resolver = ProxiedResolver.class) 对不上
             TransResolver<?, ?> registered = TransResolver.get(ProxiedResolver.class);
             assertThat(registered).isSameAs(proxiedBean);
         });

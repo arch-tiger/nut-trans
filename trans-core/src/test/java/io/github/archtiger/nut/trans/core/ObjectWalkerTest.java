@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.internal.walk.ObjectWalker;
 import org.junit.jupiter.api.BeforeAll;
@@ -28,7 +28,7 @@ class ObjectWalkerTest {
 
     public static class Item implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text;
     }
 
@@ -68,7 +68,7 @@ class ObjectWalkerTest {
 
     public static class ListBean extends ArrayList<Item> implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text;
     }
 
@@ -108,18 +108,18 @@ class ObjectWalkerTest {
     public static class MultiResolverBean implements Translatable {
         Integer code = 1;
         Integer other = 2;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text;
-        @TransBinding(from = "other", resolver = TestResolvers.Second.class)
+        @TransBind(from = "other", resolver = TestResolvers.Second.class)
         String label;
     }
 
     public static class SameResolverBean implements Translatable {
         Integer code = 1;
         Integer other = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
         String text;
-        @TransBinding(from = "other", resolver = TestResolvers.Forward.class)
+        @TransBind(from = "other", resolver = TestResolvers.Forward.class)
         String label;
     }
 

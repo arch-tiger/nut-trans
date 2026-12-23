@@ -13,7 +13,7 @@ import org.aspectj.lang.annotation.Before;
  * <p>
  * 职责单一——只做拦截与位置分发：{@link Before} 处理参数翻译，{@link AfterReturning} 处理返回值翻译，
  * 各自读取绑定进来的 {@link NutTrans} 注解判断是否适用。翻译异常直接向上抛出，不静默吞掉。
- * 方向与解析器仍由声明端（TransBinding）决定，切面不感知。
+ * 方向与解析器仍由声明端（TransBind）决定，切面不感知。
  *
  * @author : LiXin
  * @date : 2026/12/22

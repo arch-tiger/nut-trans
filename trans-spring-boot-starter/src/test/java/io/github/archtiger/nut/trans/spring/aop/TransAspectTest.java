@@ -1,7 +1,7 @@
 package io.github.archtiger.nut.trans.spring.aop;
 
 import io.github.archtiger.nut.trans.base.NutTrans;
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.spring.autoconfigure.TransAutoConfiguration;
@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 验证 {@link TransAspect} 能拦截 {@code @NutTrans} 方法并触发翻译。
  * <p>
- * 用真实对象图走完整链路：声明 Translatable VO + @TransBinding + TransResolver Bean，
+ * 用真实对象图走完整链路：声明 Translatable VO + @TransBind + TransResolver Bean，
  * 调用 @NutTrans 标注的 Service 方法后，验证译文字段被填充。
  */
 class TransAspectTest {
@@ -60,13 +60,13 @@ class TransAspectTest {
     }
 
     /**
-     * 测试用 VO：码值字段 + 译文字段，@TransBinding 标在译文字段上。
+     * 测试用 VO：码值字段 + 译文字段，@TransBind 标在译文字段上。
      */
     static class OrderVO implements Translatable {
 
         private Long userId;
 
-        @TransBinding(from = "userId", resolver = UserResolver.class)
+        @TransBind(from = "userId", resolver = UserResolver.class)
         private String userName;
 
         public Long getUserId() {

@@ -16,7 +16,7 @@ import java.util.Map;
  * <p>
  * 触发时机为 {@link SmartInitializingSingleton}——Spring 在所有单例 Bean 创建完后统一回调一次，
  * 此时取 Bean 必然已完成初始化。注册 key 用 {@link AopUtils#getTargetClass} 解析后的原始类，
- * 避免 CGLIB 代理类与 {@code @TransBinding(resolver = XxxResolver.class)} 声明的类型对不上。
+ * 避免 CGLIB 代理类与 {@code @TransBind(resolver = XxxResolver.class)} 声明的类型对不上。
  * 注册幂等：已注册的类型直接复用现有实例，不重复创建。
  *
  * @author : LiXin

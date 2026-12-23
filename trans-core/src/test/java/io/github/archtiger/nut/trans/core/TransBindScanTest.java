@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.Test;
@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * 注解扫描语义。
  */
-class TransBindingScanTest {
+class TransBindScanTest {
 
     static class AnnotatedResolver implements TransResolver<Integer, String> {
 
@@ -50,7 +50,7 @@ class TransBindingScanTest {
     // 码值和译文都在基类，子类继承 Translatable，翻译应生效
     public static class AnnotatedBase {
         Integer baseCode = 4;
-        @TransBinding(from = "baseCode", resolver = AnnotatedResolver.class)
+        @TransBind(from = "baseCode", resolver = AnnotatedResolver.class)
         String baseText;
     }
 
@@ -61,25 +61,25 @@ class TransBindingScanTest {
     // 注解永远标在译文字段（target）上
     public static class ShadowBase {
         Integer code = 5;
-        @TransBinding(from = "code", resolver = AnnotatedResolver.class)
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
         String baseText;
     }
 
     public static class ShadowChild extends ShadowBase implements Translatable {
         Integer code = 6;   // 遮蔽基类 code
-        @TransBinding(from = "code", resolver = AnnotatedResolver.class)
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
         String childText;   // 自己的译文目标
     }
 
     public static class MissingResolver implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "code", resolver = UnregisteredResolver.class)
+        @TransBind(from = "code", resolver = UnregisteredResolver.class)
         String text;
     }
 
     // 测试 from 字段不在继承链上：应快速失败
     public static class MissingFromField implements Translatable {
-        @TransBinding(from = "nonExistent", resolver = AnnotatedResolver.class)
+        @TransBind(from = "nonExistent", resolver = AnnotatedResolver.class)
         String text;
     }
 

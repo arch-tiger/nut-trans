@@ -1,7 +1,7 @@
 package io.github.archtiger.nut.trans.core.internal.decl;
 
 import io.github.archtiger.bytebean.core.ReflectUtil;
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
 
 import java.lang.reflect.Field;
@@ -47,7 +47,7 @@ public final class TransDeclarationRegistry {
     }
 
     /**
-     * 沿继承链收集 {@link TransBinding} 声明；子类同名字段遮蔽父类时跳过父类那份，
+     * 沿继承链收集 {@link TransBind} 声明；子类同名字段遮蔽父类时跳过父类那份，
      * static 与合成字段跳过。字段来自 ByteBean {@link ReflectUtil#getFields}。
      */
     private static Optional<Map<String, TransDeclaration>> scan(Class<? extends Translatable> type) {
@@ -56,7 +56,7 @@ public final class TransDeclarationRegistry {
         for (Field field : ReflectUtil.getFields(type)) {
             if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
             if (!shadowed.add(field.getName())) continue;
-            if (field.getAnnotation(TransBinding.class) != null) {
+            if (field.getAnnotation(TransBind.class) != null) {
                 metas.add(TransDeclaration.of(field));
             }
         }

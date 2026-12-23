@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,7 @@ class TransKitBatchTest {
 
     public static class BatchBean implements Translatable {
         Integer code;
-        @TransBinding(from = "code", resolver = TestResolvers.Batch.class)
+        @TransBind(from = "code", resolver = TestResolvers.Batch.class)
         String text;
     }
 
@@ -30,16 +30,16 @@ class TransKitBatchTest {
 
     public static class RepeatBean implements Translatable {
         Integer code;
-        @TransBinding(from = "code", resolver = TestResolvers.Batch.class)
+        @TransBind(from = "code", resolver = TestResolvers.Batch.class)
         String text;
     }
 
     public static class TwoFieldBean implements Translatable {
         Integer code = 1;
         Integer other = 2;
-        @TransBinding(from = "code", resolver = TestResolvers.Batch.class)
+        @TransBind(from = "code", resolver = TestResolvers.Batch.class)
         String text;
-        @TransBinding(from = "other", resolver = TestResolvers.Second.class)
+        @TransBind(from = "other", resolver = TestResolvers.Second.class)
         String label;
     }
 

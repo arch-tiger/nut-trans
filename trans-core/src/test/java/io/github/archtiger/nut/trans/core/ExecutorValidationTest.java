@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -20,32 +20,32 @@ class ExecutorValidationTest {
 
     public static class CrossRead implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Empty.class)
+        @TransBind(from = "code", resolver = TestResolvers.Empty.class)
         String text = "已支付";
-        @TransBinding(from = "text", resolver = TestResolvers.StringKey.class)
+        @TransBind(from = "text", resolver = TestResolvers.StringKey.class)
         String label;
     }
 
     public static class SameField implements Translatable {
-        @TransBinding(from = "text", resolver = TestResolvers.StringKey.class)
+        @TransBind(from = "text", resolver = TestResolvers.StringKey.class)
         String text = "t";
     }
 
     public static class RevFinalOrigin implements Translatable {
         final Integer code = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Empty.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Empty.class, forward = false)
         String text = "已支付";
     }
 
     public static class FinalTarget implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "code", resolver = TestResolvers.Empty.class)
+        @TransBind(from = "code", resolver = TestResolvers.Empty.class)
         final String text = "";
     }
 
     public static class NoOrigin implements Translatable {
         Integer code = 1;
-        @TransBinding(from = "missing", resolver = TestResolvers.Empty.class)
+        @TransBind(from = "missing", resolver = TestResolvers.Empty.class)
         String text;
     }
 

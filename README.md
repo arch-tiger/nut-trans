@@ -13,17 +13,17 @@
 
 ## 快速上手
 
-类型实现 `Translatable`，在**被写入的目标字段**上标注 `@TransBinding` 声明读取来源、翻译器与执行方向：
+类型实现 `Translatable`，在**被写入的目标字段**上标注 `@TransBind` 声明读取来源、翻译器与执行方向：
 
 ```java
 public class Order implements Translatable {
 
     private Long userId;
-    @TransBinding(from = "userId", resolver = UserResolver.class)
+    @TransBind(from = "userId", resolver = UserResolver.class)
     private String userName;
 
     private Integer status;
-    @TransBinding(from = "status", resolver = OrderStatusDict.class)
+    @TransBind(from = "status", resolver = OrderStatusDict.class)
     private String statusText;
 }
 
@@ -31,7 +31,7 @@ public class Order implements Translatable {
 public class ReverseOrder implements Translatable {
 
     private String statusText;
-    @TransBinding(from = "statusText", resolver = OrderStatusDict.class, forward = false)
+    @TransBind(from = "statusText", resolver = OrderStatusDict.class, forward = false)
     private Integer code;
 }
 ```
@@ -48,7 +48,7 @@ TransKit.apply(order);
 
 `trans-core` 只提供能力，不负责装配：
 
-- 提供：解析器注册 API、`@TransBinding` 注解、声明扫描、对象图遍历与穿透范围配置、执行器构建与执行入口。
+- 提供：解析器注册 API、`@TransBind` 注解、声明扫描、对象图遍历与穿透范围配置、执行器构建与执行入口。
 - 不负责：何时调用 `TransKit`。翻译声明由 `TransDeclarationRegistry` 在首次使用时扫描并缓存，上层无需装配声明；对象图穿透范围仍由 `TransTraversal` 配置。
 - 无翻译声明的对象翻译为零动作，不报错；`apply` 只处理当前 `Translatable` 对象，`applyDeep` 会解包容器并穿透包装层，继续寻找嵌套声明。
 - 模块：`trans-base` 是 JPMS 模块 `io.github.archtiger.nut.trans.base`，承载声明类型与解析器 API（含 `Dict`、`TransResolver` 及解析器缓存）；`trans-core` 是 `io.github.archtiger.nut.trans.core`，只导出 `io.github.archtiger.nut.trans.core`，任务编排器、执行器、动作、声明、声明扫描与缓存在不导出的 `.internal` 子包（按职责分为 `decl` / `plan` / `task` / `walk`）。classpath 上使用时模块描述符被忽略，`exports` 不生效；module path 下业务模型所在包需 `opens <包> to io.github.archtiger.bytebean.core`，否则字段访问器无法生成。
@@ -61,7 +61,7 @@ TransKit.apply(order);
 
 ### 声明扫描入口
 
-翻译声明只来自字段上的 `@TransBinding`。`TransDeclarationRegistry` 在首次取某类型时沿继承链扫描注解并缓存结果：有声明缓存不可变 Map，无声明缓存空结果，之后不再扫描。子类同名字段遮蔽父类同名字段时以子类为准；`from` 指定的来源字段沿继承链向上查找，到 Object 仍未找到即声明非法。同一目标字段被多条声明写入时立即抛异常。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
+翻译声明只来自字段上的 `@TransBind`。`TransDeclarationRegistry` 在首次取某类型时沿继承链扫描注解并缓存结果：有声明缓存不可变 Map，无声明缓存空结果，之后不再扫描。子类同名字段遮蔽父类同名字段时以子类为准；`from` 指定的来源字段沿继承链向上查找，到 Object 仍未找到即声明非法。同一目标字段被多条声明写入时立即抛异常。注解指定的解析器未注册时，首次翻译抛 `IllegalStateException`。
 
 ### TransResolver<K, V>
 
@@ -120,14 +120,14 @@ String translated = resolver.resolveOne(2);              // "已支付"
 Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 ```
 
-### 声明入口：@TransBinding
+### 声明入口：@TransBind
 
 翻译意图声明在字段上，**执行方向在此确定**：
 
 ```java
 // 标在被写入的目标字段上，from 指向读取来源
-@TransBinding(from = "userId", resolver = UserResolver.class)
-@TransBinding(from = "statusText", resolver = OrderStatusDict.class, forward = false)
+@TransBind(from = "userId", resolver = UserResolver.class)
+@TransBind(from = "statusText", resolver = OrderStatusDict.class, forward = false)
 ```
 
 `resolver` 是解析器实现类 `Class<? extends TransSource>`；执行期按该类取唯一实例，同一解析器不会因声明来源不同而生成多个实例。`forward` 默认 `true`（正向）。
@@ -136,7 +136,7 @@ Integer reversed = resolver.reverseResolveOne("已支付");    // 2
 
 ### TransDeclarationRegistry + TransDeclaration
 
-内部声明扫描与缓存入口。首次按类型取声明时扫描 `@TransBinding`：有声明返回不可变 Map，无声明返回空结果并缓存，之后只读复用。`TransDeclaration` 与 `TransDeclarationRegistry` 位于不导出的 `internal.decl` 包，业务代码不直接调用。
+内部声明扫描与缓存入口。首次按类型取声明时扫描 `@TransBind`：有声明返回不可变 Map，无声明返回空结果并缓存，之后只读复用。`TransDeclaration` 与 `TransDeclarationRegistry` 位于不导出的 `internal.decl` 包，业务代码不直接调用。
 
 ### TransKit.apply / applyAll / applyDeep
 
@@ -228,7 +228,7 @@ Order update(Order order);
 
 引入依赖后自动装配两件事，均无需应用方手写配置。
 
-**解析器自动注册**：容器单例全部就绪后，把容器中所有 `TransResolver` 类型的 Bean 批量登记进全局注册表，省去手写 `TransResolver.register`。Resolver 只要声明为 Spring Bean（如 `@Component` 或 `@Bean` 方法）即可，注册 key 为去除 CGLIB 代理后的原始类，与 `@TransBinding(resolver = XxxResolver.class)` 对得上；已注册的类型幂等复用。
+**解析器自动注册**：容器单例全部就绪后，把容器中所有 `TransResolver` 类型的 Bean 批量登记进全局注册表，省去手写 `TransResolver.register`。Resolver 只要声明为 Spring Bean（如 `@Component` 或 `@Bean` 方法）即可，注册 key 为去除 CGLIB 代理后的原始类，与 `@TransBind(resolver = XxxResolver.class)` 对得上；已注册的类型幂等复用。
 
 **`@NutTrans` 方法拦截**：自动装配一个 AOP 切面拦截标注 `@NutTrans` 的方法。
 
@@ -241,15 +241,15 @@ Order update(Order order);
 
 ## 翻译标识契约
 
-翻译标识由两部分组成：类型级标记接口 `io.github.archtiger.nut.trans.base.Translatable` 与字段级注解 `@TransBinding`。以下规则是对外行为契约的唯一来源。
+翻译标识由两部分组成：类型级标记接口 `io.github.archtiger.nut.trans.base.Translatable` 与字段级注解 `@TransBind`。以下规则是对外行为契约的唯一来源。
 
 ### 规则 1 执行类型必须实现 Translatable
 
-- 执行翻译时，框架只翻译实现了 `Translatable` 的类型实例；未实现该接口的类型，即使字段标注了 `@TransBinding`，也不参与声明扫描和翻译。
+- 执行翻译时，框架只翻译实现了 `Translatable` 的类型实例；未实现该接口的类型，即使字段标注了 `@TransBind`，也不参与声明扫描和翻译。
 
 ### 规则 2 注解标在被写入的字段上，from 指向读取来源
 
-`@TransBinding` 只能标注在非 static 的实例字段上，**该字段是本次翻译的"写入承受方"**：正向时译文写入它，反向时从它读译文反查码值并写回 from 指向的字段。注解必须同时声明：
+`@TransBind` 只能标注在非 static 的实例字段上，**该字段是本次翻译的"写入承受方"**：正向时译文写入它，反向时从它读译文反查码值并写回 from 指向的字段。注解必须同时声明：
 
 - `from`：读取来源字段名。正向时从该字段读码值写入标注字段；反向时从标注字段读译文反查并写回该字段。查找沿继承链向上进行，到 Object 仍未找到即声明非法。
 - `resolver`：翻译器实现类，需提前通过 `TransResolver.register` 以工厂注册；字典枚举无需注册，首次取解析器时按枚举类建索引并注册。
@@ -286,13 +286,13 @@ Order update(Order order);
 
 ### 规则 6 resolver 必须已注册且支持声明的方向
 
-- `@TransBinding` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为字典枚举（首次取解析器时按枚举类建索引并注册）。未注册时翻译失败并抛出异常。
+- `@TransBind` 的 `resolver` 指定的类型，必须已通过 `TransResolver.register` 注册，或为字典枚举（首次取解析器时按枚举类建索引并注册）。未注册时翻译失败并抛出异常。
 - `forward = false` 时，resolver 未覆盖 `reverseResolveAll`（默认抛 UnsupportedOperationException），在批量反向解析时抛出，不静默跳过，也不会留下部分写入。
 
 ### 规则 7 公开 API 命名遵循统一术语
 
 - 同一概念全库只用一个术语。
-- 公开翻译域类型以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransKit`、`TransBinding`、`TransTraversal`。
+- 公开翻译域类型以 `Trans` 为前缀：`Translatable`、`TransResolver`、`TransKit`、`TransBind`、`TransTraversal`。
 - 不导出的 `internal` 实现类按职责命名：`TransDeclaration`、`TransDeclarationRegistry`、`TranslationTask`、`Executor`、`ActionCompiler`、`Action`、`ObjectWalker`、`NodeClassifier`、`TraversalConfig`。
 - 其余名称使用完整英文单词，除 `Util`、`Meta` 外不得使用自造缩写。
 - 类型名用名词；能力用 `-able` 形容词；声明行为的注解用动词原形；注册表以 `Registry` 结尾；异常以 `Exception` 结尾并写明失败原因。
@@ -306,9 +306,9 @@ Order update(Order order);
 
 | 触发场景 | 异常类型 | 消息 |
 |:---|:---|:---|
-| 标了 `@TransBinding` 的字段是 static | `IllegalStateException` | `io.github.archtiger.nut.trans.base.TransBinding field <字段名> in <声明类> must not be static` |
+| 标了 `@TransBind` 的字段是 static | `IllegalStateException` | `io.github.archtiger.nut.trans.base.TransBind field <字段名> in <声明类> must not be static` |
 | `from` 指定的来源字段沿继承链向上到 Object 仍找不到 | `IllegalStateException` | `Origin field <字段名> not reachable from <声明类> (checked up to Object)` |
-| 同一目标字段被多条 `@TransBinding` 声明写入 | `IllegalStateException` | `Field <目标字段名> has more than one translation declaration in <类>` |
+| 同一目标字段被多条 `@TransBind` 声明写入 | `IllegalStateException` | `Field <目标字段名> has more than one translation declaration in <类>` |
 | 声明类没有任何可访问字段（`FieldAccessors.of` 返回空） | `IllegalStateException` | `No accessible field in <类>` |
 | 来源字段（正向 origin / 反向 target）的 getter 索引不可用 | `IllegalStateException` | `<Origin\|Target> field <字段名> not found in <类>` |
 | 目标字段（正向 target / 反向 origin）的 setter 索引不可用 | `IllegalStateException` | `<Target\|Origin> field <字段名> not writable in <类>` |

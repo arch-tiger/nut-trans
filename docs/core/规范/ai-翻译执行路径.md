@@ -30,7 +30,7 @@ TranslationTask.run(collection)
    └─ 反向：target → 表取值 → 写 origin
 
 首次遍历到某类型时 Executor.get(type) 触发 build(type)，分组、聚键与回填共用这份计划：
-├─ TransDeclarationRegistry.get(type)：首次调用用 ReflectUtil.getFields 扫描 @TransBinding 并缓存 Optional；empty 表示无声明
+├─ TransDeclarationRegistry.get(type)：首次调用用 ReflectUtil.getFields 扫描 @TransBind 并缓存 Optional；empty 表示无声明
 ├─ empty → actions = 空表，不生成 FieldAccessors
 └─ present → FieldAccessors 解析读/写索引并封装为 FieldBinding（含 bytebean 读写与写字段名），读恒取 getter 索引、写恒取 setter 索引；按声明的类解析解析器实例作为分组键、按方向把 Action 分入正/反两组，构建按解析器分组的动作表并缓存
 ```
@@ -43,7 +43,7 @@ TranslationTask.run(collection)
 | `Executor` | 按运行时类型缓存按解析器身份分组、组内按方向分开的 `Action` 表，供 `TranslationTask` 取用；不参与任务编排 |
 | `FieldBinding` | 字段绑定：封装 bytebean 字段读写——该类型的 `FieldAccessors`、单条声明的输入 getter 索引、输出 setter 索引与写字段名；`read` 供聚键使用，`write` 带字段名异常；不持有解析器、不认识方向 |
 | `Action` | 只持有 `FieldBinding`，纯编排：`readKey` 读出本动作的输入并返回（空输入返回 null），`apply` 读输入字段查结果表后写回，不缓存输入键；不持有解析器、不认识方向、不碰 bytebean 细节、不解析、不登记、不分组、不判方向、不修改调用方集合 |
-| `TransDeclarationRegistry` | 类级声明扫描与缓存：首次 `get` 用 ByteBean `ReflectUtil.getFields` 扫描 `@TransBinding`（子类在前，同名字段取子类），有声明缓存不可变 Map，无声明缓存 `Optional.empty()`；同一目标字段多条声明即抛 |
+| `TransDeclarationRegistry` | 类级声明扫描与缓存：首次 `get` 用 ByteBean `ReflectUtil.getFields` 扫描 `@TransBind`（子类在前，同名字段取子类），有声明缓存不可变 Map，无声明缓存 `Optional.empty()`；同一目标字段多条声明即抛 |
 | `TransDeclaration` | 提供字段名、解析器类型和 `forward` 方向（true 正向 / false 反向） |
 
 ## 2. 总体流程
@@ -197,7 +197,7 @@ flowchart TD
 
 两个方向的解析输入都来自任务内的工作集，回填期不访问解析器：正向查正向表，反向查反向表。未实现 `reverseResolveAll` 的解析器在批量反向解析时抛 `UnsupportedOperationException`，因早于任何写入，不会留下部分写入。
 
-字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。`TransDeclaration` 与 `@TransBinding` 一样持有解析器类，构建期统一由 `TransResolver.get(类)` 取实例：字典枚举按枚举类建索引并注册，自定义解析器取已注册实例。同一解析器因此只有一个实例参与执行，不会因声明来源不同而分裂成多组。
+字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。`TransDeclaration` 与 `@TransBind` 一样持有解析器类，构建期统一由 `TransResolver.get(类)` 取实例：字典枚举按枚举类建索引并注册，自定义解析器取已注册实例。同一解析器因此只有一个实例参与执行，不会因声明来源不同而分裂成多组。
 
 ## 6. 缓存、异常与中断
 

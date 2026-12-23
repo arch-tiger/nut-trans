@@ -11,7 +11,7 @@ import java.util.Collections;
  * 翻译门面：暴露 {@link #apply(Translatable)}、{@link #applyAll(Collection)}、{@link #applyDeep(Object)} 三个入口，
  * 判空后交给一次 {@link TranslationTask} 执行，自身不持有缓存与任务状态。
  * <p>
- * 执行方向由声明端（TransDeclaration / TransBinding）指定。{@link #applyDeep(Object)} 先由
+ * 执行方向由声明端（TransDeclaration / TransBind）指定。{@link #applyDeep(Object)} 先由
  * {@link ObjectWalker} 发现对象图，再与其余入口共用同一任务流程：按解析器分组 → 聚键 →
  * 批量解析建上下文 → 回填。单对象入口包装为单元素集合后走批量路径。
  * 批量入口命名为 {@link #applyAll(Collection)} 而非重载，

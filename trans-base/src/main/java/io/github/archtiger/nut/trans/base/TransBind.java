@@ -16,7 +16,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
-public @interface TransBinding {
+public @interface TransBind {
 
     /**
      * 读取来源字段名：正向时从该字段读码值、写入标注字段；反向时从标注字段读译文、写回该字段。

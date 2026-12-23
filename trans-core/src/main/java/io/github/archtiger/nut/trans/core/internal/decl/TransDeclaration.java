@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core.internal.decl;
 
-import io.github.archtiger.nut.trans.base.TransBinding;
+import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransSource;
 
 import java.lang.reflect.Field;
@@ -11,7 +11,7 @@ import java.util.Objects;
  * 翻译声明：单条字段级翻译关系，绑定码值字段名、目标字段名、解析器类型与执行方向。
  * <p>
  * record 自身不可变。由 {@link TransDeclarationRegistry} 从注解构建，执行端只消费这个 record。
- * resolver 与 {@link TransBinding#resolver()} 同为 {@link Class}，执行期按类取唯一实例，
+ * resolver 与 {@link TransBind#resolver()} 同为 {@link Class}，执行期按类取唯一实例，
  * 避免同一解析器声明出多个实例。
  * <p>
  * originName / targetName 是**字段角色**，不绑定声明位置：
@@ -23,7 +23,7 @@ public record TransDeclaration(
         String originName,
         // 译文字段名，正向写 / 反向读。
         String targetName,
-        // 解析器类型，与 TransBinding#resolver 一致；执行期按类取实例。
+        // 解析器类型，与 TransBind#resolver 一致；执行期按类取实例。
         Class<? extends TransSource> resolver,
         // 执行方向：true 正向、false 反向。
         boolean forward,
@@ -38,18 +38,18 @@ public record TransDeclaration(
     }
 
     /**
-     * 由 {@link TransBinding} 注解构建：Field 参数是"被写入的一方"（target），
-     * {@link TransBinding#from()} 沿继承链向上查找 origin 字段，找不到即声明非法。
-     * resolver 类型直接取注解的 {@link TransBinding#resolver()}。
+     * 由 {@link TransBind} 注解构建：Field 参数是"被写入的一方"（target），
+     * {@link TransBind#from()} 沿继承链向上查找 origin 字段，找不到即声明非法。
+     * resolver 类型直接取注解的 {@link TransBind#resolver()}。
      */
     public static TransDeclaration of(Field target) {
-        final TransBinding binding = target.getAnnotation(TransBinding.class);
+        final TransBind binding = target.getAnnotation(TransBind.class);
         if (binding == null) {
-            throw new IllegalArgumentException(TransBinding.class.getName() + " missing on " + target.getName());
+            throw new IllegalArgumentException(TransBind.class.getName() + " missing on " + target.getName());
         }
         if (Modifier.isStatic(target.getModifiers())) {
             throw new IllegalStateException(
-                    TransBinding.class.getName() + " field " + target.getName()
+                    TransBind.class.getName() + " field " + target.getName()
                             + " in " + target.getDeclaringClass().getName() + " must not be static");
         }
         final String originName = binding.from();
