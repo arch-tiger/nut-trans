@@ -61,14 +61,14 @@ class ActionTest {
         Long number;
     }
 
-    // TC-EXEC-043: 反向的 target 只需可读，final 字段不应被要求可写
+    // 反向的 target 只需可读，final 字段不应被要求可写
     public static class RevFinalTarget implements Translatable {
         Integer code = 5;
         @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
         final String text = "已支付";
     }
 
-    // TC-EXEC-044: 子类 final 字段遮蔽父类同名字段，反向读子类槽、写另一个码值字段
+    // 子类 final 字段遮蔽父类同名字段，反向读子类槽、写另一个码值字段
     public static class ShadowParent implements Translatable {
         Integer code;
         String text = "父类值";
@@ -79,6 +79,14 @@ class ActionTest {
         final String text = "子类值";
     }
 
+    // 反向声明使用未覆盖 reverseResolveAll 的解析器
+    public static class RevUnsupported implements Translatable {
+        String code = "甲";
+        @TransBind(from = "code", resolver = TestResolvers.StringKey.class, forward = false)
+        String text = "甲";
+    }
+
+    // TC-EXEC-008: 正向命中
     @Test
     void forwardHit_writesTranslation() {
         final FwdHit bean = new FwdHit();
@@ -87,6 +95,7 @@ class ActionTest {
         assertEquals("已支付", bean.text);
     }
 
+    // TC-EXEC-009: 正向未命中保留原值
     @Test
     void forwardMiss_keepsOriginalValue() {
         final FwdMiss bean = new FwdMiss();
@@ -95,6 +104,7 @@ class ActionTest {
         assertEquals("原值", bean.text);
     }
 
+    // TC-EXEC-010: 正向码值为 null
     @Test
     void forwardNullCode_skipsResolverAndValue() {
         final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.FORWARD);
@@ -107,6 +117,7 @@ class ActionTest {
         assertEquals(before, resolver.forwardCalls.get(), "码值为 null 时不应调用 resolver");
     }
 
+    // TC-EXEC-011: 反向命中
     @Test
     void reverseHit_writesCode() {
         final RevHit bean = new RevHit();
@@ -115,6 +126,7 @@ class ActionTest {
         assertEquals(1, bean.code);
     }
 
+    // TC-EXEC-012: 反向未命中保留原码值
     @Test
     void reverseMiss_keepsOriginalCode() {
         final RevMiss bean = new RevMiss();
@@ -123,6 +135,7 @@ class ActionTest {
         assertEquals(5, bean.code);
     }
 
+    // TC-EXEC-013: 反向目标字段为 null
     @Test
     void reverseNullTarget_skipsResolverAndCode() {
         final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.REVERSE);
@@ -135,6 +148,7 @@ class ActionTest {
         assertEquals(before, resolver.reverseCalls.get(), "目标字段为 null 时不应调用 resolver");
     }
 
+    // TC-EXEC-014: 写入类型不匹配
     @Test
     void writeTypeMismatch_reportsFieldName() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -159,5 +173,12 @@ class ActionTest {
 
         assertEquals(42, bean.code, "应读子类 final 字段的值，而非父类同名字段");
         assertEquals("父类值", ((ShadowParent) bean).text, "父类字段不被读取也不被写入");
+    }
+
+    // TC-EXEC-063: 反向翻译时解析器未覆盖 reverseResolveAll
+    @Test
+    void reverseUnsupportedResolver_throwsUoe() {
+        assertThrows(UnsupportedOperationException.class,
+                () -> TransKit.apply(new RevUnsupported()));
     }
 }

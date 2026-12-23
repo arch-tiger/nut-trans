@@ -176,6 +176,7 @@ class ObjectWalkerTest {
         TransTraversal.registerPackage(PkgBean.class.getName());
     }
 
+    // TC-EXEC-020: 嵌套字段逐层发现
     @Test
     void nestedField_discoveredAndTranslated() {
         final Wrapper wrapper = new Wrapper();
@@ -185,6 +186,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", wrapper.item.text);
     }
 
+    // TC-EXEC-021: 四类容器解包
     @Test
     void fourContainerKinds_unpacked() {
         final ContainerHolder holder = new ContainerHolder();
@@ -197,6 +199,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", holder.optional.get().text);
     }
 
+    // TC-EXEC-022: Map 的 key 不参与翻译
     @Test
     void mapKeys_notTranslated() {
         final MapKeyHolder holder = new MapKeyHolder();
@@ -210,6 +213,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", value.text);
     }
 
+    // TC-EXEC-023: 共享容器只解包一次
     @Test
     void sharedContainer_unpackedOnce() {
         final List<Item> shared = new ArrayList<>(List.of(new Item()));
@@ -220,6 +224,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", shared.get(0).text);
     }
 
+    // TC-EXEC-024: 自引用与互引用
     @Test
     void selfAndMutualReferences_terminate() {
         final Node first = new Node();
@@ -233,6 +238,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", second.item.text);
     }
 
+    // TC-EXEC-025: 超过深度上限
     @Test
     void depthLimit_exceeded() {
         final Link root = new Link();
@@ -247,6 +253,7 @@ class ObjectWalkerTest {
         assertTrue(e.getMessage().contains("max depth"), e.getMessage());
     }
 
+    // TC-EXEC-026: 容器自身实现 Translatable
     @Test
     void containerItselfTranslatable_translated() {
         final ListBean bean = new ListBean();
@@ -258,6 +265,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", bean.get(0).text);
     }
 
+    // TC-EXEC-027: 父子同名字段遮蔽
     @Test
     void shadowedFields_bothTranslated() {
         final ShadowChild child = new ShadowChild();
@@ -268,6 +276,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", ((ShadowParent) child).item.text);
     }
 
+    // TC-EXEC-028: JDK 标量字段
     @Test
     void jdkScalars_skippedWithoutError() {
         final ScalarHolder holder = new ScalarHolder();
@@ -278,6 +287,7 @@ class ObjectWalkerTest {
         assertEquals("x", holder.text);
     }
 
+    // TC-EXEC-031: 声明类型为 Object 的字段仍穿透
     @Test
     void objectDeclaredField_stillTraversed() {
         final ObjectHolder holder = new ObjectHolder();
@@ -287,6 +297,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", ((Item) holder.payload).text);
     }
 
+    // TC-EXEC-034: 按段聚键只解析一次
     @Test
     void deepTraversal_collectsKeysDuringWalk() {
         final ListHolder holder = new ListHolder();
@@ -304,6 +315,7 @@ class ObjectWalkerTest {
         assertEquals("已支付", holder.items.get(19).text);
     }
 
+    // TC-EXEC-035: 不可翻译且无出边的对象零收集
     @Test
     void inertLeafObject_nothingCollected() {
         assertTrue(ObjectWalker.apply(new ScalarOnly()).isEmpty(),
@@ -380,5 +392,21 @@ class ObjectWalkerTest {
 
         assertEquals(1, found.size(), "包前缀登记的类可穿透，内部 Translatable 被发现");
         assertTrue(found.contains(bean.item));
+    }
+
+    // TC-EXEC-064: TransTraversal.register(null) 抛 NPE
+    @Test
+    void registerNullType_throwsNpe() {
+        final NullPointerException e = assertThrows(NullPointerException.class,
+                () -> TransTraversal.register(null));
+        assertTrue(e.getMessage().contains("type must not be null"), e.getMessage());
+    }
+
+    // TC-EXEC-065: TransTraversal.registerPackage(null) 抛 IAE
+    @Test
+    void registerNullPackagePrefix_throwsIae() {
+        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage(null));
+        assertTrue(e.getMessage().contains("package prefix must not be null or empty"), e.getMessage());
     }
 }

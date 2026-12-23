@@ -1,13 +1,16 @@
 package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.base.TransBind;
+import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -43,9 +46,25 @@ class TransKitBatchTest {
         String label;
     }
 
+    // 未参数化解析器：K/V 应按 Object 处理
+    @SuppressWarnings("rawtypes")
+    public static class RawResolver implements TransResolver {
+        @Override
+        public Map resolveAll(Collection codes) {
+            return codes.contains(1) ? Map.of(1, "已支付") : Map.of();
+        }
+    }
+
+    public static class RawResolverBean implements Translatable {
+        Integer code = 1;
+        @TransBind(from = "code", resolver = RawResolver.class)
+        String text;
+    }
+
     @BeforeAll
     static void register() {
         TestResolvers.ensureRegistered();
+        TransResolver.register(RawResolver.class, RawResolver::new);
     }
 
     private static BatchBean bean(int code) {
@@ -54,6 +73,7 @@ class TransKitBatchTest {
         return bean;
     }
 
+    // TC-EXEC-015: 每 resolver 每方向只解析一次
     @Test
     void batch_resolvesOncePerDirection() {
         final List<BatchBean> beans = Arrays.asList(bean(1), bean(2), bean(2));
@@ -70,12 +90,14 @@ class TransKitBatchTest {
         assertEquals("未知", beans.get(2).text);
     }
 
+    // TC-EXEC-016: 空集合与 null 集合
     @Test
     void emptyOrNullCollection_zeroAction() {
         TransKit.applyAll(Collections.<Translatable>emptyList());
         TransKit.applyAll((List<Translatable>) null);
     }
 
+    // TC-EXEC-017: 集合含 null 元素
     @Test
     void nullElement_skipped() {
         final BatchBean bean = bean(1);
@@ -85,6 +107,7 @@ class TransKitBatchTest {
         assertEquals("已支付", bean.text);
     }
 
+    // TC-EXEC-018: 单对象入口等价于单元素批量
     @Test
     void singleEntry_equalsBatchOfOne() {
         final BatchBean single = bean(1);
@@ -97,6 +120,7 @@ class TransKitBatchTest {
         assertEquals("未知", batched.text);
     }
 
+    // TC-EXEC-019: 无声明的类型
     @Test
     void unregisteredType_zeroAction() {
         final Unregistered bean = new Unregistered();
@@ -106,6 +130,7 @@ class TransKitBatchTest {
         assertNull(bean.text);
     }
 
+    // TC-EXEC-032: 连续同类对象各按自身码值翻译
     @Test
     void sameClassBatch_eachTranslatedByOwnValue() {
         final RepeatBean first = new RepeatBean();
@@ -122,6 +147,7 @@ class TransKitBatchTest {
         assertEquals("已支付", third.text, "连续同类对象复用执行器后仍按各自码值取值");
     }
 
+    // TC-EXEC-033: 同一任务两个解析器互不串表
     @Test
     void twoResolversInOneTask_keepOwnTables() {
         final TwoFieldBean bean = new TwoFieldBean();
@@ -130,5 +156,27 @@ class TransKitBatchTest {
 
         assertEquals("已支付", bean.text, "码值 1 由第一个解析器翻译");
         assertEquals("乙", bean.label, "码值 2 由第二个解析器翻译，互不串表");
+    }
+
+    // TC-EXEC-066: apply(null) 与 applyDeep(null) 零动作
+    @Test
+    void nullSingleAndRoot_zeroAction() {
+        final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.FORWARD);
+        final int before = resolver.forwardCalls.get();
+
+        TransKit.apply(null);
+        TransKit.applyDeep(null);
+
+        assertEquals(before, resolver.forwardCalls.get());
+    }
+
+    // TC-EXEC-068: 未参数化解析器 K/V 按 Object 处理
+    @Test
+    void rawResolver_acceptsAnyFieldTypes() {
+        final RawResolverBean bean = new RawResolverBean();
+
+        TransKit.apply(bean);
+
+        assertEquals("已支付", bean.text);
     }
 }

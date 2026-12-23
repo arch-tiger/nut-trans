@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
+import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ class MutableValueTest {
     @BeforeAll
     static void register() {
         TestResolvers.ensureRegistered();
+        TransResolver.register(TransKitBatchTest.RawResolver.class, TransKitBatchTest.RawResolver::new);
     }
 
     public static class ForwardContainer implements Translatable {
@@ -64,6 +66,14 @@ class MutableValueTest {
         final MutableValue<String> text = new MutableValue<>();
         @TransBind(from = "text", resolver = TestResolvers.StringKey.class)
         String label;
+    }
+
+    // MutableValue<T> 的 T 未具体化时按 Object 放行
+    @SuppressWarnings("rawtypes")
+    public static class RawContainer implements Translatable {
+        Integer code = 1;
+        @TransBind(from = "code", resolver = TransKitBatchTest.RawResolver.class)
+        final MutableValue text = new MutableValue();
     }
 
     // TC-EXEC-051: final MutableValue 译文字段原地回填
@@ -131,5 +141,15 @@ class MutableValueTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new ContainerCrossRead()));
         assertTrue(e.getMessage().contains("read by another"), e.getMessage());
+    }
+
+    // TC-EXEC-069: 未具体化 T 的 MutableValue 按 Object 放行
+    @Test
+    void rawContainerType_acceptsUnparameterizedResolver() {
+        final RawContainer bean = new RawContainer();
+
+        TransKit.apply(bean);
+
+        assertEquals("已支付", bean.text.get());
     }
 }

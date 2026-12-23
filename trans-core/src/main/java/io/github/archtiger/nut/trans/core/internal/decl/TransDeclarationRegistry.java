@@ -54,7 +54,14 @@ public final class TransDeclarationRegistry {
         final List<TransDeclaration> metas = new ArrayList<>();
         final Set<String> shadowed = new HashSet<>();
         for (Field field : ReflectUtil.getFields(type)) {
-            if (Modifier.isStatic(field.getModifiers()) || field.isSynthetic()) continue;
+            if (field.isSynthetic()) continue;
+            if (Modifier.isStatic(field.getModifiers())) {
+                if (field.getAnnotation(TransBind.class) != null) {
+                    throw new IllegalStateException(TransBind.class.getName() + " field "
+                            + field.getName() + " in " + field.getDeclaringClass().getName() + " must not be static");
+                }
+                continue;
+            }
             if (!shadowed.add(field.getName())) continue;
             if (field.getAnnotation(TransBind.class) != null) {
                 metas.add(TransDeclaration.of(field));

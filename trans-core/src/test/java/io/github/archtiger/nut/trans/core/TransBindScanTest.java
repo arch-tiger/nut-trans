@@ -83,6 +83,7 @@ class TransBindScanTest {
         String text;
     }
 
+    // TC-EXEC-039: 父类注解字段生效
     @Test
     void scan_parentField_applies() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
@@ -92,6 +93,7 @@ class TransBindScanTest {
         assertEquals("T4", instance.baseText);
     }
 
+    // TC-EXEC-040: 子类同名字段遮蔽
     @Test
     void scan_childField_shadowsParent() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
@@ -105,11 +107,13 @@ class TransBindScanTest {
         assertEquals("T6", instance.baseText);   // 继承来的 target 注解也生效
     }
 
+    // TC-EXEC-041: 注解解析器未注册即抛
     @Test
     void scan_resolverNotRegistered_throws() {
         assertThrows(IllegalStateException.class, () -> TransKit.apply(new MissingResolver()));
     }
 
+    // TC-EXEC-070: 来源字段沿继承链不可达（注解扫描路径）
     @Test
     void scan_fromFieldMissingInHierarchy_throws() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);

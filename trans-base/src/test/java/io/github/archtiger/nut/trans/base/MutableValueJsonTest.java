@@ -18,6 +18,7 @@ class MutableValueJsonTest {
     /**
      * 序列化时直接输出内部值，字段名为宿主类声明的属性名，不输出 {"value": ...} 嵌套对象。
      */
+    // TC-DICT-025: 序列化拉平为宿主字段名
     @Test
     void serializerFlattensToHostFieldName() throws Exception {
         Order order = new Order();
@@ -33,6 +34,7 @@ class MutableValueJsonTest {
     /**
      * 内部值为 null 时输出 null 字段，不抛异常。
      */
+    // TC-DICT-026: 内部值为 null 时序列化输出 null
     @Test
     void serializerWritesNullWhenInnerValueIsNull() throws Exception {
         Order order = new Order();
@@ -47,6 +49,7 @@ class MutableValueJsonTest {
     /**
      * 反序列化时按宿主字段泛型实参解析标量值并包回容器；字符串类型正确推断。
      */
+    // TC-DICT-027: 反序列化按宿主字段泛型推断 String
     @Test
     void deserializerInfersStringGenericFromHostField() throws Exception {
         String json = "{\"status\":2,\"statusText\":\"已支付\"}";
@@ -61,6 +64,7 @@ class MutableValueJsonTest {
     /**
      * 反序列化时数值类型泛型也能正确推断（MutableValue<Integer> 与 MutableValue<Double>）。
      */
+    // TC-DICT-028: 反序列化按宿主字段泛型推断数值类型
     @Test
     void deserializerInfersNumericGenericFromHostField() throws Exception {
         Product product = new Product();

@@ -23,7 +23,9 @@ public final class ResolverTypeCache {
         @Override
         protected Class<?>[] computeValue(Class<?> type) {
             final Type[] arguments = GenericTypes.findArguments(type, TransResolver.class);
-            return new Class<?>[]{GenericTypes.toClass(arguments[0]), GenericTypes.toClass(arguments[1])};
+            final Class<?> keyType = arguments.length > 0 ? GenericTypes.toClass(arguments[0]) : Object.class;
+            final Class<?> valueType = arguments.length > 1 ? GenericTypes.toClass(arguments[1]) : Object.class;
+            return new Class<?>[]{keyType, valueType};
         }
     };
 

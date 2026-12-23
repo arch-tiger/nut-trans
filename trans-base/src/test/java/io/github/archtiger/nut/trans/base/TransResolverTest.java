@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -99,7 +100,27 @@ class TransResolverTest {
                 () -> TransResolver.get(anonymous.asSubclass(TransSource.class)));
     }
 
+    // ========== TC-DICT-031: 已注册类型重复 register 直接复用，不调用工厂 ==========
+
+    @Test
+    void register_existingType_returnsExistingWithoutCallingFactory() {
+        final TransResolver<Integer, String> first = new MapResolver<>();
+        TransResolver.register(IdempotentResolver.class, () -> first);
+
+        final AtomicInteger calls = new AtomicInteger();
+        final TransResolver<Integer, String> second = TransResolver.register(IdempotentResolver.class, () -> {
+            calls.incrementAndGet();
+            return new MapResolver<>();
+        });
+
+        assertSame(first, second);
+        assertEquals(0, calls.get());
+    }
+
     // ========== 夹具 ==========
+
+    static class IdempotentResolver<K, V> extends MapResolver<K, V> {
+    }
 
     enum DictWithBody implements Dict<Integer, String, DictWithBody> {
         A {

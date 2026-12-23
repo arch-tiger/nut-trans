@@ -28,6 +28,7 @@ class TransAutoConfigurationTest {
     /**
      * 自动装配加载后，无条件注册的 TransResolverRegistrar Bean 必须存在。
      */
+    // TC-SPRING-001: 装配解析器注册器 Bean
     @Test
     void resolverRegistrarBeanIsRegistered() {
         contextRunner.run(context ->
@@ -37,6 +38,7 @@ class TransAutoConfigurationTest {
     /**
      * classpath 存在 AspectJ（测试环境自带 aspectjweaver）时，TransAspect Bean 必须装配。
      */
+    // TC-SPRING-002: AspectJ 在场时装配切面 Bean
     @Test
     void transAspectBeanIsRegisteredWhenAspectJPresent() {
         contextRunner.run(context ->
@@ -46,6 +48,7 @@ class TransAutoConfigurationTest {
     /**
      * 容器中声明的 TransResolver Bean，在单例就绪后被 TransResolverRegistrar 批量登记进全局注册表。
      */
+    // TC-SPRING-003: 容器解析器 Bean 登记进全局注册表
     @Test
     void resolverBeansAreRegisteredIntoGlobalRegistry() {
         contextRunner.withUserConfiguration(TestResolverConfig.class).run(context -> {

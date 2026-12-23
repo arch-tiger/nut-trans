@@ -27,6 +27,7 @@ class TransTraversalRegistrarTest {
     /**
      * types 配置的类按运行时类登记为可钻，包装层内的 Translatable 被发现并翻译。
      */
+    // TC-SPRING-007: types 配置登记为可钻
     @Test
     void typesAreRegisteredAsDescendable() {
         contextRunner.withPropertyValues("plant-zen.nut.trans.traversal.types=" + TypeWrapper.class.getName())
@@ -41,6 +42,7 @@ class TransTraversalRegistrarTest {
     /**
      * packages 配置按类名前缀登记为可钻，包装层内的 Translatable 被发现并翻译。
      */
+    // TC-SPRING-008: packages 配置按前缀登记
     @Test
     void packagesAreRegisteredByClassNamePrefix() {
         String prefix = PackageWrapper.class.getName().replace("PackageWrapper", "PackageWrap");
@@ -56,6 +58,7 @@ class TransTraversalRegistrarTest {
     /**
      * 未配置可钻类型时，未登记包装层不穿透，内部 Translatable 不被发现。
      */
+    // TC-SPRING-009: 未配置时包装层不穿透
     @Test
     void noConfigLeavesWrapperUndescendable() {
         contextRunner.run(context -> {
@@ -69,6 +72,7 @@ class TransTraversalRegistrarTest {
     /**
      * 包前缀为 null 或空时，登记失败并阻止容器启动。
      */
+    // TC-SPRING-010: 空包前缀启动失败
     @Test
     void invalidPackagePrefixFailsAtStartup() {
         contextRunner.withPropertyValues("plant-zen.nut.trans.traversal.packages[0]=")
@@ -79,6 +83,7 @@ class TransTraversalRegistrarTest {
     /**
      * types 中的类名无法加载时，属性绑定失败并阻止容器启动。
      */
+    // TC-SPRING-011: 无法加载的类型名启动失败
     @Test
     void unknownTypeNameFailsAtStartup() {
         contextRunner.withPropertyValues(

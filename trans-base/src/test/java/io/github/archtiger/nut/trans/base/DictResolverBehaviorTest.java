@@ -149,6 +149,52 @@ class DictResolverBehaviorTest {
                 () -> TransResolver.get((Class) PlainEnum.class));
     }
 
+    // ========== TC-DICT-029: 字典枚举 key 为 null 在首次取用时抛 NPE ==========
+
+    @Test
+    void nullKeyInDict_throwsOnIndexBuild() {
+        assertThrows(NullPointerException.class,
+                () -> TransResolver.get(NullKeyDict.class));
+    }
+
+    // ========== TC-DICT-030: 字典枚举 value 为 null 在首次取用时抛 NPE ==========
+
+    @Test
+    void nullValueInDict_throwsOnIndexBuild() {
+        assertThrows(NullPointerException.class,
+                () -> TransResolver.get(NullValueDict.class));
+    }
+
+    enum NullKeyDict implements Dict<Integer, String, NullKeyDict> {
+        A(null, "甲");
+
+        private final Integer key;
+        private final String value;
+
+        NullKeyDict(Integer key, String value) {
+            this.key = key;
+            this.value = value;
+        }
+
+        @Override public Integer getKey() { return key; }
+        @Override public String getValue() { return value; }
+    }
+
+    enum NullValueDict implements Dict<Integer, String, NullValueDict> {
+        A(1, null);
+
+        private final Integer key;
+        private final String value;
+
+        NullValueDict(Integer key, String value) {
+            this.key = key;
+            this.value = value;
+        }
+
+        @Override public Integer getKey() { return key; }
+        @Override public String getValue() { return value; }
+    }
+
     enum DuplicateKeyDict implements Dict<Integer, String, DuplicateKeyDict> {
         FIRST(1, "甲"),
         SECOND(1, "乙");

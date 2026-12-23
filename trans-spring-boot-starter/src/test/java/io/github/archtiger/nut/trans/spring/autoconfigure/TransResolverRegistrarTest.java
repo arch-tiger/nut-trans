@@ -25,6 +25,7 @@ class TransResolverRegistrarTest {
     /**
      * 容器中的 TransResolver Bean 在单例就绪后被注册进全局表，key 为原始类，value 为容器实例。
      */
+    // TC-SPRING-004: 普通解析器按原始类登记
     @Test
     void resolverBeanIsRegisteredWithOriginalClassAsKey() {
         contextRunner.run(context -> {
@@ -37,6 +38,7 @@ class TransResolverRegistrarTest {
     /**
      * 被 CGLIB 代理的 Bean：key 解包为原始类（与 @TransBind 声明对齐），value 仍为代理对象。
      */
+    // TC-SPRING-005: CGLIB 代理解析器按原始类登记
     @Test
     void proxiedResolverUsesOriginalClassAsKey() {
         contextRunner.withUserConfiguration(ProxiedConfig.class).run(context -> {
@@ -50,6 +52,7 @@ class TransResolverRegistrarTest {
     /**
      * 空容器（无 TransResolver Bean）：注册器不报错，零动作。
      */
+    // TC-SPRING-006: 无解析器 Bean 时零动作
     @Test
     void emptyContainerDoesNotThrow() {
         new ApplicationContextRunner().withUserConfiguration(RegistrarConfig.class).run(context -> {

@@ -61,6 +61,30 @@ class ExecutorValidationTest {
         String text;
     }
 
+    // 正向与反向声明共享同一写字段
+    public static class DuplicateWrite implements Translatable {
+        Integer code = 1;
+        @TransBind(from = "code", resolver = TestResolvers.Empty.class)
+        String text;
+        @TransBind(from = "text", resolver = TestResolvers.StringKey.class, forward = false)
+        String other;
+    }
+
+    // @TransBind 标在 static 字段
+    public static class StaticTarget implements Translatable {
+        Integer code = 1;
+        @TransBind(from = "code", resolver = TestResolvers.Empty.class)
+        static String text;
+    }
+
+    // origin 字段类型与解析器 K 不兼容
+    public static class IncompatibleKey implements Translatable {
+        Integer code = 1;
+        @TransBind(from = "code", resolver = TestResolvers.StringKey.class)
+        String text;
+    }
+
+    // TC-EXEC-002: 一条声明写、另一条读同一字段
     @Test
     void crossReadAndWrite_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -68,6 +92,7 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("read by another"), e.getMessage());
     }
 
+    // TC-EXEC-003: 码值字段与目标字段相同
     @Test
     void sameOriginAndTarget_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -75,6 +100,7 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("Origin and target must differ"), e.getMessage());
     }
 
+    // TC-EXEC-004: 反向的码值字段为 final
     @Test
     void reverseWithFinalOrigin_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -82,6 +108,7 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("Origin field code not writable"), e.getMessage());
     }
 
+    // TC-EXEC-005: 目标字段为 final
     @Test
     void finalTarget_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -89,6 +116,7 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("Target field text not writable"), e.getMessage());
     }
 
+    // TC-EXEC-006: 码值字段不存在
     @Test
     void missingOrigin_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -96,6 +124,7 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("not reachable"), e.getMessage());
     }
 
+    // TC-EXEC-057: from 为空字符串
     @Test
     void emptyFrom_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -103,10 +132,35 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("from must not be blank"), e.getMessage());
     }
 
+    // TC-EXEC-058: from 为空白字符串
     @Test
     void blankFrom_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new BlankFrom()));
         assertTrue(e.getMessage().contains("from must not be blank"), e.getMessage());
+    }
+
+    // TC-EXEC-059: @TransBind 标在 static 字段
+    @Test
+    void staticTarget_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new StaticTarget()));
+        assertTrue(e.getMessage().contains("must not be static"), e.getMessage());
+    }
+
+    // TC-EXEC-061: 同一写字段被两条声明共享
+    @Test
+    void duplicateWriteTarget_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new DuplicateWrite()));
+        assertTrue(e.getMessage().contains("written by more than one declaration"), e.getMessage());
+    }
+
+    // TC-EXEC-062: origin 字段类型不兼容解析器 K
+    @Test
+    void incompatibleOriginType_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new IncompatibleKey()));
+        assertTrue(e.getMessage().contains("not assignable to resolver key type java.lang.String"), e.getMessage());
     }
 }
