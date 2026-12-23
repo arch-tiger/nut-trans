@@ -1,8 +1,8 @@
 package io.github.archtiger.nut.trans.base;
 
 import io.github.archtiger.nut.trans.base.internal.DictResolver;
-import io.github.archtiger.nut.trans.base.internal.type.ResolverTypeCache;
 import io.github.archtiger.nut.trans.base.internal.TransResolverCache;
+import io.github.archtiger.nut.trans.base.internal.type.ResolverTypeCache;
 
 import java.util.Collection;
 import java.util.Collections;

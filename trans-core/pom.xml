@@ -19,6 +19,10 @@
             <groupId>io.github.arch-tiger</groupId>
             <artifactId>bytebean-core</artifactId>
         </dependency>
+        <dependency>
+            <groupId>io.github.arch-tiger</groupId>
+            <artifactId>bytebean-shaded-caffeine</artifactId>
+        </dependency>
         <!-- compile scope 提供 module-info 的 requires static 能解析到；运行时可选 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

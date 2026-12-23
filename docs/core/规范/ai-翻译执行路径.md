@@ -117,7 +117,7 @@ flowchart TD
 
 1. 数组类型的元素沿维度下钻到叶子；不可承载（`isOpaque`）时直接记为标量类别。
 2. `Map` / `Iterable` / `Optional` 按接口可赋值性记为对应容器类别。
-3. 非可钻类型记为标量类别：可钻 = `Translatable` 实现类 ∪ `TraversalConfig` 登记的运行时类 ∪ 登记包前缀下的类；四类容器已在第 2 步单独归类，不参与可钻判定。
+3. 非可钻类型记为标量类别：可钻 = `Translatable` 实现类 ∪ `DescendableCache` 登记的运行时类 ∪ 登记包前缀下的类；四类容器已在第 2 步单独归类，不参与可钻判定。
 4. 可钻类型由 `instanceFields` 沿继承链收集实例字段；ByteBean `ReflectUtil` 收集时已尝试开放访问，保留的字段直接作为 `edges`——遍历不生成字节码访问器，访问器只由 `Executor` 在构建执行计划时生成。
 5. 跳过 `static` 和合成字段；声明类位于 JDK 命名模块的字段（如 `Throwable.backtrace`，模块规则下不可读且承载不了翻译声明）与声明类型可证明不可承载的字段（基本类型、JDK 模块 final 非容器类型）一并跳过。
 6. 字段读取失败时由遍历器抛出 `IllegalStateException`，不静默跳过。

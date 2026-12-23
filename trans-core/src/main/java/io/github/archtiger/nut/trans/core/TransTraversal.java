@@ -1,6 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
-import io.github.archtiger.nut.trans.core.internal.walk.TraversalConfig;
+import io.github.archtiger.nut.trans.core.internal.walk.DescendableCache;
 
 /**
  * 深度遍历的可钻类型登记入口：扩展 {@link TransKit#applyDeep(Object)} 穿透的字段范围。
@@ -20,7 +20,7 @@ public final class TransTraversal {
      * @param type 可钻类型，非 null
      */
     public static void register(Class<?> type) {
-        TraversalConfig.register(type);
+        DescendableCache.register(type);
     }
 
     /**
@@ -29,6 +29,6 @@ public final class TransTraversal {
      * @param prefix 包前缀，非 null 非空
      */
     public static void registerPackage(String prefix) {
-        TraversalConfig.registerPackage(prefix);
+        DescendableCache.registerPackage(prefix);
     }
 }

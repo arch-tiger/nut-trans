@@ -129,10 +129,10 @@ final class NodeClassifier {
     }
 
     /**
-     * 是否可穿透实例字段：运行时类为 Translatable，或经 TraversalConfig 登记为可钻。
+     * 是否可穿透实例字段：运行时类为 Translatable，或经 DescendableCache 登记为可钻。
      */
     private static boolean isDescendable(Class<?> type) {
-        return Translatable.class.isAssignableFrom(type) || TraversalConfig.isDescendable(type);
+        return Translatable.class.isAssignableFrom(type) || DescendableCache.isRegistered(type);
     }
 
     /**

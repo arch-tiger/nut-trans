@@ -305,7 +305,7 @@ Order update(Order order);
 
 #### Spring Boot 自动装配
 
-引入依赖后会自动装配以下两部分，无需应用方手写配置。
+引入依赖后会自动装配以下三部分，无需应用方手写配置。
 
 **解析器自动注册**
 
@@ -325,6 +325,30 @@ Order update(Order order);
 - `BOTH`：方法执行前翻译每个参数，返回后翻译返回值；两条规则分别适用。
 - 翻译过程中抛出的异常直接向上抛出，不静默吞掉；此时方法本身若已执行完毕，返回的是带翻译异常的调用结果。
 - starter 不传递 Spring Boot 版本：编译期以 Spring Boot 3.x API 为基线，运行期由应用方 classpath 决定实际版本，Spring Boot 3.x 与 4.x 均可使用。
+
+**可钻类型 yml 登记**
+
+通过 yml 配置 `TransTraversal` 的可钻类型登记，省去手写 `TransTraversal.register` / `registerPackage`：
+
+| 属性 | 类型 | 说明 |
+|:---|:---|:---|
+| `plant-zen.nut.trans.traversal.types` | `List<Class<?>>` | 可钻类型全限定名，逐个按运行时类精确登记。 |
+| `plant-zen.nut.trans.traversal.packages` | `List<String>` | 可钻类型包前缀，按类名前缀匹配。 |
+
+```yaml
+plant-zen:
+  nut:
+    trans:
+      traversal:
+        types:
+          - com.example.dto.Wrapper
+        packages:
+          - com.example.dto
+```
+
+- 容器单例全部就绪后单线程登记，须早于首次 `applyDeep`；未配置时零动作。
+- 逐项转发给 `TransTraversal.register` / `TransTraversal.registerPackage`，累积登记、不移除；非法项按[注册与登记期](#注册与登记期)的规则抛异常，不静默跳过。
+- 登记仅影响遍历穿透范围，不改变翻译声明的执行；未登记包装层静默跳过，规则见「可钻类型配置：TransTraversal」一节。
 
 ## 翻译规则
 
@@ -358,7 +382,7 @@ Order update(Order order);
 
 **深度遍历**
 
-- 需要穿透非 `Translatable` 包装层时，必须在首次 `applyDeep` 之前通过 `TransTraversal` 登记类型或包前缀。
+- 需要穿透非 `Translatable` 包装层时，必须在首次 `applyDeep` 之前通过 `TransTraversal` 登记类型或包前缀；Spring Boot 应用也可通过 `plant-zen.nut.trans.traversal` yml 配置登记，见[Spring Boot 自动装配](#spring-boot-自动装配)。
 
 ### 跳过不翻译（不抛异常）
 
@@ -412,6 +436,8 @@ Order update(Order order);
 | `TransResolver.register(type, factory)` 的工厂返回 null | `NullPointerException` | `factory returned null` |
 | `TransTraversal.register(null)` | `NullPointerException` | `type must not be null` |
 | `TransTraversal.registerPackage(null \| "")` | `IllegalArgumentException` | `package prefix must not be null or empty` |
+
+yml 配置中的类型名无法加载或登记项非法时，按同样规则在容器启动期失败。
 
 ### 执行期（`TransKit.apply / applyAll / applyDeep`）
 

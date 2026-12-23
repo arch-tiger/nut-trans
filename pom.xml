@@ -36,6 +36,11 @@
             </dependency>
             <dependency>
                 <groupId>io.github.arch-tiger</groupId>
+                <artifactId>bytebean-shaded-caffeine</artifactId>
+                <version>${bytebean.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.arch-tiger</groupId>
                 <artifactId>bytebean-extensions</artifactId>
                 <version>${bytebean.version}</version>
             </dependency>
