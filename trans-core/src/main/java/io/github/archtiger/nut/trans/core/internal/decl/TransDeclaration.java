@@ -60,6 +60,10 @@ public record TransDeclaration(
                             + " in " + target.getDeclaringClass().getName() + " must not be static");
         }
         final String originName = binding.from();
+        if (originName == null || originName.isBlank()) {
+            throw new IllegalStateException(TransBind.class.getName() + " from must not be blank in "
+                    + target.getName() + " of " + target.getDeclaringClass().getName());
+        }
         final Field originField = requireFieldReachable(target.getDeclaringClass(), originName);
         return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.forward(),
                 valueType(originField), valueType(target),
@@ -96,11 +100,9 @@ public record TransDeclaration(
     }
 
     /**
-     * 沿继承链向上（含该类自身）按名字找 declared 字段；
-     * 字段名为 null 或空时返回 null，到 Object 仍未找到返回 null。
+     * 沿继承链向上（含该类自身）按名字找 declared 字段，到 Object 仍未找到返回 null。
      */
     private static Field findField(Class<?> from, String fieldName) {
-        if (fieldName == null || fieldName.isEmpty()) return null;
         for (Class<?> c = from; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
                 if (f.getName().equals(fieldName)) return f;

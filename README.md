@@ -368,7 +368,7 @@ plant-zen:
 **对象、字段与声明**
 
 - 执行对象必须实现 `Translatable`。
-- `@TransBind` 标在被写入的字段上，必须给出 `from`（来源字段名，沿继承链向上查找）与 `resolver`（解析器实现类）；`forward` 默认为 `true`。
+- `@TransBind` 标在被写入的字段上，必须给出 `from`（非空的来源字段名，沿继承链向上查找；空字符串或空白视为声明非法）与 `resolver`（解析器实现类）；`forward` 默认为 `true`。
 - 子类同名字段遮蔽父类同名字段时，以子类为准。
 - 标注字段必须是声明类的 declared 字段，非 `static`、非 `final`、可写。
 - 反向翻译时，`from` 指向的码值字段同样必须非 `static`、非 `final`、可写。
@@ -402,22 +402,23 @@ plant-zen:
 
 ### 无法翻译（抛异常）
 
-框架不吞异常，也不静默跳过非法声明；具体异常类型与消息见[异常与边界](#异常与边界)。解析器实现方在 `resolveAll` / `reverseResolveAll` 内部抛出的异常属于实现方责任。
+**边界原则：框架配置异常由框架负责，数据异常由应用方负责。** 声明、注册、登记及执行期框架自身的非法配置由框架立即抛异常，不吞异常、不静默跳过；解析器实现方在 `resolveAll` / `reverseResolveAll` 内部抛出的异常归实现方，取值未命中或为空按[跳过不翻译（不抛异常）](#跳过不翻译不抛异常)处理。具体异常类型与消息见[异常与边界](#异常与边界)。
 
-- **声明非法**（首次扫描类型时触发）：`@TransBind` 标在 `static` 字段；`from` 沿继承链向上（到 `Object` 前）仍找不到；`from` 与标注字段相同；同一字段被多条声明写入或读写交叉；标注字段不可写，或反向时 `from` 字段不可写；origin / target 字段类型与解析器 K / V 不兼容；注解指定的解析器未注册且非字典枚举。
+- **声明非法**（首次扫描类型时触发）：`@TransBind` 标在 `static` 字段；`from` 为空（空字符串或空白）或沿继承链向上（到 `Object` 前）仍找不到；`from` 与标注字段相同；同一字段被多条声明写入或读写交叉；标注字段不可写，或反向时 `from` 字段不可写；origin / target 字段类型与解析器 K / V 不兼容；注解指定的解析器未注册且非字典枚举（不存在）。
 - **字典枚举非法**：key 或 value 为 `null`、重复 key 或 value、非 enum 声明类。
 - **注册与登记非法**：`TransResolver.get(null)`、注册类型为 `null`、工厂为 `null` 或返回 `null`、`TransTraversal.register(null)`、包前缀为 `null` 或空。
 - **执行期失败**：反向翻译时解析器未覆盖 `reverseResolveAll`；对象图遍历深度超过 1000 层；`applyDeep` 穿透字段时反射读值被模块规则拒绝；回填写值失败。
 
 ## 异常与边界
 
-以下是框架主动抛出的异常，按触发时机分组。框架不吞异常，也不静默跳过声明非法的配置；解析器实现方在 `resolveAll` / `reverseResolveAll` 内部抛出的异常属于实现方责任，不在本清单内。
+以下只列框架主动抛出的配置异常，按触发时机分组；解析器实现方内部抛出的数据异常不在本清单内。
 
 ### 声明扫描期（首次 `Executor.get(type)` 触发，结果按类缓存不失效）
 
 | 触发场景 | 异常类型 | 消息 |
 |:---|:---|:---|
 | 标了 `@TransBind` 的字段是 static | `IllegalStateException` | `io.github.archtiger.nut.trans.base.TransBind field <字段名> in <声明类> must not be static` |
+| `from` 为空（空字符串或空白） | `IllegalStateException` | `io.github.archtiger.nut.trans.base.TransBind from must not be blank in <标注字段名> of <声明类>` |
 | `from` 指定的来源字段沿继承链向上（到 Object 前）仍找不到 | `IllegalStateException` | `Origin field <字段名> not reachable from <声明类> (checked up to Object)` |
 | 同一目标字段被多条 `@TransBind` 声明写入 | `IllegalStateException` | `Field <目标字段名> has more than one translation declaration in <类>` |
 | 声明类没有任何可访问字段（`FieldAccessors.of` 返回空） | `IllegalStateException` | `No accessible field in <类>` |

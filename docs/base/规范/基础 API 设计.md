@@ -1,0 +1,29 @@
+# 基础 API 设计
+
+本文按当前源码说明 `trans-base` 的类型分工、实例缓存与索引实现；对外契约以 [README.md](../../../README.md) 为准。
+
+## 1. 类型分工
+
+| 类型 | 职责 | 实现要点 |
+| :--- | :--- | :--- |
+| `TransSource` | 解析器定位 key 的密封上界 | 仅允许 `TransResolver` 与 `Dict` 继承，使 `@TransBind(resolver = ...)` 的类型约束在编译期成立。 |
+| `Translatable` | 类型级标记接口 | 不声明方法，作为扫描与对象发现的唯一类型判据。 |
+| `TransBind` | 字段级声明入口 | `@Retention(RUNTIME)` / `@Target(FIELD)`，承载 `from`、`resolver`、`forward`；自身无行为，由 `trans-core` 解释。 |
+| `TransResolver<K, V>` | 解析契约与实例门面 | 静态 `get` / `register` 维护全局实例表；默认方法提供单条解析、反向不支持与 K/V 运行时类型读取。 |
+| `Dict<K, V, E>` | 字典枚举契约 | 自类型上界 `E extends Enum<E> & Dict<K, V, E>` 把实现类约束为枚举声明类；`getKey` / `getValue` 由枚举实现，`getByKey` / `getByValue` 委托 `DictResolver`。 |
+| `NutTrans` / `TransPosition` | 方法级翻译位置开关 | `@Target(METHOD)`，默认值 `RETURN`；base 只声明，拦截由 starter 切面完成。 |
+| `MutableValue<T>` | 值容器 | 纯值载体，不含翻译语义；`get()` 标 `@JsonValue`、带参构造器标 `@JsonCreator(mode = DELEGATING)`，使 classpath 存在 Jackson 时 JSON 拉平为内部值。 |
+
+## 2. 实例缓存
+
+`TransResolverCache` 用 `ClassValue<Holder>` 按解析器类持有槽位，槽位内的 `volatile ref` 存唯一实例：`get` 读 `ref`，`register` 以槽位为锁做双检并调用工厂一次，保证工厂最多执行一次且结果跨线程可见。字典枚举经 `DictResolver.of` 走同一 `register` 入口，因此手写解析器与字典枚举共用一条实例路径。
+
+## 3. 字典索引与泛型实参
+
+- `DictResolver` 按枚举声明类懒建 `keyToDict` 与 `valueToDict` 两份不可变索引。`getEnumConstants` 返回的是枚举声明类实例，常量带专属类体时也能归一到声明类；索引只在首次取用时构建一次。
+- `GenericTypes` 沿继承链定位 `TransResolver<K, V>`（或 `Dict<K, V, E>`）的参数化位置，映射类型变量为运行时实参，桥接类也能解析；`ResolverTypeCache` 按实现类 `ClassValue` 缓存 `{keyType, valueType}`，解不出时按 `Object.class` 处理。
+- `DictResolver` 同时实现 `resolveAll` / `resolveOne` / `reverseResolveAll` / `reverseResolveOne`，正向与反向都查索引，未命中不出现在结果 Map 中。
+
+## 4. 包边界与可选依赖
+
+导出包仅 `io.github.archtiger.nut.trans.base`；`base.internal` 与 `base.internal.type` 不放开导出，跨子包调用的类为 `public`，由模块边界封装，详见[设计规范](../../设计规范.md)。`junit-jupiter-api` 与 `jackson-annotations` 以 `requires static` 编译期可选，运行期不传递。

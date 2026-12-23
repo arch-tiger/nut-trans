@@ -49,6 +49,18 @@ class ExecutorValidationTest {
         String text;
     }
 
+    public static class EmptyFrom implements Translatable {
+        Integer code = 1;
+        @TransBind(from = "", resolver = TestResolvers.Empty.class)
+        String text;
+    }
+
+    public static class BlankFrom implements Translatable {
+        Integer code = 1;
+        @TransBind(from = "   ", resolver = TestResolvers.Empty.class)
+        String text;
+    }
+
     @Test
     void crossReadAndWrite_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
@@ -82,5 +94,19 @@ class ExecutorValidationTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new NoOrigin()));
         assertTrue(e.getMessage().contains("not reachable"), e.getMessage());
+    }
+
+    @Test
+    void emptyFrom_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new EmptyFrom()));
+        assertTrue(e.getMessage().contains("from must not be blank"), e.getMessage());
+    }
+
+    @Test
+    void blankFrom_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new BlankFrom()));
+        assertTrue(e.getMessage().contains("from must not be blank"), e.getMessage());
     }
 }

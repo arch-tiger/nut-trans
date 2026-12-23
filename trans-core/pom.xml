@@ -7,7 +7,7 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
     <artifactId>trans-core</artifactId>
-    <name>trans-core</name>
+    <name>Trans Core</name>
 
     <dependencies>
         <dependency>
