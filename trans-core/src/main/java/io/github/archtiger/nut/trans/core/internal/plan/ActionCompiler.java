@@ -66,14 +66,17 @@ public final class ActionCompiler {
                                              Set<Integer> reads) {
         // 步骤1：按方向解析读/写字段名与角色名（异常消息用）
         DirectionBinding binding = DirectionBinding.of(meta);
+        boolean readContainer = binding.reverse() ? meta.targetValueContainer() : meta.originValueContainer();
+        boolean writeContainer = binding.reverse() ? meta.originValueContainer() : meta.targetValueContainer();
         // 步骤2：校验字段索引（getter/setter 可用、不同槽位、写不冲突、登记读）
-        FieldIndexes indexes = validateFieldIndexes(type, accessors, binding, writes, reads);
+        FieldIndexes indexes = validateFieldIndexes(type, accessors, binding, writeContainer, writes, reads);
         // 步骤3：按声明类解析唯一解析器实例
         TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
         // 步骤4：校验字段类型与解析器 K/V 兼容
         validateTypeCompatibility(meta, resolver);
         // 步骤5：构建动作
-        Action action = Action.of(new FieldBinding(accessors, indexes.readIndex(), indexes.writeIndex(), binding.writeName()));
+        Action action = Action.of(new FieldBinding(accessors, indexes.readIndex(), indexes.writeIndex(),
+                binding.writeName(), readContainer, writeContainer));
         return new CompiledAction(action, resolver, binding.reverse());
     }
 
@@ -99,21 +102,25 @@ public final class ActionCompiler {
     }
 
     /**
-     * 校验字段索引：读 getter 可用、写 setter 可用、二者不同槽位、写不被多条声明共享，并登记读索引。
+     * 校验字段索引：读 getter 可用、写索引可用、二者不同槽位、写不被多条声明共享，并登记读索引。
+     * MutableValue 容器字段通过 getter 取容器引用后原地写入，不要求字段可写。
      */
     private static FieldIndexes validateFieldIndexes(Class<? extends Translatable> type,
                                                      FieldAccessors accessors,
                                                      DirectionBinding binding,
+                                                     boolean writeContainer,
                                                      Map<Integer, String> writes,
                                                      Set<Integer> reads) {
-        // 读索引恒取 getter、写索引恒取 setter：二者按 bytebean 的 get/set 场景各自负责，不混用；
+        // 读索引恒取 getter；普通字段的写索引取 setter，容器字段的写索引取 getter（读容器引用）。
         // 不可写字段的 setter 索引为 -1，直接据此判不可写，无需另加校验层。
         int readIndex = accessors.getterIndexOfName(binding.readName());
         if (readIndex < 0) {
             throw new IllegalStateException(
                     binding.readRole() + " field " + binding.readName() + " not found in " + type.getName());
         }
-        int writeIndex = accessors.setterIndexOfName(binding.writeName());
+        int writeIndex = writeContainer
+                ? accessors.getterIndexOfName(binding.writeName())
+                : accessors.setterIndexOfName(binding.writeName());
         if (writeIndex < 0) {
             throw new IllegalStateException(
                     binding.writeRole() + " field " + binding.writeName() + " not writable in " + type.getName());
@@ -132,8 +139,8 @@ public final class ActionCompiler {
     }
 
     /**
-     * 字段类型与解析器 K/V 兼容校验：origin 字段类型必须可赋值给 K，target 字段类型必须可赋值给 V。
-     * 解析器未参数化时 keyType/valueType 返回 Object，Object 与任意字段类型兼容，等于放行。
+     * 字段有效值类型与解析器 K/V 兼容校验：origin 类型必须可赋值给 K，target 类型必须可赋值给 V。
+     * MutableValue 字段取 T；解析器未参数化时 keyType/valueType 返回 Object，等于放行。
      */
     private static void validateTypeCompatibility(TransDeclaration meta, TransResolver<?, ?> resolver) {
         if (!resolver.keyType().isAssignableFrom(meta.originType())) {

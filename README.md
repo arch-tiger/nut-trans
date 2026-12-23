@@ -268,13 +268,14 @@ Order update(Order order);
 标注字段（target）与 from 指向的字段必须同时满足：
 
 - 标注字段（target）是**声明类的 declared 字段**（保证可写、不因继承遮蔽丢失）。
-- 标注字段非 static、非 final，可写。
+- 标注字段非 static、非 final，可写；类型为 `MutableValue<T>` 时例外，见下方容器规则。
 - from 字段沿继承链向上可访问（包含目标类自身），到 Object 仍未找到即声明非法。
 - from 字段与标注字段不是同一个。
 - 标注字段只被一条声明写入：同一字段不允许被两条声明写入，正向与反向的写入方都算在内。
 - 标注字段不得同时作为另一条声明的 from 字段（即：A 声明写 X 字段、B 声明从 X 字段读 → 结果依赖动作顺序，视为声明非法）。
-- `forward = false` 时，`from` 指向的码值字段必须非 static、非 final、可写。
+- `forward = false` 时，`from` 指向的码值字段必须非 static、非 final、可写；类型为 `MutableValue<T>` 时同样例外。
 - origin 字段类型必须可赋值给解析器 K，target 字段类型必须可赋值给解析器 V；解析器未参数化时 K/V 按 `Object` 处理，任意字段类型放行。
+- **`MutableValue<T>` 容器字段**：码值或译文字段为 `io.github.archtiger.nut.trans.base.MutableValue<T>` 时，容器字段本身允许 final；聚键读 `get()`、回填走 `set()` 原地更新，不替换字段引用。K/V 类型兼容按 `T` 判定，`T` 未能解析为具体类时按 `Object` 放行。
 
 任一不满足即视为声明非法或翻译失败，不得静默跳过。
 
@@ -282,6 +283,7 @@ Order update(Order order);
 
 - `forward = true`：from 字段（码值）为 null 时跳过，不调用 resolver 也不写标注字段；解析结果中没有该码值时不写标注字段，保留原值。
 - `forward = false`：标注字段（译文）为 null 时跳过，不调用 resolver 也不写 from 字段；解析结果中没有该译文时不写 from 字段，保留原值。
+- `MutableValue<T>` 字段为 null 或 `get()` 为 null 时同样跳过：不调用 resolver，也不向容器写入。
 - 需要清空字段由业务自行写入 null，库不代为清空。
 
 ### 规则 6 resolver 必须已注册且支持声明的方向
@@ -346,7 +348,7 @@ Order update(Order order);
 
 ### 零动作（不抛异常）
 
-以下行为按契约静默处理，不抛异常：`apply / applyAll / applyDeep` 入参为 null 或空集合；元素为 null 跳过；实例无翻译声明时零动作；origin（正向）/ target（反向）字段为 null 跳过；解析结果未命中该键时不写字段；`applyDeep` 根对象不实现 `Translatable`；可钻类型未登记的非 `Translatable` 包装层不穿透；`@NutTrans` 注解标在类或字段上不生效。
+以下行为按契约静默处理，不抛异常：`apply / applyAll / applyDeep` 入参为 null 或空集合；元素为 null 跳过；实例无翻译声明时零动作；origin（正向）/ target（反向）字段为 null 跳过；`MutableValue` 容器字段为 null 或 `get()` 为 null 时跳过；解析结果未命中该键时不写字段；`applyDeep` 根对象不实现 `Translatable`；可钻类型未登记的非 `Translatable` 包装层不穿透；`@NutTrans` 注解标在类或字段上不生效。
 
 ## 尚未纳入契约的范围
 

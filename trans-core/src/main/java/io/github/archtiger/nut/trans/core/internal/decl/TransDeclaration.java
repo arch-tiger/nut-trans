@@ -1,10 +1,13 @@
 package io.github.archtiger.nut.trans.core.internal.decl;
 
+import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransSource;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.Objects;
 
 /**
@@ -27,10 +30,14 @@ public record TransDeclaration(
         Class<? extends TransSource> resolver,
         // 执行方向：true 正向、false 反向。
         boolean forward,
-        // 码值字段（origin）的声明类型，构建期用于校验是否兼容解析器 K。
+        // 码值字段（origin）的有效值类型（MutableValue<T> 取 T），构建期用于校验是否兼容解析器 K。
         Class<?> originType,
-        // 译文字段（target）的声明类型，构建期用于校验是否兼容解析器 V。
-        Class<?> targetType
+        // 译文字段（target）的有效值类型（MutableValue<T> 取 T），构建期用于校验是否兼容解析器 V。
+        Class<?> targetType,
+        // 码值字段是否为 MutableValue 容器。
+        boolean originValueContainer,
+        // 译文字段是否为 MutableValue 容器。
+        boolean targetValueContainer
 ) {
 
     public TransDeclaration {
@@ -55,7 +62,25 @@ public record TransDeclaration(
         final String originName = binding.from();
         final Field originField = requireFieldReachable(target.getDeclaringClass(), originName);
         return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.forward(),
-                originField.getType(), target.getType());
+                valueType(originField), valueType(target),
+                originField.getType() == MutableValue.class, target.getType() == MutableValue.class);
+    }
+
+    /**
+     * 字段的有效值类型：{@link MutableValue} 取 {@code T}，其余取字段声明类型；
+     * {@code T} 未具体化为 Class 时按 {@code Object} 处理。
+     */
+    private static Class<?> valueType(Field field) {
+        if (field.getType() != MutableValue.class) {
+            return field.getType();
+        }
+        if (field.getGenericType() instanceof ParameterizedType parameterized) {
+            final Type[] args = parameterized.getActualTypeArguments();
+            if (args.length == 1 && args[0] instanceof Class<?> clazz) {
+                return clazz;
+            }
+        }
+        return Object.class;
     }
 
     /**

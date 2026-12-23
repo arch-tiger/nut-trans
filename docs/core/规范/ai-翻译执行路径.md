@@ -32,7 +32,7 @@ TranslationTask.run(collection)
 首次遍历到某类型时 Executor.get(type) 触发 build(type)，分组、聚键与回填共用这份计划：
 ├─ TransDeclarationRegistry.get(type)：首次调用用 ReflectUtil.getFields 扫描 @TransBind 并缓存 Optional；empty 表示无声明
 ├─ empty → actions = 空表，不生成 FieldAccessors
-└─ present → FieldAccessors 解析读/写索引并封装为 FieldBinding（含 bytebean 读写与写字段名），读恒取 getter 索引、写恒取 setter 索引；按声明的类解析解析器实例作为分组键、按方向把 Action 分入正/反两组，构建按解析器分组的动作表并缓存
+└─ present → FieldAccessors 解析读/写索引并封装为 FieldBinding（含 bytebean 读写与写字段名），读恒取 getter 索引、写恒取 setter 索引（MutableValue 容器写取 getter 索引后经 set() 原地更新）；按声明的类解析解析器实例作为分组键、按方向把 Action 分入正/反两组，构建按解析器分组的动作表并缓存
 ```
 
 | 组件 | 执行职责 |
@@ -41,10 +41,10 @@ TranslationTask.run(collection)
 | `TranslationTask` | 一次任务一个实例：按解析器分组并复用执行器构建好的动作表，按构建期编码的方向把聚键集合与结果表交给 `Action` 消费；驱动 `Action.readKey` 聚键、批量解析建任务内私有的正/反结果表（空结果不建表）与 `Action.apply` 回填，自持任务内聚合表 |
 | `ObjectWalker` | 唯一入口输入 root：解包容器（同一容器只解包一次，容器自身实现 `Translatable` 时一并收集）、遍历实例字段、去重，返回 `Translatable` 列表，不分组、不执行翻译、不聚键 |
 | `Executor` | 按运行时类型缓存按解析器身份分组、组内按方向分开的 `Action` 表，供 `TranslationTask` 取用；不参与任务编排 |
-| `FieldBinding` | 字段绑定：封装 bytebean 字段读写——该类型的 `FieldAccessors`、单条声明的输入 getter 索引、输出 setter 索引与写字段名；`read` 供聚键使用，`write` 带字段名异常；不持有解析器、不认识方向 |
+| `FieldBinding` | 字段绑定：封装 bytebean 字段读写——该类型的 `FieldAccessors`、单条声明的输入 getter 索引、输出 setter 或容器 getter 索引与写字段名；`MutableValue` 字段经 `get()`/`set()` 读写内值（容器为 null 时跳过）；`read` 供聚键使用，`write` 带字段名异常；不持有解析器、不认识方向 |
 | `Action` | 只持有 `FieldBinding`，纯编排：`readKey` 读出本动作的输入并返回（空输入返回 null），`apply` 读输入字段查结果表后写回，不缓存输入键；不持有解析器、不认识方向、不碰 bytebean 细节、不解析、不登记、不分组、不判方向、不修改调用方集合 |
 | `TransDeclarationRegistry` | 类级声明扫描与缓存：首次 `get` 用 ByteBean `ReflectUtil.getFields` 扫描 `@TransBind`（子类在前，同名字段取子类），有声明缓存不可变 Map，无声明缓存 `Optional.empty()`；同一目标字段多条声明即抛 |
-| `TransDeclaration` | 提供字段名、解析器类型和 `forward` 方向（true 正向 / false 反向） |
+| `TransDeclaration` | 提供字段名、解析器类型、`forward` 方向（true 正向 / false 反向）、有效值类型（`MutableValue<T>` 取 `T`）与容器标记 |
 
 ## 2. 总体流程
 
@@ -165,7 +165,7 @@ flowchart TD
 
 `Executor.CACHE` 按 `Translatable` 的实际类型缓存执行器。`TransDeclarationRegistry.get` 返回 `Optional.empty()` 时直接得到空动作执行器，不生成字段访问器。
 
-动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列；同组内的动作保持该顺序。读索引恒取读字段的 getter 索引、写索引恒取写字段的 setter 索引，各自只按 bytebean 的 get/set 场景负责，不混用；索引为 -1 即该场景不可用，直接据此判不可读/不可写，不另加校验层。构建期校验全部集中在此、执行期不重复判断：读字段与写字段不得是同一槽位；写索引不得重复，也不得与另一条声明的读索引重合；写字段必须可写；origin 字段类型必须可赋值给解析器 `keyType()`，target 字段类型必须可赋值给解析器 `valueType()`（解析器未参数化时 K/V 按 `Object` 处理，任意类型放行）。违反任一项均抛 `IllegalStateException`。执行器及其按解析器分组的动作表构建后不再读取注册表；缓存不失效，因此某类型首次使用后的注解变化不会进入已有执行器。
+动作顺序来自注册表 Map 的值遍历，不保证按字段声明顺序排列；同组内的动作保持该顺序。读索引恒取读字段的 getter 索引、写索引恒取写字段的 setter 索引，各自只按 bytebean 的 get/set 场景负责，不混用；`MutableValue<T>` 容器字段例外：写索引取容器字段的 getter 索引（允许 final 字段），执行期经 `set()` 原地更新而不替换字段引用。索引为 -1 即该场景不可用，直接据此判不可读/不可写，不另加校验层。构建期校验全部集中在此、执行期不重复判断：读字段与写字段不得是同一槽位；写索引不得重复，也不得与另一条声明的读索引重合；写字段必须可写；origin 有效值类型必须可赋值给解析器 `keyType()`，target 有效值类型必须可赋值给解析器 `valueType()`（`MutableValue<T>` 取 `T`，`T` 或解析器 K/V 未具体化时按 `Object` 处理，任意类型放行）。违反任一项均抛 `IllegalStateException`。执行器及其按解析器分组的动作表构建后不再读取注册表；缓存不失效，因此某类型首次使用后的注解变化不会进入已有执行器。
 
 ## 5. 单个翻译动作
 
@@ -196,6 +196,8 @@ flowchart TD
 批量解析在 `TranslationTask` 的 `batchResolve` 方法内完成：对每个解析器正向调用一次 `resolveAll`、反向调用一次 `reverseResolveAll`，结果非空才按解析器实例身份存进任务内私有的 `forwardTable` / `reverseTable`，聚合键集合解析后即释放。命名空间按实例身份区分，不用 `equals` 合并；同一枚举的不同 `Dict` 常量各占一组。结果表只在类型上依赖 `TransResolver`（作为命名空间），不调用其方法、也不认识方向。两张表随填充完成即进入只读使用，回填阶段无法再改动结果。
 
 两个方向的解析输入都来自任务内的工作集，回填期不访问解析器：正向查正向表，反向查反向表。未实现 `reverseResolveAll` 的解析器在批量反向解析时抛 `UnsupportedOperationException`，因早于任何写入，不会留下部分写入。
+
+`MutableValue<T>` 容器由 `FieldBinding` 透明处理：`read` 取容器 `get()`、`write` 调容器 `set()`，容器为 null 时跳过；`Action` 与 `TranslationTask` 不感知容器，读写交叉与类型兼容校验照常在构建期执行。
 
 字典解析的底层是 `DictResolver`：`resolveAll` 按键索引取枚举值，`reverseResolveAll` 按值索引取枚举键。`TransDeclaration` 与 `@TransBind` 一样持有解析器类，构建期统一由 `TransResolver.get(类)` 取实例：字典枚举按枚举类建索引并注册，自定义解析器取已注册实例。同一解析器因此只有一个实例参与执行，不会因声明来源不同而分裂成多组。
 
