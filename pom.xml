@@ -8,6 +8,8 @@
     <artifactId>nut-trans</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
+    <name>Nut Trans</name>
+    <url>https://github.com/arch-tiger/nut-trans</url>
     <modules>
         <module>trans-base</module>
         <module>trans-core</module>
@@ -18,6 +20,8 @@
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- 子模块继承 url 时不自动追加模块目录名，统一指向项目仓库根 -->
+        <child.project.url.inherit.append.path>false</child.project.url.inherit.append.path>
         <bytebean.version>0.7.0</bytebean.version>
         <junit.version>5.14.2</junit.version>
         <!-- Spring 编译期基线：仅 starter 模块编译期借用，provided 不传递，运行期由应用方 classpath 决定 -->
