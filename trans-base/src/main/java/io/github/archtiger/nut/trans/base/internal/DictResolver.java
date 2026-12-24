@@ -29,6 +29,15 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
             throw new IllegalStateException("Dict implementation " + clazz.getName()
                     + " must be an enum declaration class");
         }
+        // 空枚举常量直接共享不可变单例，避免为无数据字典分配两份空 HashMap
+        if (constants.length == 0) {
+            this.keyToDict = Collections.emptyMap();
+            this.valueToDict = Collections.emptyMap();
+            final Type[] emptyArgs = GenericTypes.findArguments(clazz, Dict.class);
+            this.keyType = GenericTypes.toClass(emptyArgs[0]);
+            this.valueType = emptyArgs.length > 1 ? GenericTypes.toClass(emptyArgs[1]) : Object.class;
+            return;
+        }
         final Map<Object, Dict<?, ?, ?>> dictByKey = new HashMap<>();
         final Map<Object, Dict<?, ?, ?>> dictByValue = new HashMap<>();
         for (Object constant : constants) {
@@ -80,6 +89,9 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public Map<K, V> resolveAll(Collection<K> codes) {
+        if (codes.isEmpty() || keyToDict.isEmpty()) {
+            return Collections.emptyMap();
+        }
         final Map<K, V> resolved = new HashMap<>(Math.min(codes.size(), keyToDict.size()));
         for (K code : codes) {
             final Dict<?, ?, ?> dict = keyToDict.get(code);
@@ -87,7 +99,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
                 resolved.put(code, (V) dict.getValue());
             }
         }
-        return resolved;
+        return resolved.isEmpty() ? Collections.emptyMap() : resolved;
     }
 
     @SuppressWarnings("unchecked")
@@ -100,6 +112,9 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public Map<V, K> reverseResolveAll(Collection<V> values) {
+        if (values.isEmpty() || valueToDict.isEmpty()) {
+            return Collections.emptyMap();
+        }
         final Map<V, K> resolved = new HashMap<>(Math.min(values.size(), valueToDict.size()));
         for (V value : values) {
             final Dict<?, ?, ?> dict = valueToDict.get(value);
@@ -107,7 +122,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
                 resolved.put(value, (K) dict.getKey());
             }
         }
-        return resolved;
+        return resolved.isEmpty() ? Collections.emptyMap() : resolved;
     }
 
     @SuppressWarnings("unchecked")

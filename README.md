@@ -138,47 +138,52 @@ plant-zen:
 
 ## 翻译规则
 
-**总原则：框架配置错误由框架负责，抛异常；数据问题由应用方负责，框架不干预。** 声明、注册、登记及执行期框架自身的非法配置立即抛异常，不吞异常、不静默跳过；解析器在 `resolveAll` / `reverseResolveAll` 内部抛出的异常归实现方，数据缺失或零动作按「不处理」静默跳过。具体异常类型与消息见[使用说明](docs/使用说明.md#异常与边界)。
+**总原则：配置错误由框架负责，立即抛异常；数据缺失由应用方负责，框架静默跳过不干预。**
 
-以下按功能列出正常行为、**抛异常**（框架配置错误）与**不处理**（数据缺失或零动作）的边界。
+- **配置错误（抛异常）**：声明、注册、登记与执行期的非法配置立即抛 `IllegalStateException`（个别为 `NullPointerException` / `UnsupportedOperationException`），不吞异常。
+- **数据缺失（不处理）**：origin 为 null、容器为 null、解析结果未命中，均不调用解析器、不写字段，保留原值，不抛异常。
+
+具体异常类型与消息见[使用说明](docs/使用说明.md#异常与边界)。
 
 ### 声明翻译关系
 
-类型实现 `io.github.archtiger.nut.trans.base.Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `forward`（默认 `true`）。`from` 沿继承链向上查找；子类同名字段遮蔽父类同名字段时以子类为准。字段类型为 `io.github.archtiger.nut.trans.base.MutableValue<T>` 时，容器字段本身允许 `final`，聚键读 `get()`、回填经 `set()` 原地更新，K/V 兼容性按 `T` 判定。
+类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `forward`（默认 `true`）。`from` 沿继承链向上查找；子类同名字段遮蔽父类同名字段时以子类为准。字段为 `MutableValue<T>` 时容器字段可声明为 `final`，聚键读 `get()`、回填经 `set()` 原地更新，K/V 兼容性按 `T` 判定。
 
-- **抛异常**（首次扫描类型时校验）：`from` 为空（空字符串或空白）或来源字段沿继承链找不到；标注字段（反向时的 `from` 字段同样）非声明类 declared 字段，或 `static`、`final`、不可写（`MutableValue<T>` 容器除外）；`from` 与标注字段为同一字段；同一字段被多条声明写入（正反都计入），或标注字段同时作为另一条声明的 `from` 字段；origin 字段类型不能赋值给解析器 `K`、target 字段类型不能赋值给解析器 `V`；注解指定的解析器未注册且非字典枚举。
-- **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind`，也不参与声明扫描与翻译。
+- **抛异常**：
+  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入。
+  - 执行计划构建期：标注字段无 `setter`（不可写，`MutableValue` 容器除外）；读字段与写字段为同一字段；某字段被一条声明写入又被另一条读取；origin 类型不可赋值给解析器 `K`、target 类型不可赋值给 `V`；注解指定的解析器未注册且非字典枚举。
+- **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind` 也不参与扫描与翻译。
 
 ### 正向翻译（码值 → 译文）
 
-`forward = true`：读取 `from` 字段中的码值，任务内调用一次 `resolveAll` 预取，再查正向表写入标注字段。方向由声明端决定，调用方不可在执行时切换。
+`forward = true`：读取 `from` 字段的码值，任务内对每个解析器调用一次 `resolveAll` 预取，再查正向表写入标注字段。执行方向由声明决定，调用方不可在运行时切换。
 
 - **抛异常**：`resolveAll` 内部抛出的异常归实现方；回填写值失败。
-- **不处理**：`from` 字段为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值，需要清空字段由调用方自行写入 `null`，库不代为清空。
+- **不处理**：`from` 为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
 
 ### 反向翻译（译文 → 码值）
 
-`forward = false`：把 `@TransBind` 标在被写入的码值字段上，读取标注字段中的译文，任务内调用一次 `reverseResolveAll` 预取，再查反向表写入 `from` 字段。
+`forward = false`：`@TransBind` 标在被写入的码值字段上，读取标注字段的译文，任务内调用一次 `reverseResolveAll` 预取，再查反向表写入 `from` 字段。
 
-- **抛异常**：解析器未覆盖 `reverseResolveAll` 时抛 `UnsupportedOperationException`；`from` 指向的码值字段非 declared，或 `static`、`final`、不可写；字段类型与解析器 K/V 不兼容；`reverseResolveAll` 内部抛出的异常归实现方；回填写值失败。
+- **抛异常**：解析器未覆盖 `reverseResolveAll` 时抛 `UnsupportedOperationException`；`from` 字段不可写、类型与解析器 K/V 不兼容（校验同正向构建期）；`reverseResolveAll` 内部异常归实现方；回填写值失败。
 - **不处理**：标注字段为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
 
 ### 解析器与字典
 
-普通解析器实现 `TransResolver` 并经 `TransResolver.register` 注册；字典枚举实现 `Dict` 无需注册，正反向解析开箱即用。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。
+普通解析器实现 `TransResolver` 并经 `TransResolver.register(type, factory)` 注册；`get(type)` 已注册则复用现有实例、未注册才调用工厂，类型为字典枚举（实现 `Dict`）时首次取用自动建索引并注册，无需手动注册。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。
 
-- **抛异常**：`TransResolver.get(null)`、注册类型为 `null`、工厂为 `null` 或返回 `null`；字典枚举的 key 或 value 为 `null`、重复 key 或 value、非 enum 声明类。
+- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、工厂返回 `null`；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
 
-### 对象图深度遍历与可钻类型登记
+### 对象图深度遍历
 
-`applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`、`Optional` 并穿透 `Translatable` 实现类；需要穿透其他包装层时，须在首次 `applyDeep` 之前通过 `TransTraversal` 登记类型或包前缀，Spring Boot 应用也可通过 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明：Spring Boot 自动装配](docs/使用说明.md#spring-boot-自动装配)。
+`applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`、`Optional` 并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或包前缀；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。
 
-- **抛异常**：遍历深度超过 1000 层；穿透字段时反射读值被模块规则拒绝；`TransTraversal.register(null)` 或包前缀为 `null` / 空、yml 类型名无法加载。
+- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、包前缀为 `null` / 空、yml 类型名无法加载。
 - **不处理**：未登记的非 `Translatable` 包装层不穿透，其内部的 `Translatable` 不会被发现；`@NutTrans` 标在类或字段上不生效。
 
-### 跳过不翻译（不抛异常）
+### 跳过不翻译
 
-数据层面的缺失或零动作不是框架配置错误，按契约静默处理；各功能的不处理情形见上，其余入口级零动作见[使用说明：零动作](docs/使用说明.md#零动作不抛异常)。
+数据层面的缺失或零动作不是配置错误，按契约静默处理；各功能的不处理情形见上，其余入口级零动作见[使用说明：零动作](docs/使用说明.md#零动作不抛异常)。
 
 ## License
 
