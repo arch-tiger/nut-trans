@@ -9,7 +9,31 @@
     <version>1.0.0</version>
     <packaging>pom</packaging>
     <name>Nut Trans</name>
+    <description>Declarative translation library for Java beans.</description>
     <url>https://github.com/arch-tiger/nut-trans</url>
+
+    <licenses>
+        <license>
+            <name>The Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>arch-tiger</id>
+            <name>arch-tiger</name>
+            <email>starsky888@foxmail.com</email>
+            <url>https://github.com/arch-tiger</url>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:git://github.com/arch-tiger/nut-trans.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/arch-tiger/nut-trans.git</developerConnection>
+        <url>https://github.com/arch-tiger/nut-trans</url>
+    </scm>
+
     <modules>
         <module>trans-base</module>
         <module>trans-core</module>
@@ -31,6 +55,12 @@
         <assertj.version>3.26.3</assertj.version>
         <!-- Jackson annotations 编译期基线：仅 trans-base 编译期借用注解类型，optional 不传递，运行期由应用方 classpath 决定 -->
         <jackson.version>2.17.2</jackson.version>
+        <!-- Maven Central Portal 发布插件版本与 GPG 密钥 -->
+        <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
+        <maven-source-plugin.version>3.3.1</maven-source-plugin.version>
+        <maven-javadoc-plugin.version>3.11.2</maven-javadoc-plugin.version>
+        <maven-gpg-plugin.version>3.2.7</maven-gpg-plugin.version>
+        <gpg.keyname>2A84970300D0173FDF4218EA7553EEA07D1736A8</gpg.keyname>
     </properties>
 
     <dependencyManagement>
@@ -106,5 +136,73 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <plugins>
+            <!-- Maven Central Portal 发布：deploy 阶段自动上传至 central-portal，autoPublish=false 需网页手动 release -->
+            <plugin>
+                <groupId>org.sonatype.central</groupId>
+                <artifactId>central-publishing-maven-plugin</artifactId>
+                <version>${central-publishing-maven-plugin.version}</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <publishingServerId>central-portal</publishingServerId>
+                    <autoPublish>false</autoPublish>
+                </configuration>
+            </plugin>
+            <!-- Source jar：随主包一并发布，供下游 IDE 跳转 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-source-plugin</artifactId>
+                <version>${maven-source-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>attach-sources</id>
+                        <goals>
+                            <goal>jar-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Javadoc jar：JPMS 项目 module-info 触发 doclint 报错，统一关闭；不探测离线链接避免联网 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <version>${maven-javadoc-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>attach-javadocs</id>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <doclint>none</doclint>
+                    <encoding>UTF-8</encoding>
+                    <detectJavaApiLink>false</detectJavaApiLink>
+                    <detectOfflineLinks>false</detectOfflineLinks>
+                </configuration>
+            </plugin>
+            <!-- GPG 签名：verify 阶段对所有产物签名，密钥 ID 与 ByteBean 共用 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-gpg-plugin</artifactId>
+                <version>${maven-gpg-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>sign-artifacts</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>sign</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <keyname>${gpg.keyname}</keyname>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
 
 </project>
