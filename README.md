@@ -101,6 +101,8 @@ public class Order implements Translatable {
 
 使用字典枚举时，`resolver` 直接指向枚举类：`@TransBind(from = "status", resolver = OrderStatusDict.class)`。
 
+字典枚举还可直接按 key / value 反查枚举常量（命中返回常量，未命中返回 `null`）：`Dict.getByKey(OrderStatusDict.class, 2)`、`Dict.getByValue(OrderStatusDict.class, "已支付")`。
+
 **3. 在 Service 方法上标注 `@NutTrans`**：切面按翻译位置执行 `TransKit.applyDeep`，解包容器并穿透对象图，翻译其中的 `Translatable` 对象。
 
 ```java

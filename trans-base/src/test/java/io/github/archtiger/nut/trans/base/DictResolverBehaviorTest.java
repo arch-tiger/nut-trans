@@ -165,6 +165,22 @@ class DictResolverBehaviorTest {
                 () -> TransResolver.get(NullValueDict.class));
     }
 
+    // ========== TC-DICT-033: Dict.getByKey 按 key 查枚举 ==========
+
+    @Test
+    void getByKey_returnsEnumConstant() {
+        assertSame(CodeDict.B, Dict.getByKey(CodeDict.class, 2));
+        assertNull(Dict.getByKey(CodeDict.class, 999)); // miss 返回 null
+    }
+
+    // ========== TC-DICT-034: Dict.getByValue 按 value 查枚举 ==========
+
+    @Test
+    void getByValue_returnsEnumConstant() {
+        assertSame(CodeDict.A, Dict.getByValue(CodeDict.class, "甲"));
+        assertNull(Dict.getByValue(CodeDict.class, "不存在")); // miss 返回 null
+    }
+
     enum NullKeyDict implements Dict<Integer, String, NullKeyDict> {
         A(null, "甲");
 
