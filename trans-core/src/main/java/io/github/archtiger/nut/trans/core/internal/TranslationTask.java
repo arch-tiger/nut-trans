@@ -53,11 +53,11 @@ public final class TranslationTask {
             this.entries = new ArrayList<>(initialCapacity);
         }
 
-        Set<Object> newCodeKeys() {
+        Set<Object> lazyInitCodeKeys() {
             return codeKeys = new HashSet<>(Math.min(entries.size(), MAX_INITIAL_CAPACITY));
         }
 
-        Set<Object> newValueKeys() {
+        Set<Object> lazyInitValueKeys() {
             return valueKeys = new HashSet<>(Math.min(entries.size(), MAX_INITIAL_CAPACITY));
         }
     }
@@ -112,7 +112,7 @@ public final class TranslationTask {
                     Object key = action.readKey(entry.instance);
                     if (key != null) {
                         if (codeKeys == null) {
-                            codeKeys = group.newCodeKeys();
+                            codeKeys = group.lazyInitCodeKeys();
                         }
                         codeKeys.add(key);
                     }
@@ -121,7 +121,7 @@ public final class TranslationTask {
                     Object key = action.readKey(entry.instance);
                     if (key != null) {
                         if (valueKeys == null) {
-                            valueKeys = group.newValueKeys();
+                            valueKeys = group.lazyInitValueKeys();
                         }
                         valueKeys.add(key);
                     }
