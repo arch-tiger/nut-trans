@@ -29,13 +29,14 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
             throw new IllegalStateException("Dict implementation " + clazz.getName()
                     + " must be an enum declaration class");
         }
+        // 枚举声明类直接参数化 Dict，findArguments 命中即取 K/V，桥接映射为空操作
+        final Type[] typeArguments = GenericTypes.findArguments(clazz, Dict.class);
+        this.keyType = GenericTypes.toClass(typeArguments[0]);
+        this.valueType = typeArguments.length > 1 ? GenericTypes.toClass(typeArguments[1]) : Object.class;
         // 空枚举常量直接共享不可变单例，避免为无数据字典分配两份空 HashMap
         if (constants.length == 0) {
             this.keyToDict = Collections.emptyMap();
             this.valueToDict = Collections.emptyMap();
-            final Type[] emptyArgs = GenericTypes.findArguments(clazz, Dict.class);
-            this.keyType = GenericTypes.toClass(emptyArgs[0]);
-            this.valueType = emptyArgs.length > 1 ? GenericTypes.toClass(emptyArgs[1]) : Object.class;
             return;
         }
         final Map<Object, Dict<?, ?, ?>> dictByKey = new HashMap<>();
@@ -53,10 +54,6 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
         }
         this.keyToDict = Collections.unmodifiableMap(dictByKey);
         this.valueToDict = Collections.unmodifiableMap(dictByValue);
-        // 枚举声明类直接参数化 Dict，findArguments 命中即取 K/V，桥接映射为空操作
-        final Type[] typeArguments = GenericTypes.findArguments(clazz, Dict.class);
-        this.keyType = GenericTypes.toClass(typeArguments[0]);
-        this.valueType = typeArguments.length > 1 ? GenericTypes.toClass(typeArguments[1]) : Object.class;
     }
 
     @Override
