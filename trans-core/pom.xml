@@ -4,7 +4,7 @@
     <parent>
         <groupId>io.github.arch-tiger</groupId>
         <artifactId>nut-trans</artifactId>
-        <version>1.0.0-SNAPSHOT</version>
+        <version>1.0.0</version>
     </parent>
     <artifactId>trans-core</artifactId>
     <name>Trans Core</name>
@@ -23,11 +23,11 @@
             <groupId>io.github.arch-tiger</groupId>
             <artifactId>bytebean-shaded-caffeine</artifactId>
         </dependency>
-        <!-- compile scope 提供 module-info 的 requires static 能解析到；运行时可选 -->
+        <!-- JUnit 留在未命名模块：测试代码经 add-reads 访问，主模块不 requires JUnit，避免模块与类路径不对称 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
-            <optional>true</optional>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -38,13 +38,36 @@
 
     <build>
         <plugins>
+            <!-- 测试类以 patch-module 合入主模块；需补 add-reads 让测试代码读到未命名模块中的 JUnit，
+                 surefire 自动为测试包补 JUnit Platform 的 add-opens，module-info 不 opens 给 JUnit -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <arg>--add-reads</arg>
+                                <arg>io.github.archtiger.nut.trans.core=ALL-UNNAMED</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
                 <configuration>
-                    <!-- 测试走 classpath：ByteBean 生成访问器需反射未命名模块中的夹具字段 -->
-                    <useModulePath>false</useModulePath>
+                    <!-- add-reads：测试代码读未命名模块中的 JUnit；
+                         add-exports：surefire launcher 在未命名模块，需访问 JUnit Platform 命名模块内部包；
+                         add-opens：JUnit Platform 反射调用测试方法，与 bytebean 反射读取夹具字段 -->
+                    <argLine>--add-reads io.github.archtiger.nut.trans.core=ALL-UNNAMED
+                             --add-exports org.junit.platform.commons/org.junit.platform.commons.util=ALL-UNNAMED
+                             --add-exports org.junit.platform.commons/org.junit.platform.commons.logging=ALL-UNNAMED
+                             --add-opens io.github.archtiger.nut.trans.core/io.github.archtiger.nut.trans.core=org.junit.platform.commons
+                             --add-opens io.github.archtiger.nut.trans.core/io.github.archtiger.nut.trans.core=io.github.archtiger.bytebean.core</argLine>
                 </configuration>
             </plugin>
         </plugins>

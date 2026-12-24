@@ -6,8 +6,5 @@ module io.github.archtiger.nut.trans.core {
     requires io.github.archtiger.bytebean.shaded.caffeine;
     requires io.github.archtiger.nut.trans.base;
 
-    // 测试代码（IDEA 用 --patch-module 合入主模块）需访问 JUnit API，运行时可选
-    requires static org.junit.jupiter.api;
-
     exports io.github.archtiger.nut.trans.core;
 }

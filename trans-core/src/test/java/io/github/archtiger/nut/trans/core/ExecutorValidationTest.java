@@ -19,69 +19,69 @@ class ExecutorValidationTest {
     }
 
     public static class CrossRead implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class)
-        String text = "已支付";
+        public String text = "已支付";
         @TransBind(from = "text", resolver = TestResolvers.StringKey.class)
-        String label;
+        public String label;
     }
 
     public static class SameField implements Translatable {
         @TransBind(from = "text", resolver = TestResolvers.StringKey.class)
-        String text = "t";
+        public String text = "t";
     }
 
     public static class RevFinalOrigin implements Translatable {
-        final Integer code = 1;
+        public final Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class, forward = false)
-        String text = "已支付";
+        public String text = "已支付";
     }
 
     public static class FinalTarget implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class)
-        final String text = "";
+        public final String text = "";
     }
 
     public static class NoOrigin implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "missing", resolver = TestResolvers.Empty.class)
-        String text;
+        public String text;
     }
 
     public static class EmptyFrom implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "", resolver = TestResolvers.Empty.class)
-        String text;
+        public String text;
     }
 
     public static class BlankFrom implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "   ", resolver = TestResolvers.Empty.class)
-        String text;
+        public String text;
     }
 
     // 正向与反向声明共享同一写字段
     public static class DuplicateWrite implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class)
-        String text;
+        public String text;
         @TransBind(from = "text", resolver = TestResolvers.StringKey.class, forward = false)
-        String other;
+        public String other;
     }
 
     // @TransBind 标在 static 字段
     public static class StaticTarget implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class)
         static String text;
     }
 
     // origin 字段类型与解析器 K 不兼容
     public static class IncompatibleKey implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.StringKey.class)
-        String text;
+        public String text;
     }
 
     // TC-EXEC-002: 一条声明写、另一条读同一字段

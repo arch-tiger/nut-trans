@@ -25,55 +25,55 @@ class MutableValueTest {
     }
 
     public static class ForwardContainer implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<String> text = new MutableValue<>();
+        public final MutableValue<String> text = new MutableValue<>();
     }
 
     public static class ReverseContainer implements Translatable {
-        final MutableValue<Integer> code = new MutableValue<>();
+        public final MutableValue<Integer> code = new MutableValue<>();
         @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
-        String text = "已支付";
+        public String text = "已支付";
     }
 
     public static class OriginContainer implements Translatable {
-        final MutableValue<Integer> code = new MutableValue<>();
+        public final MutableValue<Integer> code = new MutableValue<>();
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text;
+        public String text;
     }
 
     public static class TypeMismatchContainer implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<Long> text = new MutableValue<>();
+        public final MutableValue<Long> text = new MutableValue<>();
     }
 
     public static class NullContainer implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<String> text = null;
+        public final MutableValue<String> text = null;
     }
 
     public static class NullInnerValue implements Translatable {
-        Integer code = null;
+        public Integer code = null;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<String> text = new MutableValue<>();
+        public final MutableValue<String> text = new MutableValue<>();
     }
 
     public static class ContainerCrossRead implements Translatable {
-        final MutableValue<Integer> code = new MutableValue<>();
+        public final MutableValue<Integer> code = new MutableValue<>();
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        final MutableValue<String> text = new MutableValue<>();
+        public final MutableValue<String> text = new MutableValue<>();
         @TransBind(from = "text", resolver = TestResolvers.StringKey.class)
-        String label;
+        public String label;
     }
 
     // MutableValue<T> 的 T 未具体化时按 Object 放行
     @SuppressWarnings("rawtypes")
     public static class RawContainer implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TransKitBatchTest.RawResolver.class)
-        final MutableValue text = new MutableValue();
+        public final MutableValue text = new MutableValue();
     }
 
     // TC-EXEC-051: final MutableValue 译文字段原地回填

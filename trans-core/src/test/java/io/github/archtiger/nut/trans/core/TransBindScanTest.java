@@ -49,9 +49,9 @@ class TransBindScanTest {
 
     // 码值和译文都在基类，子类继承 Translatable，翻译应生效
     public static class AnnotatedBase {
-        Integer baseCode = 4;
+        public Integer baseCode = 4;
         @TransBind(from = "baseCode", resolver = AnnotatedResolver.class)
-        String baseText;
+        public String baseText;
     }
 
     public static class AnnotatedChild extends AnnotatedBase implements Translatable {
@@ -60,9 +60,9 @@ class TransBindScanTest {
     // 基类有自己的码值+译文，子类遮蔽码值且有自己的译文
     // 注解永远标在译文字段（target）上
     public static class ShadowBase {
-        Integer code = 5;
+        public Integer code = 5;
         @TransBind(from = "code", resolver = AnnotatedResolver.class)
-        String baseText;
+        public String baseText;
     }
 
     public static class ShadowChild extends ShadowBase implements Translatable {
@@ -72,15 +72,15 @@ class TransBindScanTest {
     }
 
     public static class MissingResolver implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = UnregisteredResolver.class)
-        String text;
+        public String text;
     }
 
     // 测试 from 字段不在继承链上：应快速失败
     public static class MissingFromField implements Translatable {
         @TransBind(from = "nonExistent", resolver = AnnotatedResolver.class)
-        String text;
+        public String text;
     }
 
     // TC-EXEC-039: 父类注解字段生效

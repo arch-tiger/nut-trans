@@ -20,70 +20,70 @@ class ActionTest {
     }
 
     public static class FwdHit implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text;
+        public String text;
     }
 
     public static class FwdMiss implements Translatable {
-        Integer code = 9;
+        public Integer code = 9;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text = "原值";
+        public String text = "原值";
     }
 
     public static class FwdNullCode implements Translatable {
-        Integer code = null;
+        public Integer code = null;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text = "原值";
+        public String text = "原值";
     }
 
     public static class RevHit implements Translatable {
-        Integer code;
+        public Integer code;
         @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
-        String text = "已支付";
+        public String text = "已支付";
     }
 
     public static class RevMiss implements Translatable {
-        Integer code = 5;
+        public Integer code = 5;
         @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
-        String text = "未知";
+        public String text = "未知";
     }
 
     public static class RevNullTarget implements Translatable {
-        Integer code = 5;
+        public Integer code = 5;
         @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
-        String text = null;
+        public String text = null;
     }
 
     public static class TypeMismatch implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        Long number;
+        public Long number;
     }
 
     // 反向的 target 只需可读，final 字段不应被要求可写
     public static class RevFinalTarget implements Translatable {
-        Integer code = 5;
+        public Integer code = 5;
         @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
-        final String text = "已支付";
+        public final String text = "已支付";
     }
 
     // 子类 final 字段遮蔽父类同名字段，反向读子类槽、写另一个码值字段
     public static class ShadowParent implements Translatable {
-        Integer code;
-        String text = "父类值";
+        public Integer code;
+        public String text = "父类值";
     }
 
     public static class ShadowChild extends ShadowParent {
         @TransBind(from = "code", resolver = TestResolvers.ShadowReverse.class, forward = false)
-        final String text = "子类值";
+        public final String text = "子类值";
     }
 
     // 反向声明使用未覆盖 reverseResolveAll 的解析器
     public static class RevUnsupported implements Translatable {
-        String code = "甲";
+        public String code = "甲";
         @TransBind(from = "code", resolver = TestResolvers.StringKey.class, forward = false)
-        String text = "甲";
+        public String text = "甲";
     }
 
     // TC-EXEC-008: 正向命中

@@ -1,6 +1,6 @@
 # nut-trans
 
-![version](https://img.shields.io/badge/version-1.0.0--SNAPSHOT-2ea44f.svg) ![JDK 17+](https://img.shields.io/badge/JDK-17%2B-orange.svg) [![license](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](./LICENSE)
+![version](https://img.shields.io/badge/version-1.0.0-2ea44f.svg) ![JDK 17+](https://img.shields.io/badge/JDK-17%2B-orange.svg) [![license](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](./LICENSE)
 
 **nut-trans** 是一个 Java 数据翻译库，按字段声明把业务对象中的码值解析为译文写入目标字段，也支持由译文反查码值。以 `Translatable` 与 `@TransBind` 描述翻译关系，由 `TransResolver` 批量预取并回填；字典枚举实现 `Dict` 即可作为解析器，支持对象图深度遍历与 Spring Boot 自动装配。
 
@@ -24,7 +24,7 @@
 <dependency>
     <groupId>io.github.arch-tiger</groupId>
     <artifactId>trans-core</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 
@@ -34,7 +34,7 @@ Spring Boot 自动装配：
 <dependency>
     <groupId>io.github.arch-tiger</groupId>
     <artifactId>trans-spring-boot-starter</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 

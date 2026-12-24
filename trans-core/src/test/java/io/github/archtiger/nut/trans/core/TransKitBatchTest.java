@@ -21,29 +21,29 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class TransKitBatchTest {
 
     public static class BatchBean implements Translatable {
-        Integer code;
+        public Integer code;
         @TransBind(from = "code", resolver = TestResolvers.Batch.class)
-        String text;
+        public String text;
     }
 
     public static class Unregistered implements Translatable {
-        Integer code = 1;
-        String text;
+        public Integer code = 1;
+        public String text;
     }
 
     public static class RepeatBean implements Translatable {
-        Integer code;
+        public Integer code;
         @TransBind(from = "code", resolver = TestResolvers.Batch.class)
-        String text;
+        public String text;
     }
 
     public static class TwoFieldBean implements Translatable {
-        Integer code = 1;
-        Integer other = 2;
+        public Integer code = 1;
+        public Integer other = 2;
         @TransBind(from = "code", resolver = TestResolvers.Batch.class)
-        String text;
+        public String text;
         @TransBind(from = "other", resolver = TestResolvers.Second.class)
-        String label;
+        public String label;
     }
 
     // 未参数化解析器：K/V 应按 Object 处理
@@ -56,9 +56,9 @@ class TransKitBatchTest {
     }
 
     public static class RawResolverBean implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = RawResolver.class)
-        String text;
+        public String text;
     }
 
     @BeforeAll

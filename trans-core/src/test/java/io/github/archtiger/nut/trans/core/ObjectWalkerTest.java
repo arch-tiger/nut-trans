@@ -27,9 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ObjectWalkerTest {
 
     public static class Item implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text;
+        public String text;
     }
 
     public static class Wrapper {
@@ -38,18 +38,18 @@ class ObjectWalkerTest {
 
     public static class ContainerHolder {
         List<Item> list = new ArrayList<>(List.of(new Item()));
-        Map<String, Item> map = new LinkedHashMap<>(Map.of("k", new Item()));
-        Item[] array = {new Item()};
-        Optional<Item> optional = Optional.of(new Item());
+        public Map<String, Item> map = new LinkedHashMap<>(Map.of("k", new Item()));
+        public Item[] array = {new Item()};
+        public Optional<Item> optional = Optional.of(new Item());
     }
 
     public static class MapKeyHolder {
-        Map<Item, Item> map = new LinkedHashMap<>();
+        public Map<Item, Item> map = new LinkedHashMap<>();
     }
 
     public static class SharedHolder {
-        List<Item> first;
-        List<Item> second;
+        public List<Item> first;
+        public List<Item> second;
 
         SharedHolder(List<Item> shared) {
             this.first = shared;
@@ -59,17 +59,17 @@ class ObjectWalkerTest {
 
     public static class Node {
         Item item = new Item();
-        Node next;
+        public Node next;
     }
 
     public static class Link {
-        Link next;
+        public Link next;
     }
 
     public static class ListBean extends ArrayList<Item> implements Translatable {
-        Integer code = 1;
+        public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text;
+        public String text;
     }
 
     public static class ShadowParent {
@@ -85,9 +85,9 @@ class ObjectWalkerTest {
     }
 
     public static class ScalarHolder {
-        String text = "x";
-        BigDecimal amount = BigDecimal.ONE;
-        Status status = Status.PAID;
+        public String text = "x";
+        public BigDecimal amount = BigDecimal.ONE;
+        public Status status = Status.PAID;
         Item item = new Item();
     }
 
@@ -100,27 +100,27 @@ class ObjectWalkerTest {
     }
 
     public static class ScalarOnly {
-        String tag = "x";
-        int num;
-        BigDecimal amount = BigDecimal.ONE;
+        public String tag = "x";
+        public int num;
+        public BigDecimal amount = BigDecimal.ONE;
     }
 
     public static class MultiResolverBean implements Translatable {
-        Integer code = 1;
-        Integer other = 2;
+        public Integer code = 1;
+        public Integer other = 2;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text;
+        public String text;
         @TransBind(from = "other", resolver = TestResolvers.Second.class)
-        String label;
+        public String label;
     }
 
     public static class SameResolverBean implements Translatable {
-        Integer code = 1;
-        Integer other = 1;
+        public Integer code = 1;
+        public Integer other = 1;
         @TransBind(from = "code", resolver = TestResolvers.Forward.class)
-        String text;
+        public String text;
         @TransBind(from = "other", resolver = TestResolvers.Forward.class)
-        String label;
+        public String label;
     }
 
     public static class ResolverHolder {
@@ -131,13 +131,13 @@ class ObjectWalkerTest {
 
     public static class JdkDeepHolder {
         Date legacy = new Date();
-        Calendar calendar = Calendar.getInstance();
-        ZoneId zone = ZoneId.systemDefault();
+        public Calendar calendar = Calendar.getInstance();
+        public ZoneId zone = ZoneId.systemDefault();
         Item item = new Item();
     }
 
     public static class BizFailException extends RuntimeException {
-        String detail = "boom";
+        public String detail = "boom";
         Item inner = new Item();
     }
 

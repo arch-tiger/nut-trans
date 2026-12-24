@@ -21,9 +21,9 @@ final class TestResolvers {
 
         private final Map<Integer, String> forward;
         private final Map<String, Integer> reverse;
-        final AtomicInteger forwardCalls = new AtomicInteger();
-        final AtomicInteger reverseCalls = new AtomicInteger();
-        final AtomicInteger forwardKeys = new AtomicInteger();
+        public final AtomicInteger forwardCalls = new AtomicInteger();
+        public final AtomicInteger reverseCalls = new AtomicInteger();
+        public final AtomicInteger forwardKeys = new AtomicInteger();
 
         Counting(Map<Integer, String> forward, Map<String, Integer> reverse) {
             this.forward = forward;
