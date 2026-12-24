@@ -117,7 +117,31 @@ class TransResolverTest {
         assertEquals(0, calls.get());
     }
 
+    // ========== TC-DICT-032: 桥接类沿继承链解析泛型实参 ==========
+
+    @Test
+    void keyType_bridgeClass_resolvesThroughGenericSuperclass() {
+        // 具体类经抽象中间类参数化：LongStringResolver -> AbstractResolver<Long,String> -> TransResolver<K,V>
+        // 泛型实参须沿继承链把 K->Long, V->String 映射，而非解析为 Object
+        final TransResolver<Long, String> resolver = new LongStringResolver();
+
+        assertEquals(Long.class, resolver.keyType());
+        assertEquals(String.class, resolver.valueType());
+    }
+
     // ========== 夹具 ==========
+
+    /** 抽象中间类：保留泛型占位符，不直接参数化 TransResolver。 */
+    static abstract class AbstractResolver<K, V> implements TransResolver<K, V> {
+    }
+
+    /** 具体类：经抽象中间类参数化 K=Long, V=String。 */
+    static class LongStringResolver extends AbstractResolver<Long, String> {
+        @Override
+        public Map<Long, String> resolveAll(java.util.Collection<Long> codes) {
+            return Collections.emptyMap();
+        }
+    }
 
     static class IdempotentResolver<K, V> extends MapResolver<K, V> {
     }
