@@ -29,6 +29,13 @@ import java.util.Optional;
 final class NodeClassifier {
 
     /**
+     * 对象图节点元数据：分发类别；OBJECT 类别附带是否可翻译与字段数组。
+     * 父子同名字段是数组中的两个独立 {@link Field}，遮蔽天然各读各的槽位。
+     */
+    record Node(int kind, boolean translatable, Field[] edges) {
+    }
+
+    /**
      * 容器与对象图类别常量；ObjectWalker.visit 的 switch 直接匹配这些值。
      */
     static final int ARRAY = 0;
@@ -147,10 +154,4 @@ final class NodeClassifier {
         return name.startsWith("java.") || name.startsWith("jdk.");
     }
 
-    /**
-     * 对象图节点元数据：分发类别；OBJECT 类别附带是否可翻译与字段数组。
-     * 父子同名字段是数组中的两个独立 {@link Field}，遮蔽天然各读各的槽位。
-     */
-    record Node(int kind, boolean translatable, Field[] edges) {
-    }
 }

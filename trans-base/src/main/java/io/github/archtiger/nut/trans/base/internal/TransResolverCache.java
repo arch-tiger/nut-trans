@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.base.internal;
 
 
 import io.github.archtiger.nut.trans.base.TransResolver;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -33,7 +34,7 @@ public final class TransResolverCache {
 
     private static final ClassValue<Holder> CACHE = new ClassValue<>() {
         @Override
-        protected Holder computeValue(Class<?> type) {
+        protected Holder computeValue(@NonNull Class<?> type) {
             return new Holder();
         }
     };

@@ -31,8 +31,8 @@ public final class GenericTypes {
      */
     public static Type[] findArguments(Class<?> type, Class<?> target) {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Type iface : c.getGenericInterfaces()) {
-                if (iface instanceof ParameterizedType parameterized
+            for (Type face : c.getGenericInterfaces()) {
+                if (face instanceof ParameterizedType parameterized
                         && parameterized.getRawType() == target) {
                     return mapVariables(type, c, parameterized.getActualTypeArguments());
                 }

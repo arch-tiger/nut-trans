@@ -23,6 +23,11 @@
             <groupId>io.github.arch-tiger</groupId>
             <artifactId>bytebean-shaded-caffeine</artifactId>
         </dependency>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <optional>true</optional>
+        </dependency>
         <!-- JUnit 留在未命名模块：测试代码经 add-reads 访问，主模块不 requires JUnit，避免模块与类路径不对称 -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

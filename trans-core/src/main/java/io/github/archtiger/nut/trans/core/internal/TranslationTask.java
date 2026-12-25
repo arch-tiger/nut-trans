@@ -27,14 +27,7 @@ public final class TranslationTask {
     /**
      * 分组条目：某实例在某解析器名下的动作集。
      */
-    private static final class TaskEntry {
-        final Translatable instance;
-        final ResolverActions actions;
-
-        TaskEntry(Translatable instance, ResolverActions actions) {
-            this.instance = instance;
-            this.actions = actions;
-        }
+    private record TaskEntry(Translatable instance, ResolverActions actions) {
     }
 
     /**

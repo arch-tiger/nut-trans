@@ -4,6 +4,7 @@
 module io.github.archtiger.nut.trans.base {
     exports io.github.archtiger.nut.trans.base;
 
-    // 仅编译期标注 Jackson 注解用；annotations 包名在 Jackson 2/3 间不变，运行时可选
+    // 仅编译期标注 Jackson 注解与 jspecify 类型使用，运行时可选；annotations 包名在 Jackson 2/3 间不变
     requires static com.fasterxml.jackson.annotation;
+    requires static org.jspecify;
 }

@@ -3,18 +3,11 @@ package io.github.archtiger.nut.trans.core.internal.decl;
 import io.github.archtiger.bytebean.core.ReflectUtil;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
+import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 /**
  * 翻译声明注册表：按业务类型缓存扫描结果，无声明时缓存 {@link Optional#empty()}。
@@ -30,7 +23,7 @@ public final class TransDeclarationRegistry {
     private static final ClassValue<Optional<Map<String, TransDeclaration>>> CACHE = new ClassValue<>() {
         @Override
         @SuppressWarnings("unchecked")
-        protected Optional<Map<String, TransDeclaration>> computeValue(Class<?> type) {
+        protected Optional<Map<String, TransDeclaration>> computeValue(@NonNull Class<?> type) {
             return scan((Class<? extends Translatable>) type);
         }
     };

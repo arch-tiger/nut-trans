@@ -6,6 +6,7 @@ import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.internal.TranslationTask;
 import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
 import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
+import org.jspecify.annotations.NonNull;
 
 import java.util.Collections;
 import java.util.Map;
@@ -29,7 +30,7 @@ public final class Executor {
     private static final ClassValue<Executor> CACHE = new ClassValue<>() {
         @Override
         @SuppressWarnings("unchecked")
-        protected Executor computeValue(Class<?> type) {
+        protected Executor computeValue(@NonNull Class<?> type) {
             return build((Class<? extends Translatable>) type);
         }
     };

@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans.base.internal.type;
 
 import io.github.archtiger.nut.trans.base.TransResolver;
+import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Type;
 
@@ -21,7 +22,7 @@ public final class ResolverTypeCache {
      */
     private static final ClassValue<Class<?>[]> CACHE = new ClassValue<>() {
         @Override
-        protected Class<?>[] computeValue(Class<?> type) {
+        protected Class<?>[] computeValue(@NonNull Class<?> type) {
             final Type[] arguments = GenericTypes.findArguments(type, TransResolver.class);
             final Class<?> keyType = arguments.length > 0 ? GenericTypes.toClass(arguments[0]) : Object.class;
             final Class<?> valueType = arguments.length > 1 ? GenericTypes.toClass(arguments[1]) : Object.class;
