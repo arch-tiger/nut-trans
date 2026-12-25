@@ -55,6 +55,11 @@
             <artifactId>junit-jupiter-engine</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>ch.qos.logback</groupId>
+            <artifactId>logback-classic</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -65,10 +70,6 @@
                 <version>3.2.5</version>
                 <configuration>
                     <useModulePath>false</useModulePath>
-                    <!-- 负向用例预期的 Spring 启动失败日志由 JUL 输出，收敛到 SEVERE -->
-                    <systemPropertyVariables>
-                        <java.util.logging.ConsoleHandler.level>SEVERE</java.util.logging.ConsoleHandler.level>
-                    </systemPropertyVariables>
                 </configuration>
             </plugin>
         </plugins>

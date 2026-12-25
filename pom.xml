@@ -54,6 +54,8 @@
         <assertj.version>3.26.3</assertj.version>
         <!-- Jackson annotations 编译期基线：trans-base 与 trans-core 编译期借用注解类型，optional 不传递，运行期由应用方 classpath 决定 -->
         <jackson.version>2.17.2</jackson.version>
+        <slf4j.version>2.0.20</slf4j.version>
+        <logback.version>1.5.38</logback.version>
         <!-- Maven Central Portal 发布插件版本与 GPG 密钥 -->
         <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
@@ -133,6 +135,19 @@
                 <groupId>com.fasterxml.jackson.core</groupId>
                 <artifactId>jackson-databind</artifactId>
                 <version>${jackson.version}</version>
+            </dependency>
+            <!-- starter 测试期日志实现：收敛负向用例的 Spring 启动失败 WARN -->
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-api</artifactId>
+                <version>${slf4j.version}</version>
+                <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>ch.qos.logback</groupId>
+                <artifactId>logback-classic</artifactId>
+                <version>${logback.version}</version>
+                <scope>test</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
