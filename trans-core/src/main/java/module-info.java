@@ -6,5 +6,8 @@ module io.github.archtiger.nut.trans.core {
     requires io.github.archtiger.bytebean.shaded.caffeine;
     requires io.github.archtiger.nut.trans.base;
 
+    // 读取 base 模块类型的 Jackson 注解时编译期需要，运行时可选
+    requires static com.fasterxml.jackson.annotation;
+
     exports io.github.archtiger.nut.trans.core;
 }

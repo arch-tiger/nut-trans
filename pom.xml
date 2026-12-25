@@ -6,7 +6,7 @@
 
     <groupId>io.github.arch-tiger</groupId>
     <artifactId>nut-trans</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <packaging>pom</packaging>
     <name>Nut Trans</name>
     <description>Declarative translation library for Java beans.</description>
@@ -41,21 +41,21 @@
     </modules>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
+        <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- 子模块继承 url 时不自动追加模块目录名，统一指向项目仓库根 -->
         <child.project.url.inherit.append.path>false</child.project.url.inherit.append.path>
-        <bytebean.version>0.7.0</bytebean.version>
+        <bytebean.version>1.0.0</bytebean.version>
         <junit.version>5.14.2</junit.version>
         <!-- Spring 编译期基线：仅 starter 模块编译期借用，provided 不传递，运行期由应用方 classpath 决定 -->
         <spring-boot.version>3.3.5</spring-boot.version>
         <spring-framework.version>6.1.14</spring-framework.version>
         <aspectj.version>1.9.22</aspectj.version>
         <assertj.version>3.26.3</assertj.version>
-        <!-- Jackson annotations 编译期基线：仅 trans-base 编译期借用注解类型，optional 不传递，运行期由应用方 classpath 决定 -->
+        <!-- Jackson annotations 编译期基线：trans-base 与 trans-core 编译期借用注解类型，optional 不传递，运行期由应用方 classpath 决定 -->
         <jackson.version>2.17.2</jackson.version>
         <!-- Maven Central Portal 发布插件版本与 GPG 密钥 -->
+        <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
         <central-publishing-maven-plugin.version>0.12.0</central-publishing-maven-plugin.version>
         <maven-source-plugin.version>3.3.1</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.11.2</maven-javadoc-plugin.version>
@@ -77,7 +77,7 @@
             </dependency>
             <dependency>
                 <groupId>io.github.arch-tiger</groupId>
-                <artifactId>bytebean-extensions</artifactId>
+                <artifactId>bytebean-copier</artifactId>
                 <version>${bytebean.version}</version>
             </dependency>
             <dependency>
@@ -138,6 +138,15 @@
     </dependencyManagement>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven-compiler-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <!-- Maven Central Portal 发布：deploy 阶段自动上传至 central-portal，autoPublish=false 需网页手动 release -->
             <plugin>

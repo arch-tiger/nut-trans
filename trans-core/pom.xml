@@ -4,7 +4,7 @@
     <parent>
         <groupId>io.github.arch-tiger</groupId>
         <artifactId>nut-trans</artifactId>
-        <version>1.0.0</version>
+        <version>1.0.1</version>
     </parent>
     <artifactId>trans-core</artifactId>
     <name>Trans Core</name>
@@ -34,6 +34,12 @@
             <artifactId>junit-jupiter-engine</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- 读取 trans-base 的 MutableValue 注解时编译期需要 Jackson 注解类型，optional 不传递给下游 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 
     <build>
@@ -61,12 +67,8 @@
                 <version>3.2.5</version>
                 <configuration>
                     <!-- add-reads：测试代码读未命名模块中的 JUnit；
-                         add-exports：surefire launcher 在未命名模块，需访问 JUnit Platform 命名模块内部包；
-                         add-opens：JUnit Platform 反射调用测试方法，与 bytebean 反射读取夹具字段 -->
+                         add-opens：bytebean 反射读取夹具字段 -->
                     <argLine>--add-reads io.github.archtiger.nut.trans.core=ALL-UNNAMED
-                             --add-exports org.junit.platform.commons/org.junit.platform.commons.util=ALL-UNNAMED
-                             --add-exports org.junit.platform.commons/org.junit.platform.commons.logging=ALL-UNNAMED
-                             --add-opens io.github.archtiger.nut.trans.core/io.github.archtiger.nut.trans.core=org.junit.platform.commons
                              --add-opens io.github.archtiger.nut.trans.core/io.github.archtiger.nut.trans.core=io.github.archtiger.bytebean.core</argLine>
                 </configuration>
             </plugin>

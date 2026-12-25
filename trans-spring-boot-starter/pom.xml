@@ -4,7 +4,7 @@
     <parent>
         <groupId>io.github.arch-tiger</groupId>
         <artifactId>nut-trans</artifactId>
-        <version>1.0.0</version>
+        <version>1.0.1</version>
     </parent>
     <artifactId>trans-spring-boot-starter</artifactId>
     <name>Trans Spring Boot Starter</name>
@@ -65,6 +65,10 @@
                 <version>3.2.5</version>
                 <configuration>
                     <useModulePath>false</useModulePath>
+                    <!-- 负向用例预期的 Spring 启动失败日志由 JUL 输出，收敛到 SEVERE -->
+                    <systemPropertyVariables>
+                        <java.util.logging.ConsoleHandler.level>SEVERE</java.util.logging.ConsoleHandler.level>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
         </plugins>
