@@ -88,16 +88,15 @@ public enum OrderStatusDict implements Dict<Integer, String, OrderStatusDict> {
 **2. 声明翻译关系**：类型实现 `Translatable`，`@TransBind` 标在被写入的目标字段上。
 
 ```java
-public class Order implements Translatable {
-
-    private Integer status;
-
-    @TransBind(from = "status", resolver = OrderStatusResolver.class)
-    private String statusText;
-
-    // getter / setter
+public record Order(
+        Integer status,
+        @TransBind(from = "status", resolver = OrderStatusResolver.class)
+        MutableValue<String> statusText
+) implements Translatable {
 }
 ```
+
+普通可变字段直接用类型本身即可回填；`record` 与 `final` 字段不可 setter，用 `MutableValue<T>` 容器——字段引用不变，翻译经 `set()` 原地更新内部值。`MutableValue` 仅此设计意图，不是集合容器，T 必须为具体单值类型。
 
 使用字典枚举时，`resolver` 直接指向枚举类：`@TransBind(from = "status", resolver = OrderStatusDict.class)`。
 
@@ -149,10 +148,10 @@ plant-zen:
 
 ### 声明翻译关系
 
-类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `forward`（默认 `true`）。`from` 沿继承链向上查找；子类同名字段遮蔽父类同名字段时以子类为准。字段为 `MutableValue<T>` 时容器字段可声明为 `final`，聚键读 `get()`、回填经 `set()` 原地更新，K/V 兼容性按 `T` 判定。
+类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `forward`（默认 `true`）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，不下沉到标注字段声明类的子类；子类同名字段遮蔽父类同名字段时以子类为准。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 必须为具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量均抛声明非法），聚键读 `get()`、回填经 `set()` 原地更新，K/V 兼容性按 T 判定。
 
 - **抛异常**：
-  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入。
+  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入；origin / target 为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）。
   - 执行计划构建期：标注字段无 `setter`（不可写，`MutableValue` 容器除外）；读字段与写字段为同一字段；某字段被一条声明写入又被另一条读取；origin 类型不可赋值给解析器 `K`、target 类型不可赋值给 `V`（基本类型与装箱类型视为可互认）；注解指定的解析器未注册且非字典枚举。
 - **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind` 也不参与扫描与翻译。
 

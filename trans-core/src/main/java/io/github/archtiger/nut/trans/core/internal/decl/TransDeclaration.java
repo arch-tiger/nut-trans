@@ -3,11 +3,12 @@ package io.github.archtiger.nut.trans.core.internal.decl;
 import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransSource;
+import io.github.archtiger.nut.trans.base.internal.type.GenericTypes;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -48,8 +49,10 @@ public record TransDeclaration(
      * 由 {@link TransBind} 注解构建：Field 参数是"被写入的一方"（target），
      * {@link TransBind#from()} 沿继承链向上查找 origin 字段，找不到即声明非法。
      * resolver 类型直接取注解的 {@link TransBind#resolver()}。
+     * <p>
+     * {@code bizType} 为业务实现类，用于沿继承链把 {@code MutableValue<T>} 的类型变量映射成运行时实参。
      */
-    public static TransDeclaration of(Field target) {
+    public static TransDeclaration of(Class<?> bizType, Field target) {
         final TransBind binding = target.getAnnotation(TransBind.class);
         if (binding == null) {
             throw new IllegalArgumentException(TransBind.class.getName() + " missing on " + target.getName());
@@ -65,26 +68,42 @@ public record TransDeclaration(
                     + target.getName() + " of " + target.getDeclaringClass().getName());
         }
         final Field originField = requireFieldReachable(target.getDeclaringClass(), originName);
+        // 字段类型合法性：origin / target 不得是集合容器；MutableValue 的 T 必须沿 bizType 归一为具体 Class
+        rejectContainerField(bizType, originField, "origin");
+        rejectContainerField(bizType, target, "target");
         return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.forward(),
-                valueType(originField), valueType(target),
+                resolveValueType(bizType, originField), resolveValueType(bizType, target),
                 originField.getType() == MutableValue.class, target.getType() == MutableValue.class);
     }
 
     /**
-     * 字段的有效值类型：{@link MutableValue} 取 {@code T}，其余取字段声明类型；
-     * {@code T} 未具体化为 Class 时按 {@code Object} 处理。
+     * 字段有效值类型：{@link MutableValue} 沿继承链把类型变量映射成运行时实参再归一为 Class；
+     * 非容器字段直接取声明类型。映射失败（T 是参数化类型或未实参化的变量）已由 {@link #rejectContainerField} 拦截。
      */
-    private static Class<?> valueType(Field field) {
-        if (field.getType() != MutableValue.class) {
-            return field.getType();
+    private static Class<?> resolveValueType(Class<?> bizType, Field field) {
+        return GenericTypes.resolveFieldArgument(bizType, field.getDeclaringClass(), field.getGenericType());
+    }
+
+    /**
+     * 拒绝容器字段：字段声明类型是 {@link Collection} / {@link Map} / 数组即抛；
+     * {@link MutableValue} 字段沿 {@code bizType} 继承链归一后不是具体 Class
+     * （raw type 裸用归一为 {@code MutableValue.class}、嵌套参数化类型或未实参化变量归一为 Object）即抛——
+     * 翻译是一对一单值关系，T 必须明确为可赋值的单值类型，容器套容器属反模式。
+     */
+    private static void rejectContainerField(Class<?> bizType, Field field, String role) {
+        final Class<?> type = field.getType();
+        if (type.isArray() || Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type)) {
+            throw new IllegalStateException(role + " field " + field.getName() + " in "
+                    + field.getDeclaringClass().getName() + " must not be a collection container");
         }
-        if (field.getGenericType() instanceof ParameterizedType parameterized) {
-            final Type[] args = parameterized.getActualTypeArguments();
-            if (args.length == 1 && args[0] instanceof Class<?> clazz) {
-                return clazz;
+        if (type == MutableValue.class) {
+            final Class<?> inner = GenericTypes.resolveFieldArgument(bizType, field.getDeclaringClass(), field.getGenericType());
+            if (inner == Object.class || inner == MutableValue.class) {
+                throw new IllegalStateException(role + " field " + field.getName() + " in "
+                        + field.getDeclaringClass().getName() + " declares MutableValue without a concrete single value type "
+                        + "(e.g. raw type, nested generic, or unresolved type variable)");
             }
         }
-        return Object.class;
     }
 
     /**

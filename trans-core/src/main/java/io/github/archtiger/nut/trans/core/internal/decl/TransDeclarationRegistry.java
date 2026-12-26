@@ -57,7 +57,7 @@ public final class TransDeclarationRegistry {
             }
             if (!shadowed.add(field.getName())) continue;
             if (field.getAnnotation(TransBind.class) != null) {
-                metas.add(TransDeclaration.of(field));
+                metas.add(TransDeclaration.of(type, field));
             }
         }
         if (metas.isEmpty()) {

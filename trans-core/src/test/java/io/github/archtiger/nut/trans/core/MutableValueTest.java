@@ -68,7 +68,7 @@ class MutableValueTest {
         public String label;
     }
 
-    // MutableValue<T> 的 T 未具体化时按 Object 放行
+    // TC-EXEC-069: raw type 裸用 MutableValue 即抛声明非法（T 未声明为具体单值类型）
     @SuppressWarnings("rawtypes")
     public static class RawContainer implements Translatable {
         public Integer code = 1;
@@ -143,13 +143,11 @@ class MutableValueTest {
         assertTrue(e.getMessage().contains("read by another"), e.getMessage());
     }
 
-    // TC-EXEC-069: 未具体化 T 的 MutableValue 按 Object 放行
+    // TC-EXEC-069: raw type 裸用 MutableValue 即抛声明非法（T 未声明为具体单值类型）
     @Test
-    void rawContainerType_acceptsUnparameterizedResolver() {
-        final RawContainer bean = new RawContainer();
-
-        TransKit.apply(bean);
-
-        assertEquals("已支付", bean.text.get());
+    void rawContainerType_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new RawContainer()));
+        assertTrue(e.getMessage().contains("concrete single value type"), e.getMessage());
     }
 }

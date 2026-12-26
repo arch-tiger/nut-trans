@@ -49,6 +49,35 @@ public final class GenericTypes {
     }
 
     /**
+     * 解析字段泛型实参：{@code fieldType} 为字段的 {@code getGenericType()} 原始 Type，
+     * {@code declaring} 为字段声明类，{@code type} 为运行时业务类。
+     * <p>
+     * 三类形态分别处理：
+     * <ul>
+     *   <li>{@link ParameterizedType}（如 {@code MutableValue<T>}）：取实参沿继承链映射类型变量；</li>
+     *   <li>{@link TypeVariable}（如抽象基类的 {@code T code} 字段）：整体作为实参沿继承链映射；</li>
+     *   <li>普通 {@link Class}：直接归一。</li>
+     * </ul>
+     * 映射失败（实参仍是变量或嵌套参数化类型）时按 Object 处理。
+     */
+    public static Class<?> resolveFieldArgument(Class<?> type, Class<?> declaring, Type fieldType) {
+        if (fieldType instanceof ParameterizedType parameterized
+                && parameterized.getRawType() instanceof Class<?>) {
+            final Type[] mapped = mapVariables(type, declaring, parameterized.getActualTypeArguments());
+            if (mapped.length > 0) {
+                return toClass(mapped[0]);
+            }
+        }
+        if (fieldType instanceof TypeVariable<?> variable) {
+            final Type[] mapped = mapVariables(type, declaring, new Type[]{variable});
+            if (mapped.length > 0) {
+                return toClass(mapped[0]);
+            }
+        }
+        return toClass(fieldType);
+    }
+
+    /**
      * 从 {@code type} 沿 superclass 链上溯到声明类 {@code declaring}，
      * 逐级收集「占位符名 → 实参」绑定，再替换 {@code arguments} 里的类型变量。
      */

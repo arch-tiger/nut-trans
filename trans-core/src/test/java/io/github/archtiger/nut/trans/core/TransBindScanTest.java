@@ -1,5 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
@@ -7,10 +8,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 注解扫描语义。
@@ -83,6 +86,47 @@ class TransBindScanTest {
         public String text;
     }
 
+    // 集合容器 origin：翻译是一对一单值，字段本身为 List 即抛
+    public static class CollectionOrigin implements Translatable {
+        public List<Integer> code = List.of(1);
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    // 集合容器 target：标注字段本身为 List 即抛
+    public static class CollectionTarget implements Translatable {
+        public Integer code = 1;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public List<String> text;
+    }
+
+    // 嵌套泛型 T：MutableValue<List<String>> 即抛
+    public static class NestedGenericValue implements Translatable {
+        public Integer code = 1;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public final MutableValue<List<String>> text = new MutableValue<>();
+    }
+
+    // 抽象基类 MutableValue<T>，子类参数化为 Integer：T 应沿继承链解析成 Integer，类型校验生效
+    public abstract static class AbstractBase<T> implements Translatable {
+        public T code;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    public static class IntegerChild extends AbstractBase<Integer> {
+    }
+
+    // 抽象基类 MutableValue<T>，子类参数化为 String：T 解析成 String 后与 K=Integer 不兼容即抛
+    public abstract static class ContainerBase<T> implements Translatable {
+        public final MutableValue<T> code = new MutableValue<>();
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    public static class StringChild extends ContainerBase<String> {
+    }
+
     // TC-EXEC-039: 父类注解字段生效
     @Test
     void scan_parentField_applies() {
@@ -118,5 +162,52 @@ class TransBindScanTest {
     void scan_fromFieldMissingInHierarchy_throws() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         assertThrows(IllegalStateException.class, () -> TransKit.apply(new MissingFromField()));
+    }
+
+    // TC-EXEC-074: origin 为集合容器即抛声明非法
+    @Test
+    void collectionOrigin_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new CollectionOrigin()));
+        assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
+    }
+
+    // TC-EXEC-078: target 为集合容器即抛声明非法
+    @Test
+    void collectionTarget_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new CollectionTarget()));
+        assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
+    }
+
+    // TC-EXEC-075: MutableValue<T> 的 T 为嵌套参数化类型即抛声明非法
+    @Test
+    void nestedGenericValue_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new NestedGenericValue()));
+        assertTrue(e.getMessage().contains("concrete single value type"), e.getMessage());
+    }
+
+    // TC-EXEC-076: 抽象基类字段 T 沿继承链解析成实参，类型校验按实参生效
+    @Test
+    void abstractBaseTypeVariable_resolvedToActual() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        // IntegerChild.code = Integer，与 K=Integer 兼容，翻译生效（code=4 → text="T4"）
+        final IntegerChild bean = new IntegerChild();
+        bean.code = 4;
+        TransKit.apply(bean);
+        assertEquals("T4", bean.text);
+    }
+
+    // TC-EXEC-077: MutableValue<T> 的 T 沿继承链解析成 String，与 K=Integer 不兼容即抛
+    @Test
+    void containerBaseTypeVariable_mismatch_throws() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new StringChild()));
+        assertTrue(e.getMessage().contains("not assignable to resolver key type"), e.getMessage());
     }
 }
