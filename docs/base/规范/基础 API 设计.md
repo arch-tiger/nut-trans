@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | `TransSource` | 解析器定位 key 的密封上界 | 仅允许 `TransResolver` 与 `Dict` 继承，使 `@TransBind(resolver = ...)` 的类型约束在编译期成立。 |
 | `Translatable` | 类型级标记接口 | 不声明方法，作为扫描与对象发现的唯一类型判据。 |
-| `TransBind` | 字段级声明入口 | `@Retention(RUNTIME)` / `@Target(FIELD)`，承载 `from`、`resolver`、`forward`；自身无行为，由 `trans-core` 解释。 |
+| `TransBind` | 字段级声明入口 | `@Retention(RUNTIME)` / `@Target(FIELD)`，承载 `from`、`resolver`、`reverse`；自身无行为，由 `trans-core` 解释。 |
 | `TransResolver<K, V>` | 解析契约与实例门面 | 静态 `get` / `register` 维护全局实例表；默认方法提供单条解析、反向不支持与 K/V 运行时类型读取。 |
 | `Dict<K, V, E>` | 字典枚举契约 | 自类型上界 `E extends Enum<E> & Dict<K, V, E>` 把实现类约束为枚举声明类；`getKey` / `getValue` 由枚举实现，`getByKey` / `getByValue` 委托 `DictResolver`。 |
 | `NutTrans` / `TransPosition` | 方法级翻译位置开关 | `@Target(METHOD)`，默认值 `RETURN`；base 只声明，拦截由 starter 切面完成。 |

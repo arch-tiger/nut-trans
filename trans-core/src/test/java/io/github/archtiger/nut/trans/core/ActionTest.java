@@ -39,19 +39,19 @@ class ActionTest {
 
     public static class RevHit implements Translatable {
         public Integer code;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = "已支付";
     }
 
     public static class RevMiss implements Translatable {
         public Integer code = 5;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = "未知";
     }
 
     public static class RevNullTarget implements Translatable {
         public Integer code = 5;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = null;
     }
 
@@ -64,7 +64,7 @@ class ActionTest {
     // 反向的 target 只需可读，final 字段不应被要求可写
     public static class RevFinalTarget implements Translatable {
         public Integer code = 5;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public final String text = "已支付";
     }
 
@@ -75,14 +75,14 @@ class ActionTest {
     }
 
     public static class ShadowChild extends ShadowParent {
-        @TransBind(from = "code", resolver = TestResolvers.ShadowReverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.ShadowReverse.class, reverse = true)
         public final String text = "子类值";
     }
 
     // 反向声明使用未覆盖 reverseResolveAll 的解析器
     public static class RevUnsupported implements Translatable {
         public String code = "甲";
-        @TransBind(from = "code", resolver = TestResolvers.StringKey.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.StringKey.class, reverse = true)
         public String text = "甲";
     }
 

@@ -186,9 +186,9 @@ class ObjectWalkerTest {
         assertEquals("已支付", wrapper.item.text);
     }
 
-    // TC-EXEC-021: 四类容器解包
+    // TC-EXEC-021: 三类批量容器解包（Map / Iterable / 数组）；单值包装 Optional 不解包
     @Test
-    void fourContainerKinds_unpacked() {
+    void threeBatchContainers_unpacked_singleValueWrapper_notUnpacked() {
         final ContainerHolder holder = new ContainerHolder();
 
         TransKit.applyDeep(holder);
@@ -196,7 +196,8 @@ class ObjectWalkerTest {
         assertEquals("已支付", holder.list.get(0).text);
         assertEquals("已支付", holder.map.get("k").text);
         assertEquals("已支付", holder.array[0].text);
-        assertEquals("已支付", holder.optional.get().text);
+        // Optional 是单值包装，不属于批量容器，deep 遍历不解包，内部 Item 不翻译
+        assertNull(holder.optional.get().text);
     }
 
     // TC-EXEC-022: Map 的 key 不参与翻译

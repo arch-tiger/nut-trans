@@ -8,7 +8,6 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * 对象图节点元数据分类器：给定运行时类，返回它在对象图遍历中的分发类别与字段穿透计划。
@@ -37,11 +36,12 @@ final class NodeClassifier {
 
     /**
      * 容器与对象图类别常量；ObjectWalker.visit 的 switch 直接匹配这些值。
+     * 容器边界：JDK 明确表示批量值用途的 Map / Iterable / 数组，其实现类与子类按容器解包；
+     * 单值包装（Optional / AtomicReference 等）不属于容器，不参与解包。
      */
     static final int ARRAY = 0;
     static final int MAP = 1;
     static final int ITERABLE = 2;
-    static final int OPTIONAL = 3;
     static final int OBJECT = 4;
     static final int SCALAR = 5;
 
@@ -51,7 +51,6 @@ final class NodeClassifier {
     private static final Node ARRAY_NODE = new Node(ARRAY, false, NO_EDGES);
     private static final Node MAP_NODE = new Node(MAP, false, NO_EDGES);
     private static final Node ITERABLE_NODE = new Node(ITERABLE, false, NO_EDGES);
-    private static final Node OPTIONAL_NODE = new Node(OPTIONAL, false, NO_EDGES);
 
     /**
      * 运行时类 → 节点元数据：类别、是否可翻译与字段穿透计划一次判定。
@@ -67,9 +66,6 @@ final class NodeClassifier {
             }
             if (Iterable.class.isAssignableFrom(type)) {
                 return ITERABLE_NODE;
-            }
-            if (Optional.class.isAssignableFrom(type)) {
-                return OPTIONAL_NODE;
             }
             return isDescendable(type) ? buildObjectNode(type) : SCALAR_NODE;
         }
@@ -106,7 +102,7 @@ final class NodeClassifier {
     }
 
     /**
-     * 可证明不可能承载翻译声明：叶子为基本类型，或 JDK 下的 final 类型且不是容器。
+     * 可证明不可能承载翻译声明：叶子为基本类型，或 JDK 下的 final 类型且不是批量容器（Map / Iterable）。
      * 用于字段声明类型与数组元素类型两处剪枝，数组先沿维度下钻到叶子。
      */
     private static boolean isOpaque(Class<?> type) {
@@ -118,8 +114,7 @@ final class NodeClassifier {
                 || (isJdkModule(leaf)
                 && Modifier.isFinal(leaf.getModifiers())
                 && !Map.class.isAssignableFrom(leaf)
-                && !Iterable.class.isAssignableFrom(leaf)
-                && !Optional.class.isAssignableFrom(leaf));
+                && !Iterable.class.isAssignableFrom(leaf));
     }
 
     /**

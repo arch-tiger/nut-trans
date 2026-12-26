@@ -9,8 +9,8 @@ import java.lang.annotation.Target;
 /**
  * 字段级翻译绑定：翻译关系的注解式声明入口。
  * <p>
- * 注解永远标在"被写入的那一方"——正向（forward = true）时标在译文字段上（target），
- * 反向（forward = false）时标在码值字段上（反向动作的写入目标）。
+ * 注解永远标在"被写入的那一方"——正向（reverse = false，默认）时标在译文字段上（target），
+ * 反向（reverse = true）时标在码值字段上（反向动作的写入目标）。
  * 注解指定的 {@link #from()} 是"读取来源"的字段名，执行端沿继承链向上查找，
  * 找不到立即报错。
  */
@@ -31,7 +31,7 @@ public @interface TransBind {
     Class<? extends TransSource> resolver();
 
     /**
-     * 执行方向：true 为正向（码值 → 译文），false 为反向（译文 → 码值），默认 true。
+     * 是否反向翻译：false（默认）为正向（码值 → 译文），true 为反向（译文 → 码值）。
      */
-    boolean forward() default true;
+    boolean reverse() default false;
 }

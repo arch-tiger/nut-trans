@@ -19,8 +19,8 @@ import java.util.Objects;
  * 避免同一解析器声明出多个实例。
  * <p>
  * originName / targetName 是**字段角色**，不绑定声明位置：
- * forward 为 true 时从 originName 读码值、向 targetName 写译文；
- * forward 为 false 时从 targetName 读译文、向 originName 写码值。
+ * reverse 为 false（默认）时从 originName 读码值、向 targetName 写译文；
+ * reverse 为 true 时从 targetName 读译文、向 originName 写码值。
  */
 public record TransDeclaration(
         // 码值字段名，正向读 / 反向写。
@@ -29,8 +29,8 @@ public record TransDeclaration(
         String targetName,
         // 解析器类型，与 TransBind#resolver 一致；执行期按类取实例。
         Class<? extends TransSource> resolver,
-        // 执行方向：true 正向、false 反向。
-        boolean forward,
+        // 是否反向翻译：false 正向、true 反向。
+        boolean reverse,
         // 码值字段（origin）的有效值类型（MutableValue<T> 取 T），构建期用于校验是否兼容解析器 K。
         Class<?> originType,
         // 译文字段（target）的有效值类型（MutableValue<T> 取 T），构建期用于校验是否兼容解析器 V。
@@ -71,7 +71,7 @@ public record TransDeclaration(
         // 字段类型合法性：origin / target 不得是集合容器；MutableValue 的 T 必须沿 bizType 归一为具体 Class
         rejectContainerField(bizType, originField, "origin");
         rejectContainerField(bizType, target, "target");
-        return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.forward(),
+        return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.reverse(),
                 resolveValueType(bizType, originField), resolveValueType(bizType, target),
                 originField.getType() == MutableValue.class, target.getType() == MutableValue.class);
     }

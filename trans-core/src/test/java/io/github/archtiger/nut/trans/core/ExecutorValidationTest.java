@@ -33,7 +33,7 @@ class ExecutorValidationTest {
 
     public static class RevFinalOrigin implements Translatable {
         public final Integer code = 1;
-        @TransBind(from = "code", resolver = TestResolvers.Empty.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Empty.class, reverse = true)
         public String text = "已支付";
     }
 
@@ -66,7 +66,7 @@ class ExecutorValidationTest {
         public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class)
         public String text;
-        @TransBind(from = "text", resolver = TestResolvers.StringKey.class, forward = false)
+        @TransBind(from = "text", resolver = TestResolvers.StringKey.class, reverse = true)
         public String other;
     }
 
@@ -94,14 +94,14 @@ class ExecutorValidationTest {
     // 反向写基本类型码值字段：译文 text → int 码值 code，回填时把装箱 Integer 拆箱写入基本类型 origin
     public static class PrimitiveReverseOrigin implements Translatable {
         public int code;
-        @TransBind(from = "code", resolver = TestResolvers.Forward.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class, reverse = true)
         public String text = "已支付";
     }
 
     // 反向写 boolean 基本类型码值字段：译文 text → boolean active，回填时把装箱 Boolean 拆箱
     public static class BooleanReverseOrigin implements Translatable {
         public boolean active;
-        @TransBind(from = "active", resolver = TestResolvers.BoolReverse.class, forward = false)
+        @TransBind(from = "active", resolver = TestResolvers.BoolReverse.class, reverse = true)
         public String text = "yes";
     }
 

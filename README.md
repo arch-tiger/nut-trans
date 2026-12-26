@@ -102,6 +102,28 @@ public record Order(
 
 字典枚举还可直接按 key / value 反查枚举常量（命中返回常量，未命中返回 `null`）：`Dict.getByKey(OrderStatusDict.class, 2)`、`Dict.getByValue(OrderStatusDict.class, "已支付")`。
 
+**2.1 Excel 导出（正向）与导入（反向）**：导出与导入用**两个独立 DTO**，不在同一 DTO 上切换方向——反向翻译会改写码值字段，与正常正向功能互相干扰。导出 DTO 是码值 → 译文（`reverse` 默认 `false`），导入 DTO 是译文 → 码值（`reverse = true`，注解标在码值字段上）。
+
+```java
+// 导出 DTO：码值 status 是 from，译文 statusText 是被写入方（record 字段隐式 final，必须用 MutableValue）
+public record OrderExportDto(
+        Integer status,
+        @TransBind(from = "status", resolver = OrderStatusDict.class)
+        MutableValue<String> statusText
+) implements Translatable {
+}
+
+// 导入 DTO：译文 statusText 是 from，码值 status 是被写入方（reverse=true 反向，record 字段隐式 final，必须用 MutableValue）
+public record OrderImportDto(
+        @TransBind(from = "statusText", resolver = OrderStatusDict.class, reverse = true)
+        MutableValue<Integer> status,
+        String statusText
+) implements Translatable {
+}
+```
+
+导出时对返回的 `List<OrderExportDto>` 执行 `applyDeep`；导入时对解析得到的 `List<OrderImportDto>` 执行 `applyDeep`，译文自动回填为码值入库。
+
 **3. 在 Service 方法上标注 `@NutTrans`**：切面按翻译位置执行 `TransKit.applyDeep`，解包容器并穿透对象图，翻译其中的 `Translatable` 对象。
 
 ```java
@@ -122,7 +144,7 @@ public class OrderService {
 }
 ```
 
-深度遍历会自动解包数组、`Map`、`Iterable`、`Optional` 并穿透 `Translatable` 实现类；若还需穿透未实现 `Translatable` 的中间类型，须在首次 `applyDeep`（含 `@NutTrans` 触发）之前登记该类型或其包前缀：
+深度遍历会自动解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类；单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。若还需穿透未实现 `Translatable` 的中间类型，须在首次 `applyDeep`（含 `@NutTrans` 触发）之前登记该类型或其包前缀：
 
 ```yaml
 plant-zen:
@@ -135,7 +157,7 @@ plant-zen:
           - com.example.dto
 ```
 
-反向翻译（译文 → 码值）时，把 `@TransBind` 标在被写入的码值字段上并设置 `forward = false`，同时解析器需覆盖 `reverseResolveAll`。完整 API 与行为边界见[使用说明](docs/使用说明.md#使用指南)、[翻译规则](#翻译规则)。
+反向翻译（译文 → 码值）时，把 `@TransBind` 标在被写入的码值字段上并设置 `reverse = true`，同时解析器需覆盖 `reverseResolveAll`。完整 API 与行为边界见[使用说明](docs/使用说明.md#使用指南)、[翻译规则](#翻译规则)。
 
 ## 翻译规则
 
@@ -148,7 +170,7 @@ plant-zen:
 
 ### 声明翻译关系
 
-类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `forward`（默认 `true`）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，不下沉到标注字段声明类的子类；子类同名字段遮蔽父类同名字段时以子类为准。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 必须为具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量均抛声明非法），聚键读 `get()`、回填经 `set()` 原地更新，K/V 兼容性按 T 判定。
+类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，不下沉到标注字段声明类的子类；子类同名字段遮蔽父类同名字段时以子类为准。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 必须为具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量均抛声明非法），聚键读 `get()`、回填经 `set()` 原地更新，K/V 兼容性按 T 判定。
 
 - **抛异常**：
   - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入；origin / target 为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）。
@@ -157,14 +179,14 @@ plant-zen:
 
 ### 正向翻译（码值 → 译文）
 
-`forward = true`：读取 `from` 字段的码值，任务内对每个解析器调用一次 `resolveAll` 预取，再查正向表写入标注字段。执行方向由声明决定，调用方不可在运行时切换。
+`reverse = false`（默认）：读取 `from` 字段的码值，任务内对每个解析器调用一次 `resolveAll` 预取，再查正向表写入标注字段。执行方向由声明决定，调用方不可在运行时切换。
 
 - **抛异常**：`resolveAll` 内部抛出的异常归实现方；回填写值失败。
 - **不处理**：`from` 为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
 
 ### 反向翻译（译文 → 码值）
 
-`forward = false`：`@TransBind` 标在被写入的码值字段上，读取标注字段的译文，任务内调用一次 `reverseResolveAll` 预取，再查反向表写入 `from` 字段。
+`reverse = true`：`@TransBind` 标在被写入的码值字段上，读取标注字段的译文，任务内调用一次 `reverseResolveAll` 预取，再查反向表写入 `from` 字段。
 
 - **抛异常**：解析器未覆盖 `reverseResolveAll` 时抛 `UnsupportedOperationException`；`from` 字段不可写、类型与解析器 K/V 不兼容（校验同正向构建期）；`reverseResolveAll` 内部异常归实现方；回填写值失败。
 - **不处理**：标注字段为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
@@ -177,14 +199,19 @@ plant-zen:
 
 ### 对象图深度遍历
 
-`applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`、`Optional` 并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或包前缀；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。
+`applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或包前缀；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。`Map` 只解包 `value`，其 `key` 一律不参与翻译——key 是 Map 的身份标识，翻译会改写其字段、破坏 `equals/hashCode` 稳定性导致条目无法定位，与 key 是否实现 `Translatable` 无关。单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。
 
 - **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、包前缀为 `null` / 空、yml 类型名无法加载。
-- **不处理**：未登记的非 `Translatable` 包装层不穿透，其内部的 `Translatable` 不会被发现；`@NutTrans` 标在类或字段上不生效。
+- **不处理**：未登记的非 `Translatable` 包装层不穿透，其内部的 `Translatable` 不会被发现；`@NutTrans` 标在类或字段上不生效；`Map` 的 key。
 
 ### 跳过不翻译
 
-数据层面的缺失或零动作不是配置错误，按契约静默处理；各功能的不处理情形见上，其余入口级零动作见[使用说明：零动作](docs/使用说明.md#零动作不抛异常)。
+两类情形静默处理、不抛异常,但性质不同:
+
+- **类型无任何 `@TransBind` 声明**:根本没有翻译动作可执行,执行器返回空,连分组都不进——这不是「跳过」,是自然结果。
+- **有声明但数据缺失**:origin 为 `null`、`MutableValue<T>` 容器或其 `get()` 为 `null`、解析结果未命中该键——不调用解析器 / 不写字段、保留原值。这是数据层面的缺失,不是配置错误。
+
+各功能的不处理情形见上,其余入口级零动作见[使用说明：零动作](docs/使用说明.md#零动作不抛异常)。
 
 ## License
 

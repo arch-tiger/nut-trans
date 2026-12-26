@@ -31,7 +31,7 @@ public final class TransKit {
      *
      * @param root 遍历起点，可为包装对象，null 时零动作
      * @throws IllegalStateException         实例字段不可读或声明非法
-     * @throws UnsupportedOperationException 反向（forward = false）下 resolver 未实现反向解析
+     * @throws UnsupportedOperationException 反向（reverse = true）下 resolver 未实现反向解析
      */
     public static void applyDeep(Object root) {
         if (root == null) {
@@ -46,7 +46,7 @@ public final class TransKit {
      *
      * @param instance 待翻译对象，null 时零动作
      * @throws IllegalStateException         字段不可读、不可写或声明非法
-     * @throws UnsupportedOperationException 反向（forward = false）下 resolver 未实现反向解析
+     * @throws UnsupportedOperationException 反向（reverse = true）下 resolver 未实现反向解析
      */
     public static void apply(Translatable instance) {
         if (instance == null) {
@@ -61,7 +61,7 @@ public final class TransKit {
      *
      * @param instances 待翻译对象列表，null 时零动作
      * @throws IllegalStateException         字段不可读、不可写或声明非法
-     * @throws UnsupportedOperationException 反向（forward = false）下 resolver 未实现反向解析
+     * @throws UnsupportedOperationException 反向（reverse = true）下 resolver 未实现反向解析
      */
     public static void applyAll(Collection<? extends Translatable> instances) {
         if (instances == null || instances.isEmpty()) {

@@ -82,12 +82,12 @@ public final class ActionCompiler {
     }
 
     /**
-     * 方向绑定：按 forward 解析读/写字段名与角色名，供后续索引校验与异常消息使用。
+     * 方向绑定：按 reverse 解析读/写字段名与角色名，供后续索引校验与异常消息使用。
      */
     private record DirectionBinding(boolean reverse, String readName, String writeName,
                                     String readRole, String writeRole) {
         static DirectionBinding of(TransDeclaration meta) {
-            boolean reverse = !meta.forward();
+            boolean reverse = meta.reverse();
             String readName = reverse ? meta.targetName() : meta.originName();
             String writeName = reverse ? meta.originName() : meta.targetName();
             String readRole = reverse ? "Target" : "Origin";

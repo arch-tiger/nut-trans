@@ -32,7 +32,7 @@ class MutableValueTest {
 
     public static class ReverseContainer implements Translatable {
         public final MutableValue<Integer> code = new MutableValue<>();
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, forward = false)
+        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = "已支付";
     }
 

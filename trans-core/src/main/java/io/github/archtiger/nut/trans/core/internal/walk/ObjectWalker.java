@@ -14,8 +14,9 @@ import java.util.*;
  * 节点元数据（分发类别、是否可翻译、字段穿透计划）由 {@link NodeClassifier} 预先构建并按类缓存；
  * 本类只负责对象发现这一件事。
  * <p>
- * 容器（数组、Iterable、Map 值、Optional）逐层解包；容器自身若实现 {@link Translatable} 时先收集自身再解包，
- * 其内部字段不参与下钻。每次遍历中同一对象与同一容器只处理一次；递归深度超过 {@link #MAX_DEPTH} 时快速失败。
+ * 容器（数组、Iterable、Map 值）逐层解包；容器自身若实现 {@link Translatable} 时先收集自身再解包，
+ * 其内部字段不参与下钻。单值包装（Optional / AtomicReference 等）不属于容器，不参与解包。
+ * 每次遍历中同一对象与同一容器只处理一次；递归深度超过 {@link #MAX_DEPTH} 时快速失败。
  * 容器与标量的分发类别常量直接引用 {@link NodeClassifier}。
  *
  * @author : LiXin
@@ -92,7 +93,8 @@ public final class ObjectWalker {
                         return;
                     }
                     collectContainer(value);
-                    // 只遍历值，跳过 key：key 一般是 String/Enum 等不可翻译的标识
+                    // 只遍历 value，key 一律不参与翻译：Map key 是身份标识，翻译会改写其字段、
+                    // 破坏 equals/hashCode 稳定性导致 Map 无法定位自身条目，与 key 是否实现 Translatable 无关
                     for (Object element : ((Map<?, ?>) value).values()) {
                         visit(element, depth + 1);
                     }
@@ -107,8 +109,6 @@ public final class ObjectWalker {
                         visit(element, depth + 1);
                     }
                 }
-                case NodeClassifier.OPTIONAL -> ((Optional<?>) value).ifPresent(
-                        element -> visit(element, depth + 1));
                 case NodeClassifier.OBJECT -> walk(value, node, depth);
                 default -> {
                     // SCALAR：JDK 值与不可承载数组，不进入去重与字段下钻
@@ -151,7 +151,7 @@ public final class ObjectWalker {
         }
 
         /**
-         * 容器自身实现 Translatable 时收集自身；数组与 Optional 不可能，仅有 Map / Iterable 走到这里。
+         * 容器自身实现 Translatable 时收集自身；数组不可能，仅有 Map / Iterable 走到这里。
          */
         private void collectContainer(Object container) {
             if (container instanceof Translatable translatable) {
