@@ -14,36 +14,36 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 翻译声明：单条字段级翻译关系，绑定码值字段名、目标字段名、解析器类型与执行方向。
+ * 翻译声明：单条字段级翻译关系，绑定读取字段名、写入字段名、解析器类型与执行方向。
  * <p>
  * record 自身不可变。由 {@link TransDeclarationRegistry} 从注解构建，执行端只消费这个 record。
  * resolver 与 {@link TransBind#resolver()} 同为 {@link Class}，执行期按类取唯一实例，
  * 避免同一解析器声明出多个实例。
  * <p>
- * originName / targetName 是**字段角色**，不绑定声明位置：
- * reverse 为 false（默认）时从 originName 读码值、向 targetName 写译文；
- * reverse 为 true 时从 targetName 读译文、向 originName 写码值。
+ * originName 是读取字段（{@link TransBind#from()} 指向，恒为读），
+ * targetName 是写入字段（{@link TransBind} 标注的字段本身，恒为写）。
+ * reverse 只切换解析器方向与 K/V 角色：正向读字段匹配 K、写字段匹配 V；反向读字段匹配 V、写字段匹配 K。
  */
 public record TransDeclaration(
-        // 码值字段名，正向读 / 反向写。
+        // 读取字段名（from 指向）。
         String originName,
-        // 译文字段名，正向写 / 反向读。
+        // 写入字段名（@TransBind 标注的字段本身）。
         String targetName,
         // 解析器类型，与 TransBind#resolver 一致；执行期按类取实例。
         Class<? extends TransSource> resolver,
         // 是否反向翻译：false 正向、true 反向。
         boolean reverse,
-        // 码值字段（origin）的有效值类型（MutableValue<T> 取 T），构建期用于校验是否兼容解析器 K。
+        // 读取字段（origin）的有效值类型（MutableValue<T> 取 T），构建期用于校验解析器入参类型。
         Class<?> originType,
-        // 译文字段（target）的有效值类型（MutableValue<T> 取 T），构建期用于校验是否兼容解析器 V。
+        // 写入字段（target）的有效值类型（MutableValue<T> 取 T），构建期用于校验解析器返回值类型。
         Class<?> targetType,
-        // 码值字段的声明 Field：from 沿继承链向上命中的第一个，供执行期按精确 Field 取索引。
+        // 读取字段的声明 Field：from 沿继承链向上命中的第一个，供执行期按精确 Field 取索引。
         Field originField,
-        // 译文字段的声明 Field：@TransBind 标注的字段本身，供执行期按精确 Field 取索引。
+        // 写入字段的声明 Field：@TransBind 标注的字段本身，供执行期按精确 Field 取索引。
         Field targetField,
-        // 码值字段是否为 MutableValue 容器。
+        // 读取字段是否为 MutableValue 容器。
         boolean originValueContainer,
-        // 译文字段是否为 MutableValue 容器。
+        // 写入字段是否为 MutableValue 容器。
         boolean targetValueContainer
 ) {
 
@@ -53,7 +53,7 @@ public record TransDeclaration(
 
     /**
      * 由 {@link TransBind} 注解构建：Field 参数是"被写入的一方"（target），
-     * {@link TransBind#from()} 沿继承链向上查找 origin 字段，找不到即声明非法。
+     * {@link TransBind#from()} 沿继承链向上查找 origin 字段（读取的一方），找不到即声明非法。
      * resolver 类型直接取注解的 {@link TransBind#resolver()}。
      * <p>
      * {@code bizType} 为业务实现类，用于沿继承链把 {@code MutableValue<T>} 的类型变量映射成运行时实参。

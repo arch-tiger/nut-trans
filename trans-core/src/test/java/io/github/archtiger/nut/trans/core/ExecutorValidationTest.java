@@ -38,10 +38,10 @@ class ExecutorValidationTest {
         public String text = "t";
     }
 
-    public static class RevFinalOrigin implements Translatable {
-        public final Integer code = 1;
-        @TransBind(from = "code", resolver = TestResolvers.Empty.class, reverse = true)
+    public static class RevFinalTarget implements Translatable {
         public String text = "已支付";
+        @TransBind(from = "text", resolver = TestResolvers.Empty.class, reverse = true)
+        public final Integer code = 1;
     }
 
     public static class FinalTarget implements Translatable {
@@ -66,15 +66,6 @@ class ExecutorValidationTest {
         public Integer code = 1;
         @TransBind(from = "   ", resolver = TestResolvers.Empty.class)
         public String text;
-    }
-
-    // 正向与反向声明共享同一写字段
-    public static class DuplicateWrite implements Translatable {
-        public Integer code = 1;
-        @TransBind(from = "code", resolver = TestResolvers.Empty.class)
-        public String text;
-        @TransBind(from = "text", resolver = TestResolvers.StringKey.class, reverse = true)
-        public String other;
     }
 
     // @TransBind 标在 static 字段
@@ -105,17 +96,17 @@ class ExecutorValidationTest {
         public String text;
     }
 
-    // 反向写基本类型码值字段：译文 text → int 码值 code，回填时把装箱 Integer 拆箱写入基本类型 origin
+    // 反向写基本类型码值字段：from 指向译文 text，写入 int 码值 code，回填时把装箱 Integer 拆箱写入基本类型 target
     public static class PrimitiveReverseOrigin implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.Forward.class, reverse = true)
         public int code;
-        @TransBind(from = "code", resolver = TestResolvers.Forward.class, reverse = true)
         public String text = "已支付";
     }
 
-    // 反向写 boolean 基本类型码值字段：译文 text → boolean active，回填时把装箱 Boolean 拆箱
+    // 反向写 boolean 基本类型码值字段：from 指向译文 text，写入 boolean active，回填时把装箱 Boolean 拆箱
     public static class BooleanReverseOrigin implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.BoolReverse.class, reverse = true)
         public boolean active;
-        @TransBind(from = "active", resolver = TestResolvers.BoolReverse.class, reverse = true)
         public String text = "yes";
     }
 
@@ -135,12 +126,12 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("Origin and target must differ"), e.getMessage());
     }
 
-    // TC-EXEC-004: 反向的码值字段为 final
+    // TC-EXEC-004: 反向的写入字段（注解标注）为 final
     @Test
-    void reverseWithFinalOrigin_rejected() {
+    void reverseWithFinalTarget_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> TransKit.apply(new RevFinalOrigin()));
-        assertTrue(e.getMessage().contains("Origin field code not writable"), e.getMessage());
+                () -> TransKit.apply(new RevFinalTarget()));
+        assertTrue(e.getMessage().contains("Target field code not writable"), e.getMessage());
     }
 
     // TC-EXEC-005: 目标字段为 final
@@ -192,14 +183,6 @@ class ExecutorValidationTest {
                 e.getMessage());
     }
 
-    // TC-EXEC-061: 同一写字段被两条声明共享
-    @Test
-    void duplicateWriteTarget_rejected() {
-        final IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> TransKit.apply(new DuplicateWrite()));
-        assertTrue(e.getMessage().contains("written by more than one declaration"), e.getMessage());
-    }
-
     // TC-EXEC-062: origin 字段类型不兼容解析器 K
     @Test
     void incompatibleOriginType_rejected() {
@@ -240,10 +223,10 @@ class ExecutorValidationTest {
         public String text;
     }
 
-    // 严格匹配：反向 origin 为 Object 同样不放行
-    public static class ReverseObjectOrigin implements Translatable {
+    // 严格匹配：反向 target（写入字段）为 Object 同样不放行
+    public static class ReverseObjectTarget implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.Forward.class, reverse = true)
         public Object code;
-        @TransBind(from = "code", resolver = TestResolvers.Forward.class, reverse = true)
         public String text = "已支付";
     }
 
@@ -297,11 +280,11 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("does not match resolver key type java.lang.Integer"), e.getMessage());
     }
 
-    // TC-EXEC-079: 反向 origin 为 Object 同样拒绝
+    // TC-EXEC-079: 反向 target 为 Object 同样拒绝
     @Test
-    void reverseObjectOrigin_rejected() {
+    void reverseObjectTarget_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> TransKit.apply(new ReverseObjectOrigin()));
+                () -> TransKit.apply(new ReverseObjectTarget()));
         assertTrue(e.getMessage().contains("does not match resolver key type java.lang.Integer"), e.getMessage());
     }
 

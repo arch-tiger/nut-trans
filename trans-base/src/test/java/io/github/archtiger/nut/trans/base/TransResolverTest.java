@@ -139,6 +139,39 @@ class TransResolverTest {
         assertTrue(ex.getMessage().contains("must be a Dict enum or a TransResolver implementation"));
     }
 
+    // ========== TC-DICT-041: register 传接口 key 拒绝 ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void register_interfaceKey_rejected() {
+        final IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> TransResolver.register((Class) TransResolver.class, () -> new MapResolver<>()));
+        assertTrue(ex.getMessage().contains("must be a Dict enum or a TransResolver implementation"));
+    }
+
+    // ========== TC-DICT-042: register 传抽象类 key 拒绝 ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void register_abstractClassKey_rejected() {
+        final IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> TransResolver.register((Class) AbstractResolver.class, () -> new LongStringResolver()));
+        assertTrue(ex.getMessage().contains("must be a Dict enum or a TransResolver implementation"));
+    }
+
+    // ========== TC-DICT-043: get 传接口或抽象类 key 拒绝 ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void get_nonConcreteResolverKey_rejected() {
+        final IllegalStateException interfaceEx = assertThrows(IllegalStateException.class,
+                () -> TransResolver.get((Class) TypedResolver.class));
+        assertTrue(interfaceEx.getMessage().contains("Invalid resolver key"));
+        final IllegalStateException abstractEx = assertThrows(IllegalStateException.class,
+                () -> TransResolver.get((Class) AbstractResolver.class));
+        assertTrue(abstractEx.getMessage().contains("Invalid resolver key"));
+    }
+
     // ========== TC-DICT-039: register 传合法字典声明类 + 外部 factory 直接报错 ==========
 
     @Test

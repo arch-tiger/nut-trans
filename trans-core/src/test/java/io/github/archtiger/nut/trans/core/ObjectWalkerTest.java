@@ -410,4 +410,22 @@ class ObjectWalkerTest {
                 () -> TransTraversal.registerPackage(null));
         assertTrue(e.getMessage().contains("package prefix must not be null or empty"), e.getMessage());
     }
+
+    // TC-EXEC-095: TransTraversal.register(JDK 类型) 抛 IAE
+    @Test
+    void registerJdkType_throwsIae() {
+        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.register(Optional.class));
+        assertTrue(e.getMessage().contains("JDK type java.util.Optional cannot be registered as descendable"),
+                e.getMessage());
+    }
+
+    // TC-EXEC-096: TransTraversal.registerPackage(JDK 包前缀) 抛 IAE
+    @Test
+    void registerJdkPackagePrefix_throwsIae() {
+        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage("java.util"));
+        assertTrue(e.getMessage().contains("JDK package prefix java.util cannot be registered as descendable"),
+                e.getMessage());
+    }
 }

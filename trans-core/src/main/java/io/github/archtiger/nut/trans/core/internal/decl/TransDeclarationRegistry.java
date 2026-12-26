@@ -77,19 +77,20 @@ public final class TransDeclarationRegistry {
     }
 
     /**
-     * 严格类型匹配：按 reverse 确定读写角色，读字段流入解析器入参（正向 K / 反向 V），
-     * 解析器返回值写回目标字段（正向 V / 反向 K）。两侧有效类型必须严格相等，
-     * 仅基本类型与对应包装类互认；双方同为 Object 时放行，其余 Object 与具体类型组合一律拒绝。
+     * 严格类型匹配：读字段恒为 origin（from 指向），写字段恒为 target（注解标注）。
+     * 读字段流入解析器入参（正向 K / 反向 V），解析器返回值写回目标字段（正向 V / 反向 K）。
+     * 两侧有效类型必须严格相等，仅基本类型与对应包装类互认；双方同为 Object 时放行，
+     * 其余 Object 与具体类型组合一律拒绝。
      */
     private static void validateTypes(TransDeclaration meta) {
         final TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
         final Class<?> keyType = wrap(resolver.keyType());
         final Class<?> valueType = wrap(resolver.valueType());
         if (meta.reverse()) {
-            requireMatch("Target", meta.targetName(), meta.targetType(), "value", resolver.valueType(),
-                    meta.resolver(), meta.originName(), valueType);
-            requireMatch("Origin", meta.originName(), meta.originType(), "key", resolver.keyType(),
-                    meta.resolver(), meta.targetName(), keyType);
+            requireMatch("Origin", meta.originName(), meta.originType(), "value", resolver.valueType(),
+                    meta.resolver(), meta.targetName(), valueType);
+            requireMatch("Target", meta.targetName(), meta.targetType(), "key", resolver.keyType(),
+                    meta.resolver(), meta.originName(), keyType);
         } else {
             requireMatch("Origin", meta.originName(), meta.originType(), "key", resolver.keyType(),
                     meta.resolver(), meta.targetName(), keyType);

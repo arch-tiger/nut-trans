@@ -9,17 +9,18 @@ import java.lang.annotation.Target;
 /**
  * 字段级翻译绑定：翻译关系的注解式声明入口。
  * <p>
- * 注解永远标在"被写入的那一方"——正向（reverse = false，默认）时标在译文字段上（target），
- * 反向（reverse = true）时标在码值字段上（反向动作的写入目标）。
- * 注解指定的 {@link #from()} 是"读取来源"的字段名，执行端沿继承链向上查找，
- * 找不到立即报错。
+ * 注解永远标在被写入的字段上，{@link #from()} 始终指向被读取的字段。
+ * 正向（reverse = false，默认）写入译文字段、from 指向码值字段；
+ * 反向（reverse = true）写入码值字段、from 指向译文字段。
+ * from 沿标注字段声明类的继承链向上查找，找不到立即报错。
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
 public @interface TransBind {
 
     /**
-     * 读取来源字段名：正向时从该字段读码值、写入标注字段；反向时从标注字段读译文、写回该字段。
+     * 读取字段名（from）：正向取码值字段、反向取译文字段；值读出后作为解析器入参，
+     * 解析结果写入标注字段。
      * 查找沿继承链向上进行，到 Object 仍未找到即声明非法。
      */
     String from();

@@ -62,7 +62,7 @@ class TransBindScanTest {
     }
 
     // 基类有自己的码值+译文，子类遮蔽码值且有自己的译文
-    // 注解永远标在译文字段（target）上
+    // 注解恒标在被写入的字段上（正向为译文字段）
     public static class ShadowBase {
         public Integer code = 5;
         @TransBind(from = "code", resolver = AnnotatedResolver.class)

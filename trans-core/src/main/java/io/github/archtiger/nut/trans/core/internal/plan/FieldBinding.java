@@ -9,8 +9,8 @@ import java.util.Objects;
 /**
  * 字段绑定：封装 bytebean 字段读写，供聚键与回填两个场景共享。
  * <p>
- * 构建期按方向解析出读索引与写索引：读恒取输入字段（正向 origin / 反向 target）的 getter 索引；
- * 普通字段的写取输出字段（正向 target / 反向 origin）的 setter 索引，
+ * 构建期解析出读索引与写索引：读恒取 origin（from 指向）字段的 getter 索引，
+ * 写恒取 target（@TransBind 标注）字段的 setter 索引；
  * {@link MutableValue} 字段的写取容器字段的 getter 索引后经 {@code set} 原地更新。
  * 写字段名仅用于回填失败时的异常消息；写字段声明类型用于把装箱值拆箱为基本类型再写入。
  * accessors 由类型级执行器持有，多个声明共享同一份。

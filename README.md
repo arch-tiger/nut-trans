@@ -102,10 +102,10 @@ public record Order(
 
 字典枚举还可直接按 key / value 反查枚举常量（命中返回常量，未命中返回 `null`）：`Dict.getByKey(OrderStatusDict.class, 2)`、`Dict.getByValue(OrderStatusDict.class, "已支付")`。
 
-**2.1 Excel 导出（正向）与导入（反向）**：导出与导入用**两个独立 DTO**，不在同一 DTO 上切换方向——反向翻译会改写码值字段，与正常正向功能互相干扰。导出 DTO 是码值 → 译文（`reverse` 默认 `false`），导入 DTO 是译文 → 码值（`reverse = true`，注解标在码值字段上）。
+**2.1 Excel 导出（正向）与导入（反向）**：导出与导入用**两个独立 DTO**，不在同一 DTO 上切换方向——反向翻译会改写码值字段，与正常正向功能互相干扰。`@TransBind` 恒标在被写入的字段上、`from` 恒指向被读取的字段：导出 DTO 写入译文字段、`from` 指向码值字段（`reverse` 默认 `false`）；导入 DTO 写入码值字段、`from` 指向译文字段（`reverse = true`）。
 
 ```java
-// 导出 DTO：码值 status 是 from，译文 statusText 是被写入方（record 字段隐式 final，必须用 MutableValue）
+// 导出 DTO：写入译文字段 statusText，from 指向码值字段 status（record 字段隐式 final，必须用 MutableValue）
 public record OrderExportDto(
         Integer status,
         @TransBind(from = "status", resolver = OrderStatusDict.class)
@@ -113,7 +113,7 @@ public record OrderExportDto(
 ) implements Translatable {
 }
 
-// 导入 DTO：译文 statusText 是 from，码值 status 是被写入方（reverse=true 反向，record 字段隐式 final，必须用 MutableValue）
+// 导入 DTO：注解标在写入的码值字段 status 上，from 指向译文字段 statusText（reverse=true，record 字段隐式 final，必须用 MutableValue）
 public record OrderImportDto(
         @TransBind(from = "statusText", resolver = OrderStatusDict.class, reverse = true)
         MutableValue<Integer> status,
@@ -160,51 +160,51 @@ plant-zen:
           - com.example.dto
 ```
 
-反向翻译（译文 → 码值）时，把 `@TransBind` 标在被写入的码值字段上并设置 `reverse = true`，同时解析器需覆盖 `reverseResolveAll`。完整 API 与行为边界见[使用说明](docs/使用说明.md#使用指南)、[翻译规则](#翻译规则)。
+反向翻译（译文 → 码值）时，把 `@TransBind` 标在被写入的码值字段上、`from` 指向译文字段，并设置 `reverse = true`，同时解析器需覆盖 `reverseResolveAll`。完整 API 与行为边界见[使用说明](docs/使用说明.md#使用指南)、[翻译规则](#翻译规则)。
 
 ## 翻译规则
 
 **总原则：配置错误由框架负责，立即抛异常；数据缺失由应用方负责，框架静默跳过不干预。**
 
 - **配置错误（抛异常）**：声明、注册、登记与执行期的非法配置立即抛 `IllegalStateException`（个别为 `NullPointerException` / `UnsupportedOperationException`），不吞异常。
-- **数据缺失（不处理）**：origin 为 null、容器为 null、解析结果未命中，均不调用解析器、不写字段，保留原值，不抛异常。
+- **数据缺失（不处理）**：读取字段（`from`）为 null、容器为 null、解析结果未命中，均不调用解析器、不写字段，保留原值，不抛异常。
 
 具体异常类型与消息见[使用说明](docs/使用说明.md#异常与边界)。
 
 ### 声明翻译关系
 
-类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，第一个命中即锁定、运行期按该声明 Field 精确取槽位读写，不下沉到子类；子类与父类同名字段时，各声明从其标注字段声明类向上命中哪个就读哪个，互不回退。译文字段（target）是 `@TransBind` 直接标注的字段本身，无父子遮蔽问题。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 不得为 raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
+类型实现 `Translatable`，在被写入的字段（target）上用 `@TransBind` 声明读取字段 `from`（origin）、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）：正向写入译文字段、从码值字段读；反向写入码值字段、从译文字段读。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，第一个命中即锁定、运行期按该声明 Field 精确取槽位读写，不下沉到子类；子类与父类同名字段时，各声明从其标注字段声明类向上命中哪个就读哪个，互不回退。写入字段（target）是 `@TransBind` 直接标注的字段本身，无父子遮蔽问题。翻译为一对一单值关系，读取字段（origin）与写入字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 不得为 raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
 
 - **抛异常**：
-  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入；origin / target 为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，解析器 `K` 是什么类型 `origin` 字段就必须是什么类型、解析器 `V` 是什么类型 `target` 字段就必须是什么类型，仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配（按 `reverse` 方向校验读/写两侧）。
-  - 执行计划构建期：标注字段无 `setter`（不可写，`MutableValue` 容器除外）；读字段与写字段为同一字段；某字段被一条声明写入又被另一条读取。
+  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一写入字段被多条声明写入；读取字段、写入字段为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，按 `reverse` 方向校验——正向读取字段（origin）匹配 `K`、写入字段（target）匹配 `V`，反向读取字段（origin）匹配 `V`、写入字段（target）匹配 `K`；仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配。
+  - 执行计划构建期：写入字段无 `setter`（不可写，`MutableValue` 容器除外）；读取字段与写入字段为同一字段；某字段被一条声明写入又被另一条读取。
 - **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind` 也不参与扫描与翻译。
 
 ### 正向翻译（码值 → 译文）
 
-`reverse = false`（默认）：读取 `from` 字段的码值，任务内对每个解析器调用一次 `resolveAll` 预取，再查正向表写入标注字段。执行方向由声明决定，调用方不可在运行时切换。
+`reverse = false`（默认）：`@TransBind` 标在译文字段上、`from` 指向码值字段；读取 `from` 字段的码值，任务内对每个解析器调用一次 `resolveAll` 预取，再查正向表写入标注字段。执行方向由声明决定，调用方不可在运行时切换。
 
 - **抛异常**：`resolveAll` 内部抛出的异常归实现方；回填写值失败。
-- **不处理**：`from` 为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
+- **不处理**：读取字段（`from`）为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
 
 ### 反向翻译（译文 → 码值）
 
-`reverse = true`：`@TransBind` 标在被写入的码值字段上，读取标注字段的译文，任务内调用一次 `reverseResolveAll` 预取，再查反向表写入 `from` 字段。
+`reverse = true`：`@TransBind` 标在被写入的码值字段上、`from` 指向译文字段；读取 `from` 指向的译文，任务内调用一次 `reverseResolveAll` 预取，再查反向表写入标注字段。
 
-- **抛异常**：解析器未覆盖 `reverseResolveAll` 时抛 `UnsupportedOperationException`；`from` 字段不可写、类型与解析器 K/V 不兼容（校验同正向构建期）；`reverseResolveAll` 内部异常归实现方；回填写值失败。
-- **不处理**：标注字段为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
+- **抛异常**：解析器未覆盖 `reverseResolveAll` 时抛 `UnsupportedOperationException`；标注的写入字段不可写、类型与解析器 K/V 不兼容（校验同正向构建期）；`reverseResolveAll` 内部异常归实现方；回填写值失败。
+- **不处理**：读取字段（`from`）为 `null`，或 `MutableValue<T>` 容器为 `null` / `get()` 为 `null` 时，不调用解析器、不写入；解析结果未命中该键时不写字段、保留原值。
 
 ### 解析器与字典
 
-普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 为解析器实现类，`R extends TransResolver<?, ?>`）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`（参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体 `Class` 或在解析器内部完成转换。
+普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 须为具体解析器实现类，接口与抽象类拒绝，`R extends TransResolver<?, ?>`）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`（参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体 `Class` 或在解析器内部完成转换。
 
-- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非 `TransResolver` 实现类（消息含 `must be a Dict enum or a TransResolver implementation`）、`register` 传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
+- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体 `TransResolver` 实现类（含接口、抽象类，消息含 `must be a Dict enum or a TransResolver implementation`）、`register` 传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
 
 ### 对象图深度遍历
 
 `applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或包前缀；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。`Map` 只解包 `value`，其 `key` 一律不参与翻译——key 是 Map 的身份标识，翻译会改写其字段、破坏 `equals/hashCode` 稳定性导致条目无法定位，与 key 是否实现 `Translatable` 无关。单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。
 
-- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、包前缀为 `null` / 空、yml 类型名无法加载。
+- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、包前缀为 `null` / 空、登记 JDK 命名模块的类型或覆盖 JDK 类名的包前缀、yml 类型名无法加载。
 - **不处理**：未登记的非 `Translatable` 包装层不穿透，其内部的 `Translatable` 不会被发现；`@NutTrans` 标在类或字段上不生效；`Map` 的 key。
 
 ### 跳过不翻译
@@ -212,7 +212,7 @@ plant-zen:
 两类情形静默处理、不抛异常,但性质不同:
 
 - **类型无任何 `@TransBind` 声明**:根本没有翻译动作可执行,执行器返回空,连分组都不进——这不是「跳过」,是自然结果。
-- **有声明但数据缺失**:origin 为 `null`、`MutableValue<T>` 容器或其 `get()` 为 `null`、解析结果未命中该键——不调用解析器 / 不写字段、保留原值。这是数据层面的缺失,不是配置错误。
+- **有声明但数据缺失**:读取字段（`from`）为 `null`、`MutableValue<T>` 容器或其 `get()` 为 `null`、解析结果未命中该键——不调用解析器 / 不写字段、保留原值。这是数据层面的缺失,不是配置错误。
 
 各功能的不处理情形见上,其余入口级零动作见[使用说明：零动作](docs/使用说明.md#零动作不抛异常)。
 

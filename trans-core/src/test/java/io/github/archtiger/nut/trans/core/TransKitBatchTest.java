@@ -1,5 +1,6 @@
 package io.github.archtiger.nut.trans.core;
 
+import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
@@ -63,10 +64,64 @@ class TransKitBatchTest {
         public String text;
     }
 
+    public static class NullForwardResolver implements TransResolver<Integer, String> {
+        @Override
+        public Map<Integer, String> resolveAll(Collection<Integer> codes) {
+            return null;
+        }
+    }
+
+    public static class NullForwardBean implements Translatable {
+        public Integer code = 1;
+        @TransBind(from = "code", resolver = NullForwardResolver.class)
+        public String text = "原值";
+    }
+
+    public static class NullReverseResolver implements TransResolver<Integer, String> {
+        @Override
+        public Map<Integer, String> resolveAll(Collection<Integer> codes) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Integer> reverseResolveAll(Collection<String> values) {
+            return null;
+        }
+    }
+
+    public static class NullReverseBean implements Translatable {
+        @TransBind(from = "text", resolver = NullReverseResolver.class, reverse = true)
+        public Integer code = 9;
+        public String text = "已支付";
+    }
+
+    public static class EmptyForwardResolver implements TransResolver<Integer, String> {
+        @Override
+        public Map<Integer, String> resolveAll(Collection<Integer> codes) {
+            return Map.of();
+        }
+    }
+
+    public static class EmptyForwardBean implements Translatable {
+        public Integer code = 1;
+        @TransBind(from = "code", resolver = EmptyForwardResolver.class)
+        public String text = "原值";
+    }
+
+    public record ImportDto(
+            @TransBind(from = "statusText", resolver = TestResolvers.Forward.class, reverse = true)
+            MutableValue<Integer> code,
+            String statusText
+    ) implements Translatable {
+    }
+
     @BeforeAll
     static void register() {
         TestResolvers.ensureRegistered();
         TransResolver.register(RawResolver.class, RawResolver::new);
+        TransResolver.register(NullForwardResolver.class, NullForwardResolver::new);
+        TransResolver.register(NullReverseResolver.class, NullReverseResolver::new);
+        TransResolver.register(EmptyForwardResolver.class, EmptyForwardResolver::new);
     }
 
     private static BatchBean bean(int code) {
@@ -178,5 +233,39 @@ class TransKitBatchTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new RawResolverBean()));
         assertTrue(e.getMessage().contains("does not match resolver key type java.lang.Object"), e.getMessage());
+    }
+
+    // TC-EXEC-091: resolveAll 返回 null 即抛 NPE，零写入
+    @Test
+    void nullResolveAll_throwsBeforeBackfill() {
+        final NullForwardBean bean = new NullForwardBean();
+        final NullPointerException e = assertThrows(NullPointerException.class, () -> TransKit.apply(bean));
+        assertTrue(e.getMessage().contains("resolveAll must not return null"), e.getMessage());
+        assertEquals("原值", bean.text);
+    }
+
+    // TC-EXEC-092: reverseResolveAll 返回 null 即抛 NPE，零写入
+    @Test
+    void nullReverseResolveAll_throwsBeforeBackfill() {
+        final NullReverseBean bean = new NullReverseBean();
+        final NullPointerException e = assertThrows(NullPointerException.class, () -> TransKit.apply(bean));
+        assertTrue(e.getMessage().contains("reverseResolveAll must not return null"), e.getMessage());
+        assertEquals(9, bean.code);
+    }
+
+    // TC-EXEC-093: resolveAll 返回空 Map 与 null 区分，静默跳过并保留原值
+    @Test
+    void emptyResolveAll_skipsWithoutException() {
+        final EmptyForwardBean bean = new EmptyForwardBean();
+        TransKit.apply(bean);
+        assertEquals("原值", bean.text);
+    }
+
+    // TC-EXEC-094: 反向注解标在写入的码值字段，from 指向读取的译文字段
+    @Test
+    void reverseAnnotatedOnWrittenField_readsFromTranslatedField() {
+        final ImportDto dto = new ImportDto(new MutableValue<>(), "已支付");
+        TransKit.apply(dto);
+        assertEquals(1, dto.code().get());
     }
 }

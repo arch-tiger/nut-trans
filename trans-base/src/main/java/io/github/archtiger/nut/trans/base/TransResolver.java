@@ -4,6 +4,7 @@ import io.github.archtiger.nut.trans.base.internal.DictResolver;
 import io.github.archtiger.nut.trans.base.internal.TransResolverCache;
 import io.github.archtiger.nut.trans.base.internal.type.ResolverTypeCache;
 
+import java.lang.reflect.Modifier;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
@@ -26,7 +27,7 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      * 或已注册的 TransResolver 实现类，其余类型（带类体枚举常量的匿名子类、接口自身等）直接报错。
      *
      * @throws NullPointerException  key 为 null
-     * @throws IllegalStateException key 既非合法字典声明类，也非已注册的 TransResolver 实现类
+     * @throws IllegalStateException key 既非合法字典声明类，也非具体 TransResolver 实现类（接口、抽象类同样拒绝）
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static <R extends TransResolver<?, ?>> R get(Class<? extends TransSource> key) {
@@ -35,7 +36,7 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
             final TransResolver<?, ?> cached = TransResolverCache.get(key);
             return cached != null ? (R) cached : (R) DictResolver.of((Class) key);
         }
-        if (TransResolver.class.isAssignableFrom(key)) {
+        if (isConcreteResolver(key)) {
             final TransResolver<?, ?> cached = TransResolverCache.get(key);
             if (cached != null) {
                 return (R) cached;
@@ -55,7 +56,7 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      * 不会被自定义解析器抢占槽位后强转崩溃。字典枚举请用 {@link #get(Class)} 懒建。
      *
      * @throws NullPointerException  key、factory 为 null
-     * @throws IllegalStateException key 是合法字典类型（应由 {@link #get(Class)} 懒建），或既非字典类型也非 TransResolver 实现
+     * @throws IllegalStateException key 是合法字典类型（应由 {@link #get(Class)} 懒建），或非具体 TransResolver 实现类（非实现类、接口、抽象类）
      */
     @SuppressWarnings("unchecked")
     static <R extends TransResolver<?, ?>> R register(Class<? extends TransSource> key, Supplier<R> factory) {
@@ -65,11 +66,20 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
             throw new IllegalStateException("Dict enum " + key.getName()
                     + " is bound internally by DictResolver; use TransResolver.get to resolve it");
         }
-        if (TransResolver.class.isAssignableFrom(key)) {
+        if (isConcreteResolver(key)) {
             return (R) TransResolverCache.register(key, factory);
         }
         throw new IllegalStateException(
                 "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
+    }
+
+    /**
+     * 解析器登记 key 必须是具体的实现类：接口与抽象类不能作为实例槽位。
+     */
+    private static boolean isConcreteResolver(Class<?> key) {
+        return TransResolver.class.isAssignableFrom(key)
+                && !key.isInterface()
+                && !Modifier.isAbstract(key.getModifiers());
     }
 
     /**

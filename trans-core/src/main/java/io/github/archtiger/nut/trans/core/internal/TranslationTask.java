@@ -167,7 +167,7 @@ public final class TranslationTask {
 
     /**
      * 单个解析器的一次批量解析：正向「码值 → 译文」，反向「译文 → 码值」；
-     * 解析结果为 null 或空表时返回 null，回填阶段跳过该方向。
+     * 返回 null 违反解析器契约，直接抛 NPE；空表返回 null，回填阶段跳过该方向。
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static Map<Object, Object> resolveKeys(TransResolver<?, ?> resolver,
@@ -176,6 +176,8 @@ public final class TranslationTask {
         Map resolved = forwardDirection
                 ? ((TransResolver) resolver).resolveAll(keys)
                 : ((TransResolver) resolver).reverseResolveAll(keys);
-        return resolved == null || resolved.isEmpty() ? null : resolved;
+        Objects.requireNonNull(resolved,
+                (forwardDirection ? "resolveAll" : "reverseResolveAll") + " must not return null");
+        return resolved.isEmpty() ? null : resolved;
     }
 }

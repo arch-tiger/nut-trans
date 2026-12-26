@@ -38,20 +38,20 @@ class ActionTest {
     }
 
     public static class RevHit implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.Reverse.class, reverse = true)
         public Integer code;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = "已支付";
     }
 
     public static class RevMiss implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.Reverse.class, reverse = true)
         public Integer code = 5;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = "未知";
     }
 
-    public static class RevNullTarget implements Translatable {
+    public static class RevNullOrigin implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.Reverse.class, reverse = true)
         public Integer code = 5;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = null;
     }
 
@@ -61,28 +61,29 @@ class ActionTest {
         public Long number;
     }
 
-    // 反向的 target 只需可读，final 字段不应被要求可写
-    public static class RevFinalTarget implements Translatable {
-        public Integer code = 5;
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
+    // 反向的读取字段（from）只需可读，final 字段不应被要求可写
+    public static class RevFinalOrigin implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.Reverse.class, reverse = true)
+        public Integer code;
         public final String text = "已支付";
     }
 
-    // 子类 final 字段遮蔽父类同名字段，反向读子类槽、写另一个码值字段
+    // 子类 final 字段遮蔽父类同名字段，反向读子类槽、写码值字段
     public static class ShadowParent implements Translatable {
         public Integer code;
         public String text = "父类值";
     }
 
     public static class ShadowChild extends ShadowParent {
-        @TransBind(from = "code", resolver = TestResolvers.ShadowReverse.class, reverse = true)
+        @TransBind(from = "text", resolver = TestResolvers.ShadowReverse.class, reverse = true)
+        public Integer code;
         public final String text = "子类值";
     }
 
     // 反向声明使用未覆盖 reverseResolveAll 的解析器
     public static class RevUnsupported implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.StringKey.class, reverse = true)
         public String code = "甲";
-        @TransBind(from = "code", resolver = TestResolvers.StringKey.class, reverse = true)
         public String text = "甲";
     }
 
@@ -135,17 +136,17 @@ class ActionTest {
         assertEquals(5, bean.code);
     }
 
-    // TC-EXEC-013: 反向目标字段为 null
+    // TC-EXEC-013: 反向读取字段为 null
     @Test
-    void reverseNullTarget_skipsResolverAndCode() {
+    void reverseNullOrigin_skipsResolverAndCode() {
         final TestResolvers.Counting resolver = TestResolvers.of(TestResolvers.REVERSE);
         final int before = resolver.reverseCalls.get();
 
-        final RevNullTarget bean = new RevNullTarget();
+        final RevNullOrigin bean = new RevNullOrigin();
         TransKit.apply(bean);
 
         assertEquals(5, bean.code);
-        assertEquals(before, resolver.reverseCalls.get(), "目标字段为 null 时不应调用 resolver");
+        assertEquals(before, resolver.reverseCalls.get(), "读取字段为 null 时不应调用 resolver");
     }
 
     // TC-EXEC-014: 写入类型不匹配
@@ -156,10 +157,10 @@ class ActionTest {
         assertTrue(e.getMessage().contains("number"), e.getMessage());
     }
 
-    // TC-EXEC-043: 反向的 target 为 final 仍可读
+    // TC-EXEC-043: 反向的读取字段（from）为 final 仍可读
     @Test
-    void reverseFinalTarget_readsViaGetter() {
-        final RevFinalTarget bean = new RevFinalTarget();
+    void reverseFinalOrigin_readsViaGetter() {
+        final RevFinalOrigin bean = new RevFinalOrigin();
         TransKit.apply(bean);
 
         assertEquals(1, bean.code);
@@ -167,12 +168,12 @@ class ActionTest {
 
     // TC-EXEC-044: 父子同名字段遮蔽，反向读子类 final 槽、写码值字段
     @Test
-    void reverseShadowedTarget_readsSubclassSlot() {
+    void reverseShadowedOrigin_readsSubclassSlot() {
         final ShadowChild bean = new ShadowChild();
         TransKit.apply(bean);
 
         assertEquals(42, bean.code, "应读子类 final 字段的值，而非父类同名字段");
-        assertEquals("父类值", ((ShadowParent) bean).text, "父类字段不被读取也不被写入");
+        assertEquals("父类值", ((ShadowParent) bean).text, "父类字段不被读取");
     }
 
     // TC-EXEC-063: 反向翻译时解析器未覆盖 reverseResolveAll

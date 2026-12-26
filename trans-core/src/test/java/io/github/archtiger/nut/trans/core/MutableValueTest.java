@@ -31,8 +31,8 @@ class MutableValueTest {
     }
 
     public static class ReverseContainer implements Translatable {
+        @TransBind(from = "text", resolver = TestResolvers.Reverse.class, reverse = true)
         public final MutableValue<Integer> code = new MutableValue<>();
-        @TransBind(from = "code", resolver = TestResolvers.Reverse.class, reverse = true)
         public String text = "已支付";
     }
 
@@ -88,7 +88,7 @@ class MutableValueTest {
         assertSame(container, bean.text);
     }
 
-    // TC-EXEC-052: final MutableValue 码值字段反向原地回填
+    // TC-EXEC-052: final MutableValue 写入字段反向原地回填
     @Test
     void reverseContainer_backfillsCodeInPlace() {
         final ReverseContainer bean = new ReverseContainer();

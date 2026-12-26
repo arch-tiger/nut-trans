@@ -58,7 +58,8 @@ public final class ActionCompiler {
     }
 
     /**
-     * 编译单条声明：按方向解析读/写字段名 → 校验字段索引 → 取解析器实例 → 构建动作。
+     * 编译单条声明：读字段恒为 origin（from 指向）、写字段恒为 target（注解标注）→ 校验字段索引 →
+     * 取解析器实例 → 构建动作。{@code reverse} 只决定解析器方向与字段承载语义。
      * 返回的 {@link CompiledAction} 携带解析器与方向，由调用方按解析器分组。
      */
     private static CompiledAction compileOne(Class<? extends Translatable> type,
@@ -66,34 +67,26 @@ public final class ActionCompiler {
                                              TransDeclaration meta,
                                              Map<Integer, String> writes,
                                              Set<Integer> reads) {
-        // 步骤1：按方向解析读/写字段名与角色名（异常消息用）
+        // 步骤1：读恒为 origin（from 指向），写恒为 target（注解标注）
         DirectionBinding binding = DirectionBinding.of(meta);
-        boolean readContainer = binding.reverse() ? meta.targetValueContainer() : meta.originValueContainer();
-        boolean writeContainer = binding.reverse() ? meta.originValueContainer() : meta.targetValueContainer();
+        boolean readContainer = meta.originValueContainer();
+        boolean writeContainer = meta.targetValueContainer();
         // 步骤2：校验字段索引（getter/setter 可用、不同槽位、写不冲突、登记读）
         FieldIndexes indexes = validateFieldIndexes(type, accessors, binding, writeContainer, writes, reads);
         // 步骤3：按声明类解析唯一解析器实例（K/V 严格匹配已在声明扫描缓存期校验）
         TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
-        // 步骤4：构建动作；写字段声明类型按方向取（正向 target、反向 origin），供回填拆箱基本类型
-        Class<?> writeType = binding.reverse() ? meta.originType() : meta.targetType();
+        // 步骤4：构建动作；写字段声明类型恒取 target 有效类型，供回填拆箱基本类型
         Action action = Action.of(new FieldBinding(accessors, indexes.readIndex(), indexes.writeIndex(),
-                binding.writeField().getName(), writeType, readContainer, writeContainer));
+                binding.writeField().getName(), meta.targetType(), readContainer, writeContainer));
         return new CompiledAction(action, resolver, binding.reverse());
     }
 
     /**
-     * 方向绑定：按 reverse 解析读/写两个声明 Field 与角色名，供后续按精确 Field 取索引与异常消息使用。
+     * 方向绑定：读字段恒为 origin（from 指向），写字段恒为 target（注解标注），供后续按精确 Field 取索引。
      */
-    private record DirectionBinding(boolean reverse, Field readField, Field writeField,
-                                   String readRole, String writeRole) {
+    private record DirectionBinding(boolean reverse, Field readField, Field writeField) {
         static DirectionBinding of(TransDeclaration meta) {
-            boolean reverse = meta.reverse();
-            boolean readIsOrigin = !reverse;
-            Field readField = readIsOrigin ? meta.originField() : meta.targetField();
-            Field writeField = readIsOrigin ? meta.targetField() : meta.originField();
-            return new DirectionBinding(reverse, readField, writeField,
-                    readIsOrigin ? "Origin" : "Target",
-                    readIsOrigin ? "Target" : "Origin");
+            return new DirectionBinding(meta.reverse(), meta.originField(), meta.targetField());
         }
     }
 
@@ -119,7 +112,7 @@ public final class ActionCompiler {
         int readIndex = accessors.getterIndexOfField(binding.readField());
         if (readIndex < 0) {
             throw new IllegalStateException(
-                    binding.readRole() + " field " + binding.readField().getName()
+                    "Origin field " + binding.readField().getName()
                             + " not found in " + type.getName());
         }
         int writeIndex = writeContainer
@@ -127,7 +120,7 @@ public final class ActionCompiler {
                 : accessors.setterIndexOfField(binding.writeField());
         if (writeIndex < 0) {
             throw new IllegalStateException(
-                    binding.writeRole() + " field " + binding.writeField().getName()
+                    "Target field " + binding.writeField().getName()
                             + " not writable in " + type.getName());
         }
         if (readIndex == writeIndex) {
