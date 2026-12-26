@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -127,6 +128,23 @@ class TransBindScanTest {
     public static class StringChild extends ContainerBase<String> {
     }
 
+    // 抽象基类 T code 经 raw 子类实现：T 未绑定，有效值类型解不出具体 Class 即抛
+    public abstract static class UnboundBase<T> implements Translatable {
+        public T code;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    public static class RawChild extends UnboundBase {
+    }
+
+    // 非 MutableValue 的参数化字段不拆泛型实参：origin 类型即 AtomicReference，与 K=Integer 不兼容
+    public static class ParameterizedOrigin implements Translatable {
+        public AtomicReference<Integer> code = new AtomicReference<>(1);
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
     // TC-EXEC-039: 父类注解字段生效
     @Test
     void scan_parentField_applies() {
@@ -209,5 +227,24 @@ class TransBindScanTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new StringChild()));
         assertTrue(e.getMessage().contains("does not match resolver key type"), e.getMessage());
+    }
+
+    // TC-EXEC-085: 非 MutableValue 的参数化字段不拆实参，origin 类型即原始类型，声明期抛类型不匹配
+    @Test
+    void parameterizedOrigin_keepsRawType_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new ParameterizedOrigin()));
+        assertTrue(e.getMessage().contains("does not match resolver key type"), e.getMessage());
+        assertTrue(e.getMessage().contains("AtomicReference"), e.getMessage());
+    }
+
+    // TC-EXEC-086: 普通类型变量字段解不出具体 Class（raw 子类）即抛声明非法
+    @Test
+    void unboundTypeVariable_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new RawChild()));
+        assertTrue(e.getMessage().contains("without a concrete single value type"), e.getMessage());
     }
 }

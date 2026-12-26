@@ -37,23 +37,21 @@ public final class GenericTypes {
     }
 
     /**
-     * 解析字段泛型实参：{@code fieldType} 为字段的 {@code getGenericType()} 原始 Type，
+     * 解析字段声明类型本身：{@code fieldType} 为字段的 {@code getGenericType()} 原始 Type，
      * {@code declaring} 为字段声明类，{@code type} 为运行时业务类。
      * <p>
-     * {@link ParameterizedType}（如 {@code MutableValue<T>}）取其第一个实参，
-     * {@link TypeVariable}（如抽象基类的 {@code T code} 字段）整体解析；
-     * 映射失败（实参仍是变量或嵌套参数化类型）时按 Object 处理。
+     * {@link Class} 直接返回；{@link ParameterizedType}（如 {@code MutableValue<T>}、{@code AtomicReference<Integer>}）
+     * 只归一原始类型，不取任何实参——取哪个实参是调用方的业务决策，本类不绑定；
+     * {@link TypeVariable}（如抽象基类的 {@code T code} 字段）沿继承链替换为运行时实参；
+     * 替换后仍不是 {@link Class} 时返回 null。
      */
-    public static Class<?> resolveFieldArgument(Class<?> type, Class<?> declaring, Type fieldType) {
-        if (fieldType instanceof ParameterizedType parameterized
-                && parameterized.getRawType() instanceof Class<?>) {
-            final Type[] args = parameterized.getActualTypeArguments();
-            if (args.length > 0) {
-                return toClass(resolveArgument(type, declaring, args[0]));
-            }
-            return Object.class;
+    public static Class<?> resolveFieldClass(Class<?> type, Class<?> declaring, Type fieldType) {
+        final Type resolved = resolveArgument(type, declaring, fieldType);
+        if (resolved instanceof ParameterizedType parameterized
+                && parameterized.getRawType() instanceof Class<?> raw) {
+            return raw;
         }
-        return toClass(resolveArgument(type, declaring, fieldType));
+        return resolved instanceof Class<?> clazz ? clazz : null;
     }
 
     /**

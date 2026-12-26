@@ -79,17 +79,27 @@ public record TransDeclaration(
     }
 
     /**
-     * 字段有效值类型：{@link MutableValue} 沿继承链把类型变量映射成运行时实参再归一为 Class；
-     * 非容器字段直接取声明类型。映射失败（T 是参数化类型或未实参化的变量）已由 {@link #rejectContainerField} 拦截。
+     * 字段有效值类型：{@link MutableValue} 容器取实参 T 的运行时类型，
+     * 普通字段取声明类型本身（含参数化字段的原始类型）。
+     * 两者都必须能解析成具体 Class；映射失败（raw 裸用、嵌套参数化类型、通配符或未实参化变量）
+     * 属非法声明，在 {@link #rejectContainerField} 即拦截，不兜底放行。
      */
     private static Class<?> resolveValueType(Class<?> bizType, Field field) {
-        return GenericTypes.resolveFieldArgument(bizType, field.getDeclaringClass(), field.getGenericType());
+        if (field.getType() == MutableValue.class) {
+            final Type generic = field.getGenericType();
+            return generic instanceof ParameterizedType parameterized
+                    && parameterized.getActualTypeArguments().length == 1
+                    ? GenericTypes.resolveFieldType(bizType, field.getDeclaringClass(),
+                            parameterized.getActualTypeArguments()[0])
+                    : null;
+        }
+        return GenericTypes.resolveFieldClass(bizType, field.getDeclaringClass(), field.getGenericType());
     }
 
     /**
      * 拒绝容器字段：字段声明类型是 {@link Collection} / {@link Map} / 数组即抛；
-     * {@link MutableValue} 字段沿 {@code bizType} 继承链归一后不是具体 Class
-     * （raw type 裸用、嵌套参数化类型、通配符或未实参化变量无法归一为具体 Class）即抛，
+     * 字段有效值类型沿 {@code bizType} 继承链归一后不是具体 Class 即抛
+     * （raw type 裸用、嵌套参数化类型、通配符或未实参化变量无法归一为具体 Class），
      * 显式 {@code MutableValue<Object>} 或类型变量绑定到 {@code Object} 时允许。
      */
     private static void rejectContainerField(Class<?> bizType, Field field, String role) {
@@ -98,18 +108,11 @@ public record TransDeclaration(
             throw new IllegalStateException(role + " field " + field.getName() + " in "
                     + field.getDeclaringClass().getName() + " must not be a collection container");
         }
-        if (type == MutableValue.class) {
-            final Type generic = field.getGenericType();
-            final Class<?> inner = generic instanceof ParameterizedType parameterized
-                    && parameterized.getActualTypeArguments().length == 1
-                    ? GenericTypes.resolveFieldType(bizType, field.getDeclaringClass(),
-                            parameterized.getActualTypeArguments()[0])
-                    : null;
-            if (inner == null || inner == MutableValue.class) {
-                throw new IllegalStateException(role + " field " + field.getName() + " in "
-                        + field.getDeclaringClass().getName() + " declares MutableValue without a concrete single value type "
-                        + "(e.g. raw type, nested generic, or unresolved type variable)");
-            }
+        final Class<?> valueType = resolveValueType(bizType, field);
+        if (valueType == null || valueType == MutableValue.class) {
+            throw new IllegalStateException(role + " field " + field.getName() + " in "
+                    + field.getDeclaringClass().getName() + " declares without a concrete single value type "
+                    + "(e.g. raw type, nested generic, or unresolved type variable)");
         }
     }
 
