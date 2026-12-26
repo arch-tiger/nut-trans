@@ -9,6 +9,7 @@ import io.github.archtiger.nut.trans.spring.autoconfigure.TransAutoConfiguration
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.beans.factory.FactoryBean;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,10 +34,14 @@ class TransAspectTest {
             .withConfiguration(AutoConfigurations.of(TransAutoConfiguration.class))
             .withUserConfiguration(TestConfig.class);
 
+    private final ApplicationContextRunner interfaceRunner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(TransAutoConfiguration.class));
+
     @BeforeEach
     void resetCapturedState() {
         OrderService.seenUserName = null;
         OrderService.failedVo = null;
+        InterfaceImpl.seenUserName = null;
     }
 
     // TC-SPRING-012: @NutTrans 返回值翻译
@@ -132,6 +137,58 @@ class TransAspectTest {
             service.save(null);
 
             assertThat(service.seenUserName).isNull();
+        });
+    }
+
+    // TC-SPRING-020: 接口方法标 @NutTrans、实现类未标（JDK 代理）
+    @Test
+    void interfaceAnnotationWorksWithJdkProxy() {
+        interfaceRunner.withUserConfiguration(InterfaceImplConfig.class, JdkProxyConfig.class).run(context -> {
+            assertThat(context.getBean(InterfaceApi.class)).isNotInstanceOf(InterfaceImpl.class);
+            assertThat(context.getBean(InterfaceApi.class).detail(1L).userName).isEqualTo("张三");
+        });
+    }
+
+    // TC-SPRING-021: 接口方法标 @NutTrans、实现类未标（CGLIB 代理）
+    @Test
+    void interfaceAnnotationWorksWithCglibProxy() {
+        interfaceRunner.withUserConfiguration(InterfaceImplConfig.class, CglibProxyConfig.class).run(context -> {
+            assertThat(context.getBean(InterfaceImpl.class).detail(1L).userName).isEqualTo("张三");
+        });
+    }
+
+    // TC-SPRING-022: 接口方法标 @NutTrans(BOTH)、实现类未标
+    @Test
+    void interfaceAnnotationBothPositions() {
+        interfaceRunner.withUserConfiguration(InterfaceImplConfig.class, JdkProxyConfig.class).run(context -> {
+            InterfaceBothApi service = context.getBean(InterfaceBothApi.class);
+            OrderVO result = service.update(new OrderVO(1001L));
+            assertThat(InterfaceImpl.seenUserName).isEqualTo("张三");
+            assertThat(result.userName).isEqualTo("张三");
+        });
+    }
+
+    // TC-SPRING-023: 继承接口上的 @NutTrans 生效
+    @Test
+    void inheritedInterfaceAnnotationWorks() {
+        interfaceRunner.withUserConfiguration(InheritedInterfaceConfig.class, JdkProxyConfig.class).run(context -> {
+            assertThat(context.getBean(DerivedApi.class).detail(1L).userName).isEqualTo("张三");
+        });
+    }
+
+    // TC-SPRING-024: 父类方法标 @NutTrans、子类覆写未重标时生效
+    @Test
+    void superclassMethodAnnotationWorks() {
+        interfaceRunner.withUserConfiguration(InheritedInterfaceConfig.class, JdkProxyConfig.class).run(context -> {
+            assertThat(context.getBean(DerivedService.class).detail(1L).userName).isEqualTo("张三");
+        });
+    }
+
+    // TC-SPRING-025: 框架生成的 JDK 代理接口方法标 @NutTrans
+    @Test
+    void generatedJdkProxyInterfaceAnnotationWorks() {
+        interfaceRunner.withUserConfiguration(GeneratedProxyConfig.class, JdkProxyConfig.class).run(context -> {
+            assertThat(context.getBean(MapperApi.class).detail(1L).userName).isEqualTo("张三");
         });
     }
 
@@ -251,6 +308,134 @@ class TransAspectTest {
                 return Map.of(1001L, "张三");
             }
             return Map.of();
+        }
+    }
+
+    @Configuration
+    @EnableAspectJAutoProxy(proxyTargetClass = false)
+    static class JdkProxyConfig {
+    }
+
+    @Configuration
+    @EnableAspectJAutoProxy(proxyTargetClass = true)
+    static class CglibProxyConfig {
+    }
+
+    interface InterfaceApi {
+        @NutTrans
+        OrderVO detail(Long id);
+    }
+
+    interface InterfaceBothApi {
+        @NutTrans(TransPosition.BOTH)
+        OrderVO update(OrderVO vo);
+    }
+
+    static class InterfaceImpl implements InterfaceApi, InterfaceBothApi {
+        static String seenUserName;
+
+        @Override
+        public OrderVO detail(Long id) {
+            return new OrderVO(1001L);
+        }
+
+        @Override
+        public OrderVO update(OrderVO vo) {
+            seenUserName = vo.getUserName();
+            return new OrderVO(1001L);
+        }
+    }
+
+    interface BaseApi {
+        @NutTrans
+        OrderVO detail(Long id);
+    }
+
+    interface DerivedApi extends BaseApi {
+    }
+
+    static class DerivedImpl implements DerivedApi {
+        @Override
+        public OrderVO detail(Long id) {
+            return new OrderVO(1001L);
+        }
+    }
+
+    static class BaseService {
+        @NutTrans
+        public OrderVO detail(Long id) {
+            return new OrderVO(1001L);
+        }
+    }
+
+    static class DerivedService extends BaseService {
+        @Override
+        public OrderVO detail(Long id) {
+            return new OrderVO(1001L);
+        }
+    }
+
+    interface MapperApi {
+        @NutTrans
+        OrderVO detail(Long id);
+    }
+
+    static class FakeMapperFactoryBean implements FactoryBean<MapperApi> {
+        @Override
+        public MapperApi getObject() {
+            return (MapperApi) Proxy.newProxyInstance(
+                    MapperApi.class.getClassLoader(),
+                    new Class<?>[]{MapperApi.class},
+                    (proxy, method, args) -> new OrderVO(1001L));
+        }
+
+        @Override
+        public Class<?> getObjectType() {
+            return MapperApi.class;
+        }
+    }
+
+    @Configuration
+    static class InterfaceImplConfig {
+        @Bean
+        UserResolver userResolver() {
+            return new UserResolver();
+        }
+
+        @Bean
+        InterfaceImpl interfaceImpl() {
+            return new InterfaceImpl();
+        }
+    }
+
+    @Configuration
+    static class InheritedInterfaceConfig {
+        @Bean
+        UserResolver userResolver() {
+            return new UserResolver();
+        }
+
+        @Bean
+        DerivedImpl derivedImpl() {
+            return new DerivedImpl();
+        }
+
+        @Bean
+        DerivedService derivedService() {
+            return new DerivedService();
+        }
+    }
+
+    @Configuration
+    static class GeneratedProxyConfig {
+        @Bean
+        UserResolver userResolver() {
+            return new UserResolver();
+        }
+
+        @Bean
+        FakeMapperFactoryBean mapperApi() {
+            return new FakeMapperFactoryBean();
         }
     }
 }

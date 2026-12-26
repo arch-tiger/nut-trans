@@ -144,7 +144,7 @@ public class OrderService {
 }
 ```
 
-`@NutTrans` 独立使用：只直接标在方法上生效（`@Target(METHOD)`），不作为元注解标在其他注解上，也不通过其他注解间接生效；切面只认方法上直接存在的 `@NutTrans`，不依赖与其他注解配合。
+`@NutTrans` 独立使用：只直接标在方法上生效（`@Target(METHOD)`），不作为元注解标在其他注解上，也不通过其他注解间接生效；实现类方法未标注时，其接口或父类同签名方法上直接存在的 `@NutTrans` 同样生效，不依赖与其他注解配合。
 
 深度遍历会自动解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类；单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。若还需穿透未实现 `Translatable` 的中间类型，须在首次 `applyDeep`（含 `@NutTrans` 触发）之前登记该类型或其包前缀：
 

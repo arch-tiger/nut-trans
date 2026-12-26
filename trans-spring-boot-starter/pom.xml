@@ -21,7 +21,7 @@
           版本统一由父工程 dependencyManagement 管理。
           裸坐标跨 Spring Boot 3.x/4.x 通用；应用方引的 wrapper 两代不同名（3.x 为 spring-boot-starter-aop，
           4.x 改名 spring-boot-starter-aspectj），故本模块不引用 wrapper，避免版本坐标对不上。
-          aspectjweaver 必须显式 provided：@Aspect/ProceedingJoinPoint 的类型定义只在它里面，spring-aop 不传递。
+          aspectjweaver 必须显式 provided：@ConditionalOnClass 引用的 ProceedingJoinPoint 类型定义只在它里面，spring-aop 不传递。
         -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
