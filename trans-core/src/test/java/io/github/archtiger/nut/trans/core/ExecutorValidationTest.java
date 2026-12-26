@@ -84,6 +84,27 @@ class ExecutorValidationTest {
         public String text;
     }
 
+    // 基本类型字段与装箱类型解析器互认：int 码值 + Integer/String 声明正常回填
+    public static class PrimitiveOrigin implements Translatable {
+        public int code = 1;
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class)
+        public String text;
+    }
+
+    // 反向写基本类型码值字段：译文 text → int 码值 code，回填时把装箱 Integer 拆箱写入基本类型 origin
+    public static class PrimitiveReverseOrigin implements Translatable {
+        public int code;
+        @TransBind(from = "code", resolver = TestResolvers.Forward.class, forward = false)
+        public String text = "已支付";
+    }
+
+    // 反向写 boolean 基本类型码值字段：译文 text → boolean active，回填时把装箱 Boolean 拆箱
+    public static class BooleanReverseOrigin implements Translatable {
+        public boolean active;
+        @TransBind(from = "active", resolver = TestResolvers.BoolReverse.class, forward = false)
+        public String text = "yes";
+    }
+
     // TC-EXEC-002: 一条声明写、另一条读同一字段
     @Test
     void crossReadAndWrite_rejected() {
@@ -162,5 +183,30 @@ class ExecutorValidationTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new IncompatibleKey()));
         assertTrue(e.getMessage().contains("not assignable to resolver key type java.lang.String"), e.getMessage());
+    }
+
+    // TC-EXEC-071: 基本类型字段与装箱类型解析器互认
+    @Test
+    void primitiveOrigin_compatibleAndBackfilled() {
+        final PrimitiveOrigin bean = new PrimitiveOrigin();
+        TransKit.apply(bean);
+        assertTrue(bean.code == 1);
+        assertTrue("已支付".equals(bean.text), bean.text);
+    }
+
+    // TC-EXEC-072: 反向写基本类型码值字段，回填拆箱装箱值
+    @Test
+    void primitiveReverseOrigin_unboxedOnBackfill() {
+        final PrimitiveReverseOrigin bean = new PrimitiveReverseOrigin();
+        TransKit.apply(bean);
+        assertTrue(bean.code == 1, "code should be backfilled to 1, got " + bean.code);
+    }
+
+    // TC-EXEC-073: 反向写 boolean 基本类型码值字段，回填拆箱 Boolean
+    @Test
+    void booleanReverseOrigin_unboxedOnBackfill() {
+        final BooleanReverseOrigin bean = new BooleanReverseOrigin();
+        TransKit.apply(bean);
+        assertTrue(bean.active, "active should be backfilled to true, got " + bean.active);
     }
 }

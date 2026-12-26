@@ -111,6 +111,27 @@ final class TestResolvers {
         }
     }
 
+    // 反向解析：译文 String → 码值 Boolean，用于验证写 boolean 基本类型字段时的拆箱
+    static final class BoolReverse implements TransResolver<Boolean, String> {
+        @Override
+        public Map<Boolean, String> resolveAll(Collection<Boolean> codes) {
+            return Map.of();
+        }
+
+        @Override
+        public Map<String, Boolean> reverseResolveAll(Collection<String> values) {
+            final Map<String, Boolean> resolved = new HashMap<>();
+            for (String value : values) {
+                if ("yes".equals(value)) {
+                    resolved.put(value, Boolean.TRUE);
+                } else if ("no".equals(value)) {
+                    resolved.put(value, Boolean.FALSE);
+                }
+            }
+            return resolved;
+        }
+    }
+
     static {
         TransResolver.register(Forward.class, Forward::new);
         TransResolver.register(Reverse.class, Reverse::new);
@@ -121,6 +142,7 @@ final class TestResolvers {
         TransResolver.register(One.class, One::new);
         TransResolver.register(Three.class, Three::new);
         TransResolver.register(StringKey.class, StringKey::new);
+        TransResolver.register(BoolReverse.class, BoolReverse::new);
     }
 
     static final Class<? extends Counting> FORWARD = Forward.class;

@@ -74,9 +74,10 @@ public final class ActionCompiler {
         TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
         // 步骤4：校验字段类型与解析器 K/V 兼容
         validateTypeCompatibility(meta, resolver);
-        // 步骤5：构建动作
+        // 步骤5：构建动作；写字段声明类型按方向取（正向 target、反向 origin），供回填拆箱基本类型
+        Class<?> writeType = binding.reverse() ? meta.originType() : meta.targetType();
         Action action = Action.of(new FieldBinding(accessors, indexes.readIndex(), indexes.writeIndex(),
-                binding.writeName(), readContainer, writeContainer));
+                binding.writeName(), writeType, readContainer, writeContainer));
         return new CompiledAction(action, resolver, binding.reverse());
     }
 
@@ -140,21 +141,41 @@ public final class ActionCompiler {
 
     /**
      * 字段有效值类型与解析器 K/V 兼容校验：origin 类型必须可赋值给 K，target 类型必须可赋值给 V。
+     * 比对前两侧各做一次归一化：基本类型映射为其包装类，允许 int 与 Integer 等互认；
      * MutableValue 字段取 T；解析器未参数化时 keyType/valueType 返回 Object，等于放行。
      */
     private static void validateTypeCompatibility(TransDeclaration meta, TransResolver<?, ?> resolver) {
-        if (!resolver.keyType().isAssignableFrom(meta.originType())) {
+        final Class<?> keyType = wrap(resolver.keyType());
+        final Class<?> valueType = wrap(resolver.valueType());
+        if (!keyType.isAssignableFrom(wrap(meta.originType()))) {
             throw new IllegalStateException("Origin field " + meta.originName() + " of type "
                     + meta.originType().getName() + " is not assignable to resolver key type "
                     + resolver.keyType().getName() + " of " + meta.resolver().getName()
                     + " in " + meta.targetName());
         }
-        if (!resolver.valueType().isAssignableFrom(meta.targetType())) {
+        if (!valueType.isAssignableFrom(wrap(meta.targetType()))) {
             throw new IllegalStateException("Target field " + meta.targetName() + " of type "
                     + meta.targetType().getName() + " is not assignable to resolver value type "
                     + resolver.valueType().getName() + " of " + meta.resolver().getName()
                     + " in " + meta.originName());
         }
+    }
+
+    /**
+     * 归一化类型：基本类型映射为其包装类，其余原样返回；仅用于类型兼容比对，不改写字段元数据。
+     */
+    private static Class<?> wrap(Class<?> type) {
+        if (!type.isPrimitive() || type == void.class) {
+            return type;
+        }
+        if (type == int.class) return Integer.class;
+        if (type == long.class) return Long.class;
+        if (type == double.class) return Double.class;
+        if (type == float.class) return Float.class;
+        if (type == boolean.class) return Boolean.class;
+        if (type == byte.class) return Byte.class;
+        if (type == char.class) return Character.class;
+        return Short.class;
     }
 
     /**
