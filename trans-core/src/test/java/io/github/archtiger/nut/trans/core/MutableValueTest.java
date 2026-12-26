@@ -111,12 +111,12 @@ class MutableValueTest {
         assertEquals("已支付", bean.text);
     }
 
-    // TC-EXEC-054: 类型兼容按 T 校验
+    // TC-EXEC-054: 类型严格匹配按 T 校验
     @Test
     void containerTypeMismatch_rejected() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new TypeMismatchContainer()));
-        assertTrue(e.getMessage().contains("not assignable to resolver value type java.lang.String"), e.getMessage());
+        assertTrue(e.getMessage().contains("does not match resolver value type java.lang.String"), e.getMessage());
         assertTrue(e.getMessage().contains("text"), e.getMessage());
     }
 

@@ -21,7 +21,7 @@
 ## 3. 字典索引与泛型实参
 
 - `DictResolver` 按枚举声明类懒建 `keyToDict` 与 `valueToDict` 两份不可变索引。`getEnumConstants` 返回的是枚举声明类实例，常量带专属类体时也能归一到声明类；索引只在首次取用时构建一次。
-- `GenericTypes` 沿继承链定位 `TransResolver<K, V>`（或 `Dict<K, V, E>`）的参数化位置，映射类型变量为运行时实参，桥接类也能解析；`ResolverTypeCache` 按实现类 `ClassValue` 缓存 `{keyType, valueType}`，解不出时按 `Object.class` 处理。
+- `GenericTypes` 沿类与接口继承链定位 `TransResolver<K, V>`（或 `Dict<K, V, E>`）的参数化位置，绑定表以 `TypeVariable` 身份为键并逐级递归替换，支持多层桥接与同名变量；`ResolverTypeCache` 按实现类 `ClassValue` 缓存 `{keyType, valueType}`，解不出时按 `Object.class` 处理（按严格匹配规则只与 `Object` 字段匹配）。
 - `DictResolver` 同时实现 `resolveAll` / `resolveOne` / `reverseResolveAll` / `reverseResolveOne`，正向与反向都查索引，未命中不出现在结果 Map 中。
 
 ## 4. 包边界与可选依赖

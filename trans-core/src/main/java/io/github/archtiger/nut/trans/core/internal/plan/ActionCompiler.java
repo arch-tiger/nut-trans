@@ -56,7 +56,7 @@ public final class ActionCompiler {
     }
 
     /**
-     * 编译单条声明：按方向解析读/写字段名 → 校验字段索引 → 校验类型兼容 → 构建动作。
+     * 编译单条声明：按方向解析读/写字段名 → 校验字段索引 → 取解析器实例 → 构建动作。
      * 返回的 {@link CompiledAction} 携带解析器与方向，由调用方按解析器分组。
      */
     private static CompiledAction compileOne(Class<? extends Translatable> type,
@@ -70,11 +70,9 @@ public final class ActionCompiler {
         boolean writeContainer = binding.reverse() ? meta.originValueContainer() : meta.targetValueContainer();
         // 步骤2：校验字段索引（getter/setter 可用、不同槽位、写不冲突、登记读）
         FieldIndexes indexes = validateFieldIndexes(type, accessors, binding, writeContainer, writes, reads);
-        // 步骤3：按声明类解析唯一解析器实例
+        // 步骤3：按声明类解析唯一解析器实例（K/V 严格匹配已在声明扫描缓存期校验）
         TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
-        // 步骤4：校验字段类型与解析器 K/V 兼容
-        validateTypeCompatibility(meta, resolver);
-        // 步骤5：构建动作；写字段声明类型按方向取（正向 target、反向 origin），供回填拆箱基本类型
+        // 步骤4：构建动作；写字段声明类型按方向取（正向 target、反向 origin），供回填拆箱基本类型
         Class<?> writeType = binding.reverse() ? meta.originType() : meta.targetType();
         Action action = Action.of(new FieldBinding(accessors, indexes.readIndex(), indexes.writeIndex(),
                 binding.writeName(), writeType, readContainer, writeContainer));
@@ -137,45 +135,6 @@ public final class ActionCompiler {
         // reads 只登记索引：同一读索引被多个 action 复用时合法存在，cross-check 只关心索引存在性
         reads.add(readIndex);
         return new FieldIndexes(readIndex, writeIndex);
-    }
-
-    /**
-     * 字段有效值类型与解析器 K/V 兼容校验：origin 类型必须可赋值给 K，target 类型必须可赋值给 V。
-     * 比对前两侧各做一次归一化：基本类型映射为其包装类，允许 int 与 Integer 等互认；
-     * MutableValue 字段取 T；解析器未参数化时 keyType/valueType 返回 Object，等于放行。
-     */
-    private static void validateTypeCompatibility(TransDeclaration meta, TransResolver<?, ?> resolver) {
-        final Class<?> keyType = wrap(resolver.keyType());
-        final Class<?> valueType = wrap(resolver.valueType());
-        if (!keyType.isAssignableFrom(wrap(meta.originType()))) {
-            throw new IllegalStateException("Origin field " + meta.originName() + " of type "
-                    + meta.originType().getName() + " is not assignable to resolver key type "
-                    + resolver.keyType().getName() + " of " + meta.resolver().getName()
-                    + " in " + meta.targetName());
-        }
-        if (!valueType.isAssignableFrom(wrap(meta.targetType()))) {
-            throw new IllegalStateException("Target field " + meta.targetName() + " of type "
-                    + meta.targetType().getName() + " is not assignable to resolver value type "
-                    + resolver.valueType().getName() + " of " + meta.resolver().getName()
-                    + " in " + meta.originName());
-        }
-    }
-
-    /**
-     * 归一化类型：基本类型映射为其包装类，其余原样返回；仅用于类型兼容比对，不改写字段元数据。
-     */
-    private static Class<?> wrap(Class<?> type) {
-        if (!type.isPrimitive() || type == void.class) {
-            return type;
-        }
-        if (type == int.class) return Integer.class;
-        if (type == long.class) return Long.class;
-        if (type == double.class) return Double.class;
-        if (type == float.class) return Float.class;
-        if (type == boolean.class) return Boolean.class;
-        if (type == byte.class) return Byte.class;
-        if (type == char.class) return Character.class;
-        return Short.class;
     }
 
     /**

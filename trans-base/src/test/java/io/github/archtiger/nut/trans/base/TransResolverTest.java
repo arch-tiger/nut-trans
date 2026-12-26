@@ -129,6 +129,24 @@ class TransResolverTest {
         assertEquals(String.class, resolver.valueType());
     }
 
+    // ========== TC-DICT-035: 多层桥接与同名类型变量 ==========
+
+    @Test
+    void keyType_multiLevelBridge_resolvesRenamedAndShadowedVariables() {
+        assertEquals(Long.class, new MultiLevelRenamedResolver().keyType());
+        assertEquals(String.class, new MultiLevelRenamedResolver().valueType());
+        assertEquals(String.class, new MultiLevelSameNameResolver().keyType());
+        assertEquals(String.class, new MultiLevelSameNameResolver().valueType());
+    }
+
+    // ========== TC-DICT-036: 接口继承链上解析泛型实参 ==========
+
+    @Test
+    void keyType_interfaceInheritance_resolvesArguments() {
+        assertEquals(Integer.class, new ViaInterfaceResolver().keyType());
+        assertEquals(String.class, new ViaInterfaceResolver().valueType());
+    }
+
     // ========== 夹具 ==========
 
     /** 抽象中间类：保留泛型占位符，不直接参数化 TransResolver。 */
@@ -139,6 +157,39 @@ class TransResolverTest {
     static class LongStringResolver extends AbstractResolver<Long, String> {
         @Override
         public Map<Long, String> resolveAll(java.util.Collection<Long> codes) {
+            return Collections.emptyMap();
+        }
+    }
+
+    /** 多层桥接：变量名 T 与上层 K 不同，需逐级递归替换。 */
+    static abstract class RenamedMid<T> extends AbstractResolver<T, String> {
+    }
+
+    static class MultiLevelRenamedResolver extends RenamedMid<Long> {
+        @Override
+        public Map<Long, String> resolveAll(java.util.Collection<Long> codes) {
+            return Collections.emptyMap();
+        }
+    }
+
+    /** 跨层同名类型变量：需按声明类身份区分绑定。 */
+    static abstract class SameNameMid<K> extends AbstractResolver<K, K> {
+    }
+
+    static class MultiLevelSameNameResolver extends SameNameMid<String> {
+        @Override
+        public Map<String, String> resolveAll(java.util.Collection<String> codes) {
+            return Collections.emptyMap();
+        }
+    }
+
+    /** 接口继承链参数化。 */
+    interface TypedResolver extends TransResolver<Integer, String> {
+    }
+
+    static class ViaInterfaceResolver implements TypedResolver {
+        @Override
+        public Map<Integer, String> resolveAll(java.util.Collection<Integer> codes) {
             return Collections.emptyMap();
         }
     }

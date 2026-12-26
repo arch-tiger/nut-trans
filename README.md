@@ -170,11 +170,11 @@ plant-zen:
 
 ### 声明翻译关系
 
-类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，不下沉到标注字段声明类的子类；子类同名字段遮蔽父类同名字段时以子类为准。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 必须为具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量均抛声明非法），聚键读 `get()`、回填经 `set()` 原地更新，K/V 兼容性按 T 判定。
+类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，不下沉到标注字段声明类的子类；子类同名字段遮蔽父类同名字段时以子类为准。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 不得为 raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
 
 - **抛异常**：
-  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入；origin / target 为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）。
-  - 执行计划构建期：标注字段无 `setter`（不可写，`MutableValue` 容器除外）；读字段与写字段为同一字段；某字段被一条声明写入又被另一条读取；origin 类型不可赋值给解析器 `K`、target 类型不可赋值给 `V`（基本类型与装箱类型视为可互认）；注解指定的解析器未注册且非字典枚举。
+  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入；origin / target 为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，解析器 `K` 是什么类型 `origin` 字段就必须是什么类型、解析器 `V` 是什么类型 `target` 字段就必须是什么类型，仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配（按 `reverse` 方向校验读/写两侧）。
+  - 执行计划构建期：标注字段无 `setter`（不可写，`MutableValue` 容器除外）；读字段与写字段为同一字段；某字段被一条声明写入又被另一条读取。
 - **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind` 也不参与扫描与翻译。
 
 ### 正向翻译（码值 → 译文）
@@ -193,7 +193,7 @@ plant-zen:
 
 ### 解析器与字典
 
-普通解析器实现 `TransResolver` 并经 `TransResolver.register(type, factory)` 注册；`get(type)` 已注册则复用现有实例、未注册才调用工厂，类型为字典枚举（实现 `Dict`）时首次取用自动建索引并注册，无需手动注册。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。
+普通解析器实现 `TransResolver` 并经 `TransResolver.register(type, factory)` 注册；`get(type)` 已注册则复用现有实例、未注册才调用工厂，类型为字典枚举（实现 `Dict`）时首次取用自动建索引并注册，无需手动注册。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。解析器的 `K` / `V` 由泛型实参确定，未参数化时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化或在解析器内部完成转换。
 
 - **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、工厂返回 `null`；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
 

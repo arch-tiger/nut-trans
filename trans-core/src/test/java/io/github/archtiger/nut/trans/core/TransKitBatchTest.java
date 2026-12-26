@@ -14,6 +14,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 批量入口的回归用例：解析次数、空值处理、未注册类型、同类复用与多解析器隔离。
@@ -46,7 +48,7 @@ class TransKitBatchTest {
         public String label;
     }
 
-    // 未参数化解析器：K/V 应按 Object 处理
+    // 未参数化解析器：K/V 为 Object，与具体字段类型不匹配
     @SuppressWarnings("rawtypes")
     public static class RawResolver implements TransResolver {
         @Override
@@ -170,13 +172,11 @@ class TransKitBatchTest {
         assertEquals(before, resolver.forwardCalls.get());
     }
 
-    // TC-EXEC-068: 未参数化解析器 K/V 按 Object 处理
+    // TC-EXEC-068: 未参数化解析器 K/V 为 Object，与具体字段类型严格匹配失败
     @Test
-    void rawResolver_acceptsAnyFieldTypes() {
-        final RawResolverBean bean = new RawResolverBean();
-
-        TransKit.apply(bean);
-
-        assertEquals("已支付", bean.text);
+    void rawResolver_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new RawResolverBean()));
+        assertTrue(e.getMessage().contains("does not match resolver key type java.lang.Object"), e.getMessage());
     }
 }

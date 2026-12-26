@@ -7,6 +7,8 @@ import io.github.archtiger.nut.trans.base.internal.type.GenericTypes;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Objects;
@@ -87,8 +89,8 @@ public record TransDeclaration(
     /**
      * 拒绝容器字段：字段声明类型是 {@link Collection} / {@link Map} / 数组即抛；
      * {@link MutableValue} 字段沿 {@code bizType} 继承链归一后不是具体 Class
-     * （raw type 裸用归一为 {@code MutableValue.class}、嵌套参数化类型或未实参化变量归一为 Object）即抛——
-     * 翻译是一对一单值关系，T 必须明确为可赋值的单值类型，容器套容器属反模式。
+     * （raw type 裸用、嵌套参数化类型、通配符或未实参化变量无法归一为具体 Class）即抛，
+     * 显式 {@code MutableValue<Object>} 或类型变量绑定到 {@code Object} 时允许。
      */
     private static void rejectContainerField(Class<?> bizType, Field field, String role) {
         final Class<?> type = field.getType();
@@ -97,8 +99,13 @@ public record TransDeclaration(
                     + field.getDeclaringClass().getName() + " must not be a collection container");
         }
         if (type == MutableValue.class) {
-            final Class<?> inner = GenericTypes.resolveFieldArgument(bizType, field.getDeclaringClass(), field.getGenericType());
-            if (inner == Object.class || inner == MutableValue.class) {
+            final Type generic = field.getGenericType();
+            final Class<?> inner = generic instanceof ParameterizedType parameterized
+                    && parameterized.getActualTypeArguments().length == 1
+                    ? GenericTypes.resolveFieldType(bizType, field.getDeclaringClass(),
+                            parameterized.getActualTypeArguments()[0])
+                    : null;
+            if (inner == null || inner == MutableValue.class) {
                 throw new IllegalStateException(role + " field " + field.getName() + " in "
                         + field.getDeclaringClass().getName() + " declares MutableValue without a concrete single value type "
                         + "(e.g. raw type, nested generic, or unresolved type variable)");

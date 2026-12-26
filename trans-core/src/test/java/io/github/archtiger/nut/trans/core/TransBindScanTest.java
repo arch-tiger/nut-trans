@@ -208,6 +208,6 @@ class TransBindScanTest {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new StringChild()));
-        assertTrue(e.getMessage().contains("not assignable to resolver key type"), e.getMessage());
+        assertTrue(e.getMessage().contains("does not match resolver key type"), e.getMessage());
     }
 }
