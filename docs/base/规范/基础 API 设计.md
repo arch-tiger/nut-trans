@@ -16,7 +16,7 @@
 
 ## 2. 实例缓存
 
-`TransResolverCache` 用 `ClassValue<Holder>` 按解析器类持有槽位，槽位内的 `volatile ref` 存唯一实例：`get` 读 `ref`，`register` 以槽位为锁做双检并调用工厂一次，保证工厂最多执行一次且结果跨线程可见。字典枚举经 `DictResolver.of` 走同一 `register` 入口，因此手写解析器与字典枚举共用一条实例路径。
+`TransResolverCache` 用 `ClassValue<Holder>` 按 `Class<? extends TransSource>` 持有槽位，槽位内的 `volatile ref` 存唯一 `R extends TransResolver<?, ?>` 实例：`get` 读 `ref`，`register` 以槽位为锁做双检并调用工厂一次，保证工厂最多执行一次且结果跨线程可见。key 与实例类型允许不对称：字典枚举类以自身作 key，由 `DictResolver.of` 构造 `DictResolver` 实例并注册，因为字典枚举无法直接构造解析器。槽位先到先得、不可替换，重复 `register` 复用首次实例。对外契约见[README.md「翻译规则」](../../../README.md#翻译规则)。
 
 ## 3. 字典索引与泛型实参
 

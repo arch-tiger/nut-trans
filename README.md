@@ -144,6 +144,8 @@ public class OrderService {
 }
 ```
 
+`@NutTrans` 独立使用：只直接标在方法上生效（`@Target(METHOD)`），不作为元注解标在其他注解上，也不通过其他注解间接生效；切面只认方法上直接存在的 `@NutTrans`，不依赖与其他注解配合。
+
 深度遍历会自动解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类；单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。若还需穿透未实现 `Translatable` 的中间类型，须在首次 `applyDeep`（含 `@NutTrans` 触发）之前登记该类型或其包前缀：
 
 ```yaml
@@ -193,7 +195,7 @@ plant-zen:
 
 ### 解析器与字典
 
-普通解析器实现 `TransResolver` 并经 `TransResolver.register(type, factory)` 注册；`get(type)` 已注册则复用现有实例、未注册才调用工厂，类型为字典枚举（实现 `Dict`）时首次取用自动建索引并注册，无需手动注册。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。解析器的 `K` / `V` 由泛型实参确定，未参数化时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化或在解析器内部完成转换。
+普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 为解析器实现类，`R extends TransResolver<?, ?>`）；字典枚举类同样可作为 key（实现 `Dict` 即继承 `TransSource`），此时框架为其构造的实例是 `DictResolver`，由 `Dict` 自动建索引并注册，无需手动注册，也不要求实例与 key 同类。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。解析器的 `K` / `V` 由泛型实参确定，未参数化时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化或在解析器内部完成转换。
 
 - **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、工厂返回 `null`；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
 
