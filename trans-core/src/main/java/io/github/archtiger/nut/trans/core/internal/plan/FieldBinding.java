@@ -87,10 +87,10 @@ final class FieldBinding {
             if (writeType == short.class) return num.shortValue();
         }
         if (writeType == boolean.class && value instanceof Boolean b) {
-            return b.booleanValue();
+            return b;
         }
         if (writeType == char.class && value instanceof Character c) {
-            return c.charValue();
+            return c;
         }
         return value;
     }
