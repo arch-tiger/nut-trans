@@ -37,6 +37,10 @@ public record TransDeclaration(
         Class<?> originType,
         // 译文字段（target）的有效值类型（MutableValue<T> 取 T），构建期用于校验是否兼容解析器 V。
         Class<?> targetType,
+        // 码值字段的声明 Field：from 沿继承链向上命中的第一个，供执行期按精确 Field 取索引。
+        Field originField,
+        // 译文字段的声明 Field：@TransBind 标注的字段本身，供执行期按精确 Field 取索引。
+        Field targetField,
         // 码值字段是否为 MutableValue 容器。
         boolean originValueContainer,
         // 译文字段是否为 MutableValue 容器。
@@ -75,6 +79,7 @@ public record TransDeclaration(
         rejectContainerField(bizType, target, "target");
         return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.reverse(),
                 resolveValueType(bizType, originField), resolveValueType(bizType, target),
+                originField, target,
                 originField.getType() == MutableValue.class, target.getType() == MutableValue.class);
     }
 

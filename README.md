@@ -172,7 +172,7 @@ plant-zen:
 
 ### 声明翻译关系
 
-类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，不下沉到标注字段声明类的子类；子类同名字段遮蔽父类同名字段时以子类为准。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 不得为 raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
+类型实现 `Translatable`，在被写入的目标字段上用 `@TransBind` 声明来源 `from`、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，第一个命中即锁定、运行期按该声明 Field 精确取槽位读写，不下沉到子类；子类与父类同名字段时，各声明从其标注字段声明类向上命中哪个就读哪个，互不回退。译文字段（target）是 `@TransBind` 直接标注的字段本身，无父子遮蔽问题。翻译为一对一单值关系，码值字段（origin）与译文字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 不得为 raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
 
 - **抛异常**：
   - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一目标字段被多条声明写入；origin / target 为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，解析器 `K` 是什么类型 `origin` 字段就必须是什么类型、解析器 `V` 是什么类型 `target` 字段就必须是什么类型，仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配（按 `reverse` 方向校验读/写两侧）。

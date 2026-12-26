@@ -5,6 +5,8 @@ import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
 
+import java.lang.reflect.Field;
+
 import java.util.*;
 
 /**
@@ -75,22 +77,23 @@ public final class ActionCompiler {
         // 步骤4：构建动作；写字段声明类型按方向取（正向 target、反向 origin），供回填拆箱基本类型
         Class<?> writeType = binding.reverse() ? meta.originType() : meta.targetType();
         Action action = Action.of(new FieldBinding(accessors, indexes.readIndex(), indexes.writeIndex(),
-                binding.writeName(), writeType, readContainer, writeContainer));
+                binding.writeField().getName(), writeType, readContainer, writeContainer));
         return new CompiledAction(action, resolver, binding.reverse());
     }
 
     /**
-     * 方向绑定：按 reverse 解析读/写字段名与角色名，供后续索引校验与异常消息使用。
+     * 方向绑定：按 reverse 解析读/写两个声明 Field 与角色名，供后续按精确 Field 取索引与异常消息使用。
      */
-    private record DirectionBinding(boolean reverse, String readName, String writeName,
-                                    String readRole, String writeRole) {
+    private record DirectionBinding(boolean reverse, Field readField, Field writeField,
+                                   String readRole, String writeRole) {
         static DirectionBinding of(TransDeclaration meta) {
             boolean reverse = meta.reverse();
-            String readName = reverse ? meta.targetName() : meta.originName();
-            String writeName = reverse ? meta.originName() : meta.targetName();
-            String readRole = reverse ? "Target" : "Origin";
-            String writeRole = reverse ? "Origin" : "Target";
-            return new DirectionBinding(reverse, readName, writeName, readRole, writeRole);
+            boolean readIsOrigin = !reverse;
+            Field readField = readIsOrigin ? meta.originField() : meta.targetField();
+            Field writeField = readIsOrigin ? meta.targetField() : meta.originField();
+            return new DirectionBinding(reverse, readField, writeField,
+                    readIsOrigin ? "Origin" : "Target",
+                    readIsOrigin ? "Target" : "Origin");
         }
     }
 
@@ -102,6 +105,7 @@ public final class ActionCompiler {
 
     /**
      * 校验字段索引：读 getter 可用、写索引可用、二者不同槽位、写不被多条声明共享，并登记读索引。
+     * 读/写均按声明 Field 精确取槽位，不再按名回退同名槽位——避免父类同名字段被误读写。
      * MutableValue 容器字段通过 getter 取容器引用后原地写入，不要求字段可写。
      */
     private static FieldIndexes validateFieldIndexes(Class<? extends Translatable> type,
@@ -110,27 +114,30 @@ public final class ActionCompiler {
                                                      boolean writeContainer,
                                                      Map<Integer, String> writes,
                                                      Set<Integer> reads) {
-        // 读索引恒取 getter；普通字段的写索引取 setter，容器字段的写索引取 getter（读容器引用）。
-        // 不可写字段的 setter 索引为 -1，直接据此判不可写，无需另加校验层。
-        int readIndex = accessors.getterIndexOfName(binding.readName());
+        // 读索引按声明 Field 精确取；普通字段的写索引按 Field 精确取 setter，
+        // 容器字段的写索引按 Field 取 getter（读容器引用）。final 字段的 setter 索引为 -1，据此判不可写。
+        int readIndex = accessors.getterIndexOfField(binding.readField());
         if (readIndex < 0) {
             throw new IllegalStateException(
-                    binding.readRole() + " field " + binding.readName() + " not found in " + type.getName());
+                    binding.readRole() + " field " + binding.readField().getName()
+                            + " not found in " + type.getName());
         }
         int writeIndex = writeContainer
-                ? accessors.getterIndexOfName(binding.writeName())
-                : accessors.setterIndexOfName(binding.writeName());
+                ? accessors.getterIndexOfField(binding.writeField())
+                : accessors.setterIndexOfField(binding.writeField());
         if (writeIndex < 0) {
             throw new IllegalStateException(
-                    binding.writeRole() + " field " + binding.writeName() + " not writable in " + type.getName());
+                    binding.writeRole() + " field " + binding.writeField().getName()
+                            + " not writable in " + type.getName());
         }
         if (readIndex == writeIndex) {
             throw new IllegalStateException(
-                    "Origin and target must differ: " + binding.readName() + " in " + type.getName());
+                    "Origin and target must differ: " + binding.readField().getName() + " in " + type.getName());
         }
-        if (writes.putIfAbsent(writeIndex, binding.writeName()) != null) {
+        if (writes.putIfAbsent(writeIndex, binding.writeField().getName()) != null) {
             throw new IllegalStateException(
-                    "Field " + binding.writeName() + " written by more than one declaration in " + type.getName());
+                    "Field " + binding.writeField().getName()
+                            + " written by more than one declaration in " + type.getName());
         }
         // reads 只登记索引：同一读索引被多个 action 复用时合法存在，cross-check 只关心索引存在性
         reads.add(readIndex);

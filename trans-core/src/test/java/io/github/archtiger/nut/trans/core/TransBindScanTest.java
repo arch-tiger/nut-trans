@@ -145,6 +145,32 @@ class TransBindScanTest {
         public String text;
     }
 
+    // 普通 final 译文字段：非 MutableValue 容器，final 不可写，构建期取 setter 索引为 -1 即抛
+    public static class FinalTarget implements Translatable {
+        public Integer code = 1;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public final String text = "final";
+    }
+
+    // 父类有可写同名字段、子类 final 遮蔽它：按声明 Field 取 setter 索引为 -1 即抛，
+    // 不再回退写到父类可写同名槽位（原「读子类、写父类」静默写错字段场景）
+    public static class ShadowParentTarget {
+        public Integer code = 1;
+        public String text = "父类原值";
+    }
+
+    public static class ShadowChildTarget extends ShadowParentTarget implements Translatable {
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public final String text = "子类原值";
+    }
+
+    // final 码值字段（origin）：final 字段可读不可写，正向翻译只读 origin 不写它，应正常生效
+    public static class FinalOrigin implements Translatable {
+        public final Integer code = 1;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
     // TC-EXEC-039: 父类注解字段生效
     @Test
     void scan_parentField_applies() {
@@ -155,18 +181,18 @@ class TransBindScanTest {
         assertEquals("T4", instance.baseText);
     }
 
-    // TC-EXEC-040: 子类同名字段遮蔽
+    // TC-EXEC-040: 子类同名字段遮蔽，声明期 from 从标注字段声明类向上命中哪个 Field 运行期就读哪个
     @Test
     void scan_childField_shadowsParent() {
         TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
 
         final ShadowChild instance = new ShadowChild();
         TransKit.apply(instance);
-        // ShadowChild declared: code(遮蔽基类), childText(target) → 收 childText 注解
-        // ShadowBase declared: code(被 shadow 跳过), baseText(target, 没被遮蔽) → 收 baseText 注解
-        // 两条声明 from 都是 "code"，运行时都解析到 ShadowChild.code = 6
+        // childText 注解标在 ShadowChild：from=code 从 ShadowChild 向上命中子类自己的 code=6 → 读 6
+        // baseText 注解标在 ShadowBase：from=code 从 ShadowBase 向上命中父类的 code=5 → 读 5
+        // 运行期按声明 Field 精确取索引，不再按名回退到子类遮蔽槽位
         assertEquals("T6", instance.childText);
-        assertEquals("T6", instance.baseText);   // 继承来的 target 注解也生效
+        assertEquals("T5", instance.baseText);   // 继承来的 target 注解也生效，但读父类 code
     }
 
     // TC-EXEC-041: 注解解析器未注册即抛
@@ -246,5 +272,37 @@ class TransBindScanTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new RawChild()));
         assertTrue(e.getMessage().contains("without a concrete single value type"), e.getMessage());
+    }
+
+    // TC-EXEC-087: 普通 final 译文字段不可写，按声明 Field 取 setter 索引为 -1 即抛
+    @Test
+    void finalTarget_notWritable_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new FinalTarget()));
+        assertTrue(e.getMessage().contains("not writable"), e.getMessage());
+        assertTrue(e.getMessage().contains("text"), e.getMessage());
+    }
+
+    // TC-EXEC-089: 子类 final 译文字段遮蔽父类可写同名字段——抛不可写，不回退写到父类槽位
+    @Test
+    void shadowedFinalTarget_notWritable_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final ShadowChildTarget bean = new ShadowChildTarget();
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(bean));
+        assertTrue(e.getMessage().contains("not writable"), e.getMessage());
+        // 关键：父类可写同名字段未被写入，仍保持原值
+        assertEquals("父类原值", ((ShadowParentTarget) bean).text);
+        assertEquals("子类原值", bean.text);
+    }
+
+    // TC-EXEC-088: final 码值字段（origin）正向只读不写，翻译正常生效
+    @Test
+    void finalOrigin_readsNormally() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final FinalOrigin bean = new FinalOrigin();
+        TransKit.apply(bean);
+        assertEquals("T1", bean.text);
     }
 }
