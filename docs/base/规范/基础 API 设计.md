@@ -16,11 +16,11 @@
 
 ## 2. 实例缓存
 
-`TransResolverCache` 用 `ClassValue<Holder>` 按 `Class<? extends TransSource>` 持有槽位，槽位内的 `volatile ref` 存唯一 `R extends TransResolver<?, ?>` 实例：`get` 读 `ref`，`register` 以槽位为锁做双检并调用工厂一次，保证工厂最多执行一次且结果跨线程可见。key 与实例类型允许不对称：字典枚举类以自身作 key，由 `DictResolver.of` 构造 `DictResolver` 实例并注册，因为字典枚举无法直接构造解析器。槽位先到先得、不可替换，重复 `register` 复用首次实例。对外契约见[README.md「翻译规则」](../../../README.md#翻译规则)。
+`TransResolverCache` 用 `ClassValue<Holder>` 按 `Class<? extends TransSource>` 持有槽位，槽位内的 `volatile ref` 存唯一 `R extends TransResolver<?, ?>` 实例：`get` 读 `ref`，`register` 以槽位为锁做双检并调用工厂一次，保证工厂最多执行一次且结果跨线程可见。key 与实例类型允许不对称：字典枚举类以自身作 key，由 `DictResolver.of` 构造 `DictResolver` 实例并注册，因为字典枚举无法直接构造解析器。`Dict.isDict` 判定合法 key（实现 `Dict` 的枚举声明类），`get` / `register` 两个入口共用同一判定：匿名枚举子类、接口自身、普通类一律报错，不做归一化。槽位先到先得、不可替换，重复 `register` 复用首次实例。对外契约见[README.md「翻译规则」](../../../README.md#翻译规则)。
 
 ## 3. 字典索引与泛型实参
 
-- `DictResolver` 按枚举声明类懒建 `keyToDict` 与 `valueToDict` 两份不可变索引。`getEnumConstants` 返回的是枚举声明类实例，常量带专属类体时也能归一到声明类；索引只在首次取用时构建一次。
+- `DictResolver` 按枚举声明类懒建 `keyToDict` 与 `valueToDict` 两份不可变索引。`getEnumConstants` 返回的是枚举声明类实例，索引只在首次取用时构建一次。
 - `GenericTypes` 沿类与接口继承链定位 `TransResolver<K, V>`（或 `Dict<K, V, E>`）的参数化位置，绑定表以 `TypeVariable` 身份为键并逐级递归替换，支持多层桥接与同名变量；`ResolverTypeCache` 按实现类 `ClassValue` 缓存 `{keyType, valueType}`，解不出时按 `Object.class` 处理（按严格匹配规则只与 `Object` 字段匹配）。
 - `DictResolver` 同时实现 `resolveAll` / `resolveOne` / `reverseResolveAll` / `reverseResolveOne`，正向与反向都查索引，未命中不出现在结果 Map 中。
 

@@ -2,6 +2,8 @@ package io.github.archtiger.nut.trans.base;
 
 import io.github.archtiger.nut.trans.base.internal.DictResolver;
 
+import java.util.Objects;
+
 /**
  * 字典键值接口：枚举实现本接口即可作为字典数据源，键/值索引按枚举类缓存一份。
  * <p>
@@ -16,6 +18,17 @@ public non-sealed interface Dict<K, V, E extends Enum<E> & Dict<K, V, E>> extend
     K getKey();
 
     V getValue();
+
+    /**
+     * 判断入参类型是否为合法字典类型：实现 Dict 的枚举声明类。
+     * 带类体枚举常量的匿名子类、接口自身、普通类等非声明类返回 false。
+     *
+     * @throws NullPointerException type 为 null
+     */
+    static boolean isDict(Class<?> type) {
+        Objects.requireNonNull(type, "type must not be null");
+        return type.isEnum() && Dict.class.isAssignableFrom(type);
+    }
 
     /**
      * 根据 key 获取对应的枚举。

@@ -21,36 +21,50 @@ import java.util.function.Supplier;
 public non-sealed interface TransResolver<K, V> extends TransSource {
 
     /**
-     * 获取解析器实例：字典类型首次取用时按类建索引并注册，其余类型须先注册。
-     * 常规用法是 {@code TransResolver.get(StatusDict.class)}。
+     * 获取解析器实例：字典声明类首次取用时按类建索引并注册，解析器实现类须先注册。
+     * 常规用法是 {@code TransResolver.get(StatusDict.class)}；key 必须是合法字典声明类
+     * 或已注册的 TransResolver 实现类，其余类型（带类体枚举常量的匿名子类、接口自身等）直接报错。
      *
-     * @throws IllegalStateException 该类型未注册且非字典类型
+     * @throws NullPointerException  key 为 null
+     * @throws IllegalStateException key 既非合法字典声明类，也非已注册的 TransResolver 实现类
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static <R extends TransResolver<?, ?>> R get(Class<? extends TransSource> key) {
         Objects.requireNonNull(key, "key must not be null");
-        final TransResolver<?, ?> resolver = TransResolverCache.get(key);
-        if (resolver != null) {
-            return (R) resolver;
+        if (Dict.isDict(key)) {
+            final TransResolver<?, ?> cached = TransResolverCache.get(key);
+            return cached != null ? (R) cached : (R) DictResolver.of((Class) key);
         }
-        if (Dict.class.isAssignableFrom(key)) {
-            return (R) DictResolver.of((Class) key);
+        if (TransResolver.class.isAssignableFrom(key)) {
+            final TransResolver<?, ?> cached = TransResolverCache.get(key);
+            if (cached != null) {
+                return (R) cached;
+            }
+            throw new IllegalStateException("Resolver " + key.getName() + " not registered");
         }
-        throw new IllegalStateException("Resolver " + key.getName() + " not registered");
+        throw new IllegalStateException(
+                "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
     }
 
     /**
      * 获取已注册的解析器实例；未注册时用工厂创建并注册。
      * <p>
-     * key 必须是解析器类或字典枚举；已注册时直接返回现有实例，不调用工厂。
+     * key 必须是合法字典类型（{@link Dict#isDict} 为 true，即枚举声明类）或
+     * {@link TransResolver} 实现类；其余类型（匿名枚举子类、接口自身、普通类）直接报错。
+     * 已注册时直接返回现有实例，不调用工厂。
      *
-     * @throws NullPointerException key、factory 为 null，或工厂返回 null
+     * @throws NullPointerException  key、factory 为 null
+     * @throws IllegalStateException key 既非合法字典类型也非 TransResolver 实现
      */
     @SuppressWarnings("unchecked")
     static <R extends TransResolver<?, ?>> R register(Class<? extends TransSource> key, Supplier<R> factory) {
         Objects.requireNonNull(key, "key must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
-        return (R) TransResolverCache.register(key, factory);
+        if (Dict.isDict(key) || TransResolver.class.isAssignableFrom(key)) {
+            return (R) TransResolverCache.register(key, factory);
+        }
+        throw new IllegalStateException(
+                "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
     }
 
     /**

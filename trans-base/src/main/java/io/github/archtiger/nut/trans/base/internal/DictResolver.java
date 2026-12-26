@@ -24,11 +24,13 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     private final Class<?> valueType;
 
     private DictResolver(Class<? extends Dict<?, ?, ?>> clazz) {
-        final Object[] constants = clazz.getEnumConstants();
-        if (constants == null) {
+        // 兜底校验：正常入口（TransResolver 门面）已经 Dict.isDict 判定过，这里防御编译期绕过门面
+        // 直接构造的场景；一辈子一次，无成本。
+        if (!Dict.isDict(clazz)) {
             throw new IllegalStateException("Dict implementation " + clazz.getName()
                     + " must be an enum declaration class");
         }
+        final Object[] constants = clazz.getEnumConstants();
         // 枚举声明类直接参数化 Dict，findArguments 命中即取 K/V，桥接映射为空操作
         final Type[] typeArguments = GenericTypes.findArguments(clazz, Dict.class);
         this.keyType = GenericTypes.toClass(typeArguments[0]);

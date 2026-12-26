@@ -88,16 +88,39 @@ class TransResolverTest {
         assertNull(resolver.resolveOne(999)); // miss 返回 null
     }
 
-    // ========== TC-DICT-013: 匿名枚举子类 get 抛 IllegalStateException ==========
+    // ========== TC-DICT-013: get 传带类体枚举常量的匿名子类直接报错（key 必须是声明类） ==========
 
     @Test
-    void get_anonymousEnumSubclass_throwsUnregistered() {
-        // 传带专属类体的枚举常量的 getClass()：匿名子类本身不是 enum
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void get_anonymousEnumSubclass_rejected() {
+        // 前置：带专属类体枚举常量的 getClass() 是匿名子类，本身不是 enum
         final Class<?> anonymous = DictWithBody.A.getClass();
         assertFalse(anonymous.isEnum(), "前置：匿名子类不应是 enum");
 
-        assertThrows(IllegalStateException.class,
+        final IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> TransResolver.get(anonymous.asSubclass(TransSource.class)));
+        assertTrue(ex.getMessage().contains("must be a Dict enum or a TransResolver implementation"));
+    }
+
+    // ========== TC-DICT-037: register 传匿名枚举子类直接报错（key 必须是声明类） ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void register_anonymousEnumSubclass_rejected() {
+        final IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> TransResolver.register(RegisterNormDict.A.getClass().asSubclass(TransSource.class),
+                        () -> new NoReverseResolver<>()));
+        assertTrue(ex.getMessage().contains("must be a Dict enum or a TransResolver implementation"));
+    }
+
+    // ========== TC-DICT-038: register 传非法 key（非 Dict 也非 TransResolver）抛 IllegalStateException ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void register_nonTransSourceType_throwsIllegalStateException() {
+        final IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> TransResolver.register((Class) String.class, () -> new MapResolver<>()));
+        assertTrue(ex.getMessage().contains("must be a Dict enum or a TransResolver implementation"));
     }
 
     // ========== TC-DICT-031: 已注册类型重复 register 直接复用，不调用工厂 ==========
@@ -198,6 +221,16 @@ class TransResolverTest {
     }
 
     enum DictWithBody implements Dict<Integer, String, DictWithBody> {
+        A {
+            @Override
+            public Integer getKey() { return 1; }
+            @Override
+            public String getValue() { return "甲"; }
+        }
+    }
+
+    /** 与 DictWithBody 隔离缓存槽位的字典枚举，供 register 拒绝用例使用。 */
+    enum RegisterNormDict implements Dict<Integer, String, RegisterNormDict> {
         A {
             @Override
             public Integer getKey() { return 1; }
