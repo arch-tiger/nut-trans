@@ -84,6 +84,13 @@ class ExecutorValidationTest {
         static String text;
     }
 
+    // from 指向 static 字段
+    public static class OriginStatic implements Translatable {
+        static Integer code = 1;
+        @TransBind(from = "code", resolver = TestResolvers.Empty.class)
+        public String text;
+    }
+
     // origin 字段类型与解析器 K 不兼容
     public static class IncompatibleKey implements Translatable {
         public Integer code = 1;
@@ -174,6 +181,15 @@ class ExecutorValidationTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new StaticTarget()));
         assertTrue(e.getMessage().contains("must not be static"), e.getMessage());
+    }
+
+    // TC-EXEC-090: from 指向 static 字段
+    @Test
+    void staticOrigin_rejected() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new OriginStatic()));
+        assertTrue(e.getMessage().contains("Origin field code") && e.getMessage().contains("must not be static"),
+                e.getMessage());
     }
 
     // TC-EXEC-061: 同一写字段被两条声明共享

@@ -42,8 +42,8 @@ final class NodeClassifier {
     static final int ARRAY = 0;
     static final int MAP = 1;
     static final int ITERABLE = 2;
-    static final int OBJECT = 4;
-    static final int SCALAR = 5;
+    static final int OBJECT = 3;
+    static final int SCALAR = 4;
 
     static final Field[] NO_EDGES = new Field[0];
 
@@ -54,12 +54,17 @@ final class NodeClassifier {
 
     /**
      * 运行时类 → 节点元数据：类别、是否可翻译与字段穿透计划一次判定。
+     * <p>
+     * 运行时节点分类（唯一规则）：数组 / Map / Iterable（含子类）→ 容器解包；
+     * Translatable 实现类 ∪ DescendableCache 登记类型 → OBJECT 穿透字段；其余一律标量。
+     * MutableValue 不实现 Translatable、不登记、非容器，天然判为标量不穿透，
+     * 其内部值由翻译层直接操作，不经过对象图。
      */
     private static final ClassValue<Node> NODES = new ClassValue<>() {
         @Override
         protected Node computeValue(Class<?> type) {
             if (type.isArray()) {
-                return isOpaque(type.getComponentType()) ? SCALAR_NODE : ARRAY_NODE;
+                return isProvenNonTranslatable(type.getComponentType()) ? SCALAR_NODE : ARRAY_NODE;
             }
             if (Map.class.isAssignableFrom(type)) {
                 return MAP_NODE;
@@ -83,17 +88,16 @@ final class NodeClassifier {
 
     /**
      * 业务类的节点元数据：收集可穿透实例字段，并记下该类是否可翻译。
-     * 声明类位于 JDK 模块的字段与声明类型可证明不可能承载翻译声明的字段一并跳过。
+     * 字段过滤两层：声明类属 JDK 命名模块（如业务子类继承的 Throwable.backtrace，模块规则下不可读）；
+     * 声明类型已证明不可能承载 Translatable（见 {@link #isProvenNonTranslatable}）。
      */
     private static Node buildObjectNode(Class<?> type) {
         final boolean translatable = Translatable.class.isAssignableFrom(type);
         final List<Field> edges = new ArrayList<>();
         for (Field field : instanceFields(type)) {
-            // JDK 父类声明的字段（如 Throwable.backtrace）受模块规则限制不可读，也承载不了翻译声明
-            if (isJdkModule(field.getDeclaringClass()) || isOpaque(field.getType())) {
+            if (isJdkModule(field.getDeclaringClass()) || isProvenNonTranslatable(field.getType())) {
                 continue;
             }
-            // ReflectUtil.getFields 收集时已 trySetAccessible，这里不再重复开放访问
             edges.add(field);
         }
         return edges.isEmpty()
@@ -102,10 +106,10 @@ final class NodeClassifier {
     }
 
     /**
-     * 可证明不可能承载翻译声明：叶子为基本类型，或 JDK 下的 final 类型且不是批量容器（Map / Iterable）。
+     * 可证明不可能承载翻译声明：叶子为基本类型，或 JDK 命名模块中的 final 类型且不是批量容器。
      * 用于字段声明类型与数组元素类型两处剪枝，数组先沿维度下钻到叶子。
      */
-    private static boolean isOpaque(Class<?> type) {
+    private static boolean isProvenNonTranslatable(Class<?> type) {
         Class<?> leaf = type;
         while (leaf.isArray()) {
             leaf = leaf.getComponentType();

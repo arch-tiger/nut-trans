@@ -80,9 +80,13 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
 
     /**
      * 解析单个码值；无对应译文时返回 null。
+     * <p>
+     * 契约：{@link #resolveAll(Collection)} 不得返回 null——未命中应返回空 Map，返回 null 直接抛 NPE。
      */
     default V resolveOne(K code) {
-        return resolveAll(Collections.singleton(code)).get(code);
+        final Map<K, V> all = resolveAll(Collections.singleton(code));
+        Objects.requireNonNull(all, "resolveAll must not return null");
+        return all.get(code);
     }
 
     /**
@@ -96,9 +100,13 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
 
     /**
      * 反向解析单个译文；无对应码值时返回 null。
+     * <p>
+     * 契约：{@link #reverseResolveAll(Collection)} 不得返回 null——未命中应返回空 Map，返回 null 直接抛 NPE。
      */
     default K reverseResolveOne(V value) {
-        return reverseResolveAll(Collections.singleton(value)).get(value);
+        final Map<V, K> all = reverseResolveAll(Collections.singleton(value));
+        Objects.requireNonNull(all, "reverseResolveAll must not return null");
+        return all.get(value);
     }
 
     /**

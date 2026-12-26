@@ -5,7 +5,7 @@ import io.github.archtiger.nut.trans.core.internal.walk.DescendableCache;
 /**
  * 深度遍历的可钻类型登记入口：扩展 {@link TransKit#applyDeep(Object)} 穿透的字段范围。
  * <p>
- * 默认只穿透四类容器与 {@code Translatable} 实现类；未登记的非 {@code Translatable} 包装层
+ * 默认只穿透三类容器（数组 / {@code Map} / {@code Iterable}）与 {@code Translatable} 实现类；未登记的非 {@code Translatable} 包装层
  * 判为标量，其内部对象不会被发现。本类登记的类型与包前缀追加到默认范围，登记不移除。
  * 须在首次 {@code applyDeep} 之前单线程完成，节点元数据按运行时类缓存且不失效。
  */

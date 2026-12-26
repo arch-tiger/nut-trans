@@ -57,12 +57,10 @@ public record TransDeclaration(
      * resolver 类型直接取注解的 {@link TransBind#resolver()}。
      * <p>
      * {@code bizType} 为业务实现类，用于沿继承链把 {@code MutableValue<T>} 的类型变量映射成运行时实参。
+     * 调用方（{@link TransDeclarationRegistry}）已保证字段标注 {@link TransBind}，本方法不重复判空。
      */
     public static TransDeclaration of(Class<?> bizType, Field target) {
         final TransBind binding = target.getAnnotation(TransBind.class);
-        if (binding == null) {
-            throw new IllegalArgumentException(TransBind.class.getName() + " missing on " + target.getName());
-        }
         if (Modifier.isStatic(target.getModifiers())) {
             throw new IllegalStateException(
                     TransBind.class.getName() + " field " + target.getName()
@@ -123,12 +121,18 @@ public record TransDeclaration(
 
     /**
      * 校验字段能从给定类沿继承链向上找到，缺失即抛声明非法异常；返回找到的 Field。
+     * origin 字段为 static 时直接抛声明非法——bytebean 不索引 static 字段，
+     * 运行期读写会报模糊错误，声明期拦截使错误位置与原因明确。
      */
     private static Field requireFieldReachable(Class<?> from, String fieldName) {
         final Field field = findField(from, fieldName);
         if (field == null) {
             throw new IllegalStateException("Origin" + " field " + fieldName
                     + " not reachable from " + from.getName() + " (checked up to Object)");
+        }
+        if (Modifier.isStatic(field.getModifiers())) {
+            throw new IllegalStateException("Origin field " + fieldName + " in "
+                    + field.getDeclaringClass().getName() + " must not be static");
         }
         return field;
     }

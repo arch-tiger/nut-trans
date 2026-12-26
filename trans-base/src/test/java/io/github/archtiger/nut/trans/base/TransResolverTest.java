@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.base;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -86,6 +87,21 @@ class TransResolverTest {
 
         assertEquals("甲", resolver.resolveOne(1));
         assertNull(resolver.resolveOne(999)); // miss 返回 null
+    }
+
+    // ========== TC-DICT-040: resolveAll 返回 null 时 resolveOne 抛 NPE ==========
+
+    @Test
+    void resolveOne_resolveAllReturnsNull_throwsNpe() {
+        final TransResolver<Integer, String> nullResolver = new TransResolver<>() {
+            @Override
+            public Map<Integer, String> resolveAll(Collection<Integer> codes) {
+                return null;
+            }
+        };
+        final NullPointerException ex = assertThrows(NullPointerException.class,
+                () -> nullResolver.resolveOne(1));
+        assertTrue(ex.getMessage().contains("resolveAll must not return null"), ex.getMessage());
     }
 
     // ========== TC-DICT-013: get 传带类体枚举常量的匿名子类直接报错（key 必须是声明类） ==========
