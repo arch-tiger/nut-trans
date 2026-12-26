@@ -69,12 +69,16 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     }
 
     /**
-     * 取枚举类共享的解析器；索引按枚举类懒建并经 {@link TransResolver} 门面注册，一个类只建一份。
+     * 取枚举类共享的解析器；索引按枚举类懒建并经 {@link TransResolverCache} 直接登记，一个类只建一份。
      * <p>
      * 入参由类型上界保证为实现 {@link Dict} 的枚举声明类。
+     * <p>
+     * 注意：绕过 {@link TransResolver#register} 门面直接登记缓存——门面已禁止字典枚举 key 经外部 factory 登记，
+     * 字典槽位必须由此处内部创建，保证 {@link Dict#getByKey}/{@link Dict#getByValue} 取到的恒为 {@link DictResolver}。
      */
+    @SuppressWarnings("unchecked")
     public static <K, V, E extends Enum<E> & Dict<K, V, E>> DictResolver<K, V> of(Class<E> enumType) {
-        return TransResolver.register(enumType, () -> new DictResolver<>(enumType));
+        return (DictResolver<K, V>) TransResolverCache.register(enumType, () -> new DictResolver<>(enumType));
     }
 
     public Map<Object, Dict<?, ?, ?>> getKeyToDict() {

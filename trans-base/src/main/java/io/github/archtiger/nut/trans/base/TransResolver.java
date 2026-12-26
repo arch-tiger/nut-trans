@@ -49,18 +49,23 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
     /**
      * 获取已注册的解析器实例；未注册时用工厂创建并注册。
      * <p>
-     * key 必须是合法字典类型（{@link Dict#isDict} 为 true，即枚举声明类）或
-     * {@link TransResolver} 实现类；其余类型（匿名枚举子类、接口自身、普通类）直接报错。
-     * 已注册时直接返回现有实例，不调用工厂。
+     * 仅接受 {@link TransResolver} 实现类作为 key。字典枚举声明类不允许经本入口登记——
+     * 字典槽位唯一由 {@link DictResolver#of} 内部创建（{@link DictResolver} 为 internal 类，外部无法提供
+     * 其工厂），从而保证 {@link Dict#getByKey}/{@link Dict#getByValue} 取到的解析器恒为 {@link DictResolver}，
+     * 不会被自定义解析器抢占槽位后强转崩溃。字典枚举请用 {@link #get(Class)} 懒建。
      *
      * @throws NullPointerException  key、factory 为 null
-     * @throws IllegalStateException key 既非合法字典类型也非 TransResolver 实现
+     * @throws IllegalStateException key 是合法字典类型（应由 {@link #get(Class)} 懒建），或既非字典类型也非 TransResolver 实现
      */
     @SuppressWarnings("unchecked")
     static <R extends TransResolver<?, ?>> R register(Class<? extends TransSource> key, Supplier<R> factory) {
         Objects.requireNonNull(key, "key must not be null");
         Objects.requireNonNull(factory, "factory must not be null");
-        if (Dict.isDict(key) || TransResolver.class.isAssignableFrom(key)) {
+        if (Dict.isDict(key)) {
+            throw new IllegalStateException("Dict enum " + key.getName()
+                    + " is bound internally by DictResolver; use TransResolver.get to resolve it");
+        }
+        if (TransResolver.class.isAssignableFrom(key)) {
             return (R) TransResolverCache.register(key, factory);
         }
         throw new IllegalStateException(

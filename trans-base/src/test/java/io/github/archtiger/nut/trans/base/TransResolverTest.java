@@ -123,6 +123,16 @@ class TransResolverTest {
         assertTrue(ex.getMessage().contains("must be a Dict enum or a TransResolver implementation"));
     }
 
+    // ========== TC-DICT-039: register 传合法字典声明类 + 外部 factory 直接报错 ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void register_dictEnumWithExternalFactory_rejected() {
+        final IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> TransResolver.register(RegisterNormDict.class, () -> new NoReverseResolver<>()));
+        assertTrue(ex.getMessage().contains("is bound internally by DictResolver"));
+    }
+
     // ========== TC-DICT-031: 已注册类型重复 register 直接复用，不调用工厂 ==========
 
     @Test
@@ -229,7 +239,7 @@ class TransResolverTest {
         }
     }
 
-    /** 与 DictWithBody 隔离缓存槽位的字典枚举，供 register 拒绝用例使用。 */
+    /** 与 DictWithBody 隔离缓存槽位的字典枚举，供 register 拒绝用例使用（匿名子类 / 合法声明类外部 factory）。 */
     enum RegisterNormDict implements Dict<Integer, String, RegisterNormDict> {
         A {
             @Override
