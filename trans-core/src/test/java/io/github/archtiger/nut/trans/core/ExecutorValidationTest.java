@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Collection;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,14 +69,14 @@ class ExecutorValidationTest {
         public String text;
     }
 
-    // @TransBind 标在 static 字段
+    // @TransBind 标在 static 字段：扫描期直接排除
     public static class StaticTarget implements Translatable {
         public Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class)
         static String text;
     }
 
-    // from 指向 static 字段
+    // from 仅能命中 static 字段
     public static class OriginStatic implements Translatable {
         static Integer code = 1;
         @TransBind(from = "code", resolver = TestResolvers.Empty.class)
@@ -166,20 +167,24 @@ class ExecutorValidationTest {
         assertTrue(e.getMessage().contains("from must not be blank"), e.getMessage());
     }
 
-    // TC-EXEC-059: @TransBind 标在 static 字段
+    // TC-EXEC-059: @TransBind 标在 static 字段——直接排除，零动作不报错
     @Test
-    void staticTarget_rejected() {
-        final IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> TransKit.apply(new StaticTarget()));
-        assertTrue(e.getMessage().contains("must not be static"), e.getMessage());
+    void staticTarget_ignored() {
+        StaticTarget.text = "原值";
+        try {
+            TransKit.apply(new StaticTarget());
+            assertEquals("原值", StaticTarget.text);
+        } finally {
+            StaticTarget.text = null;
+        }
     }
 
-    // TC-EXEC-090: from 指向 static 字段
+    // TC-EXEC-102: from 仅命中 static 字段——按找不到实例字段处理
     @Test
-    void staticOrigin_rejected() {
+    void staticOrigin_notReachable() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new OriginStatic()));
-        assertTrue(e.getMessage().contains("Origin field code") && e.getMessage().contains("must not be static"),
+        assertTrue(e.getMessage().contains("Origin field code") && e.getMessage().contains("not reachable"),
                 e.getMessage());
     }
 

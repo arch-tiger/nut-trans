@@ -108,7 +108,27 @@ class TransBindScanTest {
         public final MutableValue<List<String>> text = new MutableValue<>();
     }
 
-    // 抽象基类 MutableValue<T>，子类参数化为 Integer：T 应沿继承链解析成 Integer，类型校验生效
+    // MutableValue 的 T 为数组：字段类型是 MutableValue，但有效值类型是数组，仍属集合容器
+    public static class MutableValueArrayValue implements Translatable {
+        public Integer code = 1;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public final MutableValue<String[]> text = new MutableValue<>();
+    }
+
+    // 类型变量字段 T 归一为数组或参数化 List，有效值类型均为集合容器
+    public abstract static class TypeVariableBase<T> implements Translatable {
+        public T code;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    public static class ArrayBoundChild extends TypeVariableBase<String[]> {
+    }
+
+    public static class ListBoundChild extends TypeVariableBase<List<Integer>> {
+    }
+
+    // 抽象基类类型变量字段 T code，子类参数化为 Integer：T 应沿继承链解析成 Integer，类型校验生效
     public abstract static class AbstractBase<T> implements Translatable {
         public T code;
         @TransBind(from = "code", resolver = AnnotatedResolver.class)
@@ -183,6 +203,29 @@ class TransBindScanTest {
 
     public static class ParentFromChildChild extends ParentFromChildBase {
         public Integer childCode = 7;
+    }
+
+    // 子类 static 同名字段不参与扫描与遮蔽，父类实例字段的 @TransBind 声明仍生效
+    public static class StaticShadowParent {
+        public Integer code = 5;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    public static class StaticShadowChild extends StaticShadowParent implements Translatable {
+        static Integer code = 7;
+        static String text = "子类静态原值";
+    }
+
+    // 子类 static code 遮蔽父类实例 code，注解标在子类实例字段上：from 跳过 static 命中父类实例字段
+    public static class StaticOriginShadowParent {
+        public Integer code = 5;
+    }
+
+    public static class StaticOriginShadowChild extends StaticOriginShadowParent implements Translatable {
+        static Integer code = 7;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
     }
 
     // final 码值字段（origin）：final 字段可读不可写，正向翻译只读 origin 不写它，应正常生效
@@ -344,5 +387,51 @@ class TransBindScanTest {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new ParentFromChildChild()));
         assertTrue(e.getMessage().contains("not reachable"), e.getMessage());
+    }
+
+    // TC-EXEC-099: MutableValue<T> 的 T 为数组即抛（有效值类型为集合容器）
+    @Test
+    void mutableValueArrayValue_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new MutableValueArrayValue()));
+        assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
+    }
+
+    // TC-EXEC-100: 类型变量字段归一为数组即抛
+    @Test
+    void typeVariableArrayBound_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new ArrayBoundChild()));
+        assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
+    }
+
+    // TC-EXEC-101: 类型变量字段归一为参数化 List（原始类型 List）即抛
+    @Test
+    void typeVariableListBound_rejected() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new ListBoundChild()));
+        assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
+    }
+
+    // TC-EXEC-103: 子类 static 同名字段不参与扫描与遮蔽，父类实例字段声明仍生效
+    @Test
+    void scan_staticChildSameNameFields_ignored() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final StaticShadowChild bean = new StaticShadowChild();
+        TransKit.apply(bean);
+        assertEquals("T5", ((StaticShadowParent) bean).text);
+        assertEquals("子类静态原值", StaticShadowChild.text);
+    }
+
+    // TC-EXEC-104: from 查找跳过子类 static 同名字段，命中父类实例字段
+    @Test
+    void scan_fromSkipsStaticField() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final StaticOriginShadowChild bean = new StaticOriginShadowChild();
+        TransKit.apply(bean);
+        assertEquals("T5", bean.text);
     }
 }

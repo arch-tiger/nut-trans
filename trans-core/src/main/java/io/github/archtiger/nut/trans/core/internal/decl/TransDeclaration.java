@@ -53,7 +53,7 @@ public record TransDeclaration(
 
     /**
      * 由 {@link TransBind} 注解构建：Field 参数是"被写入的一方"（target），
-     * {@link TransBind#from()} 从 target 声明类沿继承链向上查找 origin 字段（读取的一方），
+     * {@link TransBind#from()} 从 target 声明类沿继承链向上查找实例 origin 字段（读取的一方），
      * 第一个命中即锁定、不下沉到子类，找不到即声明非法。
      * resolver 类型直接取注解的 {@link TransBind#resolver()}。
      * <p>
@@ -62,18 +62,13 @@ public record TransDeclaration(
      */
     public static TransDeclaration of(Class<?> bizType, Field target) {
         final TransBind binding = target.getAnnotation(TransBind.class);
-        if (Modifier.isStatic(target.getModifiers())) {
-            throw new IllegalStateException(
-                    TransBind.class.getName() + " field " + target.getName()
-                            + " in " + target.getDeclaringClass().getName() + " must not be static");
-        }
         final String originName = binding.from();
         if (originName == null || originName.isBlank()) {
             throw new IllegalStateException(TransBind.class.getName() + " from must not be blank in "
                     + target.getName() + " of " + target.getDeclaringClass().getName());
         }
         final Field originField = requireFieldReachable(target.getDeclaringClass(), originName);
-        // 字段类型合法性：origin / target 不得是集合容器；MutableValue 的 T 必须沿 bizType 归一为具体 Class
+        // 字段类型合法性：origin / target 的有效值类型不得是集合容器，且须沿 bizType 归一为具体 Class
         rejectContainerField(bizType, originField, "origin");
         rejectContainerField(bizType, target, "target");
         return new TransDeclaration(originName, target.getName(), binding.resolver(), binding.reverse(),
@@ -101,18 +96,17 @@ public record TransDeclaration(
     }
 
     /**
-     * 拒绝容器字段：字段声明类型是 {@link Collection} / {@link Map} / 数组即抛；
-     * 字段有效值类型沿 {@code bizType} 继承链归一后不是具体 Class 即抛
-     * （raw type 裸用、嵌套参数化类型、通配符或未实参化变量无法归一为具体 Class），
+     * 拒绝容器字段：字段声明类型或有效值类型（含 {@link MutableValue} 的 T 与类型变量归一结果）
+     * 是 {@link Collection} / {@link Map} / 数组即抛；有效值类型沿 {@code bizType} 继承链归一后
+     * 不是具体 Class 即抛（raw type 裸用、嵌套参数化类型、通配符或未实参化变量无法归一为具体 Class），
      * 显式 {@code MutableValue<Object>} 或类型变量绑定到 {@code Object} 时允许。
      */
     private static void rejectContainerField(Class<?> bizType, Field field, String role) {
-        final Class<?> type = field.getType();
-        if (type.isArray() || Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type)) {
+        final Class<?> valueType = resolveValueType(bizType, field);
+        if (isContainer(field.getType()) || (valueType != null && isContainer(valueType))) {
             throw new IllegalStateException(role + " field " + field.getName() + " in "
                     + field.getDeclaringClass().getName() + " must not be a collection container");
         }
-        final Class<?> valueType = resolveValueType(bizType, field);
         if (valueType == null || valueType == MutableValue.class) {
             throw new IllegalStateException(role + " field " + field.getName() + " in "
                     + field.getDeclaringClass().getName() + " declares without a concrete single value type "
@@ -120,10 +114,12 @@ public record TransDeclaration(
         }
     }
 
+    private static boolean isContainer(Class<?> type) {
+        return type.isArray() || Collection.class.isAssignableFrom(type) || Map.class.isAssignableFrom(type);
+    }
+
     /**
-     * 校验字段能从给定类沿继承链向上找到，缺失即抛声明非法异常；返回找到的 Field。
-     * origin 字段为 static 时直接抛声明非法——bytebean 不索引 static 字段，
-     * 运行期读写会报模糊错误，声明期拦截使错误位置与原因明确。
+     * 校验字段能从给定类沿继承链向上找到实例字段，缺失即抛声明非法异常；返回找到的 Field。
      */
     private static Field requireFieldReachable(Class<?> from, String fieldName) {
         final Field field = findField(from, fieldName);
@@ -131,20 +127,17 @@ public record TransDeclaration(
             throw new IllegalStateException("Origin" + " field " + fieldName
                     + " not reachable from " + from.getName() + " (checked up to Object)");
         }
-        if (Modifier.isStatic(field.getModifiers())) {
-            throw new IllegalStateException("Origin field " + fieldName + " in "
-                    + field.getDeclaringClass().getName() + " must not be static");
-        }
         return field;
     }
 
     /**
-     * 沿继承链向上（含该类自身）按名字找 declared 字段，到 Object 仍未找到返回 null。
+     * 沿继承链向上（含该类自身）按名字找非 static、非合成 declared 字段，到 Object 仍未找到返回 null。
      */
     private static Field findField(Class<?> from, String fieldName) {
         for (Class<?> c = from; c != null && c != Object.class; c = c.getSuperclass()) {
             for (Field f : c.getDeclaredFields()) {
-                if (f.getName().equals(fieldName)) return f;
+                if (f.getName().equals(fieldName)
+                        && !Modifier.isStatic(f.getModifiers()) && !f.isSynthetic()) return f;
             }
         }
         return null;

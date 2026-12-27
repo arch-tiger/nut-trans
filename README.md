@@ -96,7 +96,7 @@ public record Order(
 }
 ```
 
-普通可变字段直接用类型本身即可回填；`record` 与 `final` 字段不可 setter，用 `MutableValue<T>` 容器——字段引用不变，翻译经 `set()` 原地更新内部值。`MutableValue` 仅此设计意图，不是集合容器，T 必须为具体单值类型。
+普通可变字段直接用类型本身即可回填；`record` 与 `final` 字段不可 setter，用 `MutableValue<T>` 容器——字段引用不变，翻译经 `set()` 原地更新内部值。`MutableValue` 仅此设计意图，是装载单值的特殊容器而非集合容器，T 必须为具体单值类型（不得为 `Collection` / `Map` / 数组）。
 
 使用字典枚举时，`resolver` 直接指向枚举类：`@TransBind(from = "status", resolver = OrderStatusDict.class)`。
 
@@ -173,10 +173,10 @@ plant-zen:
 
 ### 声明翻译关系
 
-类型实现 `Translatable`，在被写入的字段（target）上用 `@TransBind` 声明读取字段 `from`（origin）、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）：正向写入译文字段、从码值字段读；反向写入码值字段、从译文字段读。写入字段（target）是 `@TransBind` 直接标注的字段本身；注解扫描沿当前类到父类收集全部带注解字段，带注解的同名字段子类在前、先到先得，子类无注解的同名普通字段不遮蔽父类声明。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，第一个命中即锁定、运行期按该声明 Field 精确取槽位读写，不下沉到子类（不支持由父类字段引用子类字段）。翻译为一对一单值关系，读取字段（origin）与写入字段（target）本身不得为集合容器（`Collection` / `Map` / 数组）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，T 不得为 raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
+类型实现 `Translatable`，在被写入的字段（target）上用 `@TransBind` 声明读取字段 `from`（origin）、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）：正向写入译文字段、从码值字段读；反向写入码值字段、从译文字段读。写入字段（target）是 `@TransBind` 直接标注的字段本身；注解扫描沿当前类到父类收集全部带注解字段，带注解的同名字段子类在前、先到先得，子类无注解的同名普通字段不遮蔽父类声明。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，第一个命中即锁定、运行期按该声明 Field 精确取槽位读写，不下沉到子类（不支持由父类字段引用子类字段）。注解扫描与 `from` 查找均只针对实例字段，`static` 与合成字段直接排除——标在 `static` 字段上的注解不生效，也不遮蔽父类实例同名字段。翻译为一对一单值关系，读取字段（origin）与写入字段（target）的有效值类型不得为集合容器（`Collection` / `Map` / 数组，含类型变量归一结果）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，`MutableValue` 是装载单值的特殊容器，其 T 同样不得为集合容器、raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
 
 - **抛异常**：
-  - 扫描期：`from` 为空白或沿继承链找不到；标注字段为 `static`；同一写入字段被多条声明写入；读取字段、写入字段为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，按 `reverse` 方向校验——正向读取字段（origin）匹配 `K`、写入字段（target）匹配 `V`，反向读取字段（origin）匹配 `V`、写入字段（target）匹配 `K`；仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配。
+  - 扫描期：`from` 为空白或沿继承链找不到；同一写入字段被多条声明写入；读取字段、写入字段的有效值类型（含 `MutableValue<T>` 的 T 与类型变量归一结果）为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，按 `reverse` 方向校验——正向读取字段（origin）匹配 `K`、写入字段（target）匹配 `V`，反向读取字段（origin）匹配 `V`、写入字段（target）匹配 `K`；仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配。
   - 执行计划构建期：写入字段无 `setter`（不可写，`MutableValue` 容器除外）；读取字段与写入字段为同一字段；某字段被一条声明写入又被另一条读取。
 - **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind` 也不参与扫描与翻译。
 

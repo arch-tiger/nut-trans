@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * {@link JsonCreator} 标注带参构造器，反序列化时按宿主字段泛型实参包回容器。
  * 仅在 classpath 存在 Jackson 时生效，其他序列化框架不受影响。
  *
- * @param <T> 内部值类型，与翻译字段的原始类型一致
+ * @param <T> 内部值类型；翻译场景下须为具体单值类型，不得为集合容器（{@code Collection} / {@code Map} / 数组）
  * @author : LiXin
  * @date : 2026/12/23
  */

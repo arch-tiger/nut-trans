@@ -12,7 +12,7 @@ import java.lang.annotation.Target;
  * 注解永远标在被写入的字段上，{@link #from()} 始终指向被读取的字段。
  * 正向（reverse = false，默认）写入译文字段、from 指向码值字段；
  * 反向（reverse = true）写入码值字段、from 指向译文字段。
- * from 从标注字段的声明类沿继承链向上查找，第一个命中即锁定、不下沉到子类，找不到立即报错。
+ * from 从标注字段的声明类沿继承链向上查找实例字段，第一个命中即锁定、不下沉到子类，找不到立即报错。
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
@@ -21,7 +21,7 @@ public @interface TransBind {
     /**
      * 读取字段名（from）：正向取码值字段、反向取译文字段；值读出后作为解析器入参，
      * 解析结果写入标注字段。
-     * 从标注字段的声明类沿继承链向上查找，第一个命中即锁定、不下沉到子类，到 Object 仍未找到即声明非法。
+     * 从标注字段的声明类沿继承链向上查找实例字段，第一个命中即锁定、不下沉到子类，到 Object 仍未找到即声明非法。
      */
     String from();
 
