@@ -42,12 +42,12 @@ public final class TransDeclarationRegistry {
     }
 
     /**
-     * 沿继承链收集 {@link TransBind} 声明；子类同名字段遮蔽父类时跳过父类那份，
-     * static 与合成字段跳过。字段来自 ByteBean {@link ReflectUtil#getFields}。
+     * 沿继承链（子类在前）收集 {@link TransBind} 声明；同名字段仅在带注解的声明间先到先得，
+     * 子类无注解同名普通字段不遮蔽父类声明。static 与合成字段跳过，字段来自 ByteBean {@link ReflectUtil#getFields}。
      */
     private static Optional<Map<String, TransDeclaration>> scan(Class<? extends Translatable> type) {
         final List<TransDeclaration> metas = new ArrayList<>();
-        final Set<String> shadowed = new HashSet<>();
+        final Set<String> declaredTargets = new HashSet<>();
         for (Field field : ReflectUtil.getFields(type)) {
             if (field.isSynthetic()) continue;
             if (Modifier.isStatic(field.getModifiers())) {
@@ -57,10 +57,8 @@ public final class TransDeclarationRegistry {
                 }
                 continue;
             }
-            if (!shadowed.add(field.getName())) continue;
-            if (field.getAnnotation(TransBind.class) != null) {
-                metas.add(TransDeclaration.of(type, field));
-            }
+            if (field.getAnnotation(TransBind.class) == null || !declaredTargets.add(field.getName())) continue;
+            metas.add(TransDeclaration.of(type, field));
         }
         if (metas.isEmpty()) {
             return Optional.empty();

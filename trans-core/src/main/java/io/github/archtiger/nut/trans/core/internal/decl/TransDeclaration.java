@@ -37,7 +37,7 @@ public record TransDeclaration(
         Class<?> originType,
         // 写入字段（target）的有效值类型（MutableValue<T> 取 T），构建期用于校验解析器返回值类型。
         Class<?> targetType,
-        // 读取字段的声明 Field：from 沿继承链向上命中的第一个，供执行期按精确 Field 取索引。
+        // 读取字段的声明 Field：from 从标注字段声明类向上命中的第一个，供执行期按精确 Field 取索引。
         Field originField,
         // 写入字段的声明 Field：@TransBind 标注的字段本身，供执行期按精确 Field 取索引。
         Field targetField,
@@ -53,7 +53,8 @@ public record TransDeclaration(
 
     /**
      * 由 {@link TransBind} 注解构建：Field 参数是"被写入的一方"（target），
-     * {@link TransBind#from()} 沿继承链向上查找 origin 字段（读取的一方），找不到即声明非法。
+     * {@link TransBind#from()} 从 target 声明类沿继承链向上查找 origin 字段（读取的一方），
+     * 第一个命中即锁定、不下沉到子类，找不到即声明非法。
      * resolver 类型直接取注解的 {@link TransBind#resolver()}。
      * <p>
      * {@code bizType} 为业务实现类，用于沿继承链把 {@code MutableValue<T>} 的类型变量映射成运行时实参。

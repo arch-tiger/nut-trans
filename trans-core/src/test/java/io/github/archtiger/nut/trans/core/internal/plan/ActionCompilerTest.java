@@ -25,7 +25,7 @@ class ActionCompilerTest {
         }
     }
 
-    // TC-EXEC-061: 同一写字段被两条声明共享（注解入口下写字段唯一，编译期仍防御性拒绝）
+    // TC-EXEC-061: 同一写字段被两条声明共享（注解入口下同名字段子类在前先到先得，编译期仍防御性拒绝）
     @Test
     void duplicateWriteTarget_rejected() throws Exception {
         TransResolver.register(DupResolver.class, DupResolver::new);

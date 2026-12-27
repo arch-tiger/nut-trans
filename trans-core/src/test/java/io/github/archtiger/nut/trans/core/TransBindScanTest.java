@@ -164,6 +164,27 @@ class TransBindScanTest {
         public final String text = "子类原值";
     }
 
+    // 父类声明带注解，子类仅以无注解同名字段遮蔽 target：父类声明仍生效
+    public static class PlainShadowParent {
+        public Integer code = 5;
+        @TransBind(from = "code", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    public static class PlainShadowChild extends PlainShadowParent implements Translatable {
+        public String text = "子类原值";
+    }
+
+    // 父类声明的 from 指向子类字段：只沿声明类向上查找，不下沉到子类
+    public static class ParentFromChildBase implements Translatable {
+        @TransBind(from = "childCode", resolver = AnnotatedResolver.class)
+        public String text;
+    }
+
+    public static class ParentFromChildChild extends ParentFromChildBase {
+        public Integer childCode = 7;
+    }
+
     // final 码值字段（origin）：final 字段可读不可写，正向翻译只读 origin 不写它，应正常生效
     public static class FinalOrigin implements Translatable {
         public final Integer code = 1;
@@ -304,5 +325,24 @@ class TransBindScanTest {
         final FinalOrigin bean = new FinalOrigin();
         TransKit.apply(bean);
         assertEquals("T1", bean.text);
+    }
+
+    // TC-EXEC-097: 子类无注解同名字段不遮蔽父类 @TransBind 声明
+    @Test
+    void scan_unannotatedChildSameNameTarget_parentDeclarationApplies() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final PlainShadowChild bean = new PlainShadowChild();
+        TransKit.apply(bean);
+        assertEquals("T5", ((PlainShadowParent) bean).text);
+        assertEquals("子类原值", bean.text);
+    }
+
+    // TC-EXEC-098: 父类声明的 from 不下沉到子类字段
+    @Test
+    void scan_fromInChildNotReachableFromParent_throws() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransKit.apply(new ParentFromChildChild()));
+        assertTrue(e.getMessage().contains("not reachable"), e.getMessage());
     }
 }
