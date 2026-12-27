@@ -106,8 +106,7 @@ public class OrderStatusResolver implements TransResolver<Integer, String> {
 
 该解析器仅实现正向 `resolveAll`；若需做反向翻译，还须覆盖 `reverseResolveAll`（字典枚举自带双向解析）。
 
-**3. DTO 配置**：类型实现 `Translatable`，`@TransBind` 标在被写入的目标字段上，`from` 指向被读取的来源字段。普通可变字段直接用类型本身即可回填（需提供
-setter，可用 Lombok `@Data` 生成）：
+**3. DTO 配置**：类型实现 `Translatable`，`@TransBind` 标在被写入的目标字段上，`from` 指向被读取的来源字段。普通非 final 字段直接用类型本身即可回填——框架经 ByteBean 直接写字段，无需 setter：
 
 ```java
 public class Order {
@@ -118,7 +117,7 @@ public class Order {
 }
 ```
 
-若 DTO 为 `record` 或字段为 `final`，无法 setter 回填，用 `MutableValue<T>` 容器——字段引用不变，翻译经 `set()` 原地更新内部值；此时
+若 DTO 为 `record` 或字段为 `final`，字段不可直接写入，用 `MutableValue<T>` 容器——字段引用不变，翻译经 `set()` 原地更新内部值；此时
 `resolver` 可直接指向字典枚举类：
 
 ```java
@@ -224,8 +223,8 @@ plant-zen:
 
 **总原则：配置错误由框架负责，立即抛异常；数据缺失由应用方负责，框架静默跳过不干预。**
 
-- **配置错误（抛异常）**：声明、注册、登记与执行期的非法配置立即抛 `IllegalStateException`（个别为 `NullPointerException` /
-  `UnsupportedOperationException`），不吞异常。
+- **配置错误（抛异常）**：声明、注册、登记与执行期的非法配置立即抛 `IllegalStateException`（个别为 `IllegalArgumentException` /
+  `NullPointerException` / `UnsupportedOperationException`），不吞异常。
 - **数据缺失（不处理）**：读取字段（`from`）为 null、容器为 null、解析结果未命中，均不调用解析器、不写字段，保留原值，不抛异常。
 
 具体异常类型与消息见[使用说明](docs/使用说明.md#异常与边界)。
@@ -248,7 +247,7 @@ plant-zen:
       裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V`
       不匹配：以解析器类型为主，按 `reverse` 方向校验——正向读取字段（origin）匹配 `K`、写入字段（target）匹配 `V`
       ，反向读取字段（origin）匹配 `V`、写入字段（target）匹配 `K`；仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配。
-    - 执行计划构建期：写入字段无 `setter`（不可写，`MutableValue` 容器除外）；读取字段与写入字段为同一字段；某字段被一条声明写入又被另一条读取。
+    - 执行计划构建期：写入字段为 final 不可直接写入（`MutableValue` 容器除外）；读取字段与写入字段为同一字段；某字段被一条声明写入又被另一条读取。
 - **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind` 也不参与扫描与翻译。
 
 ### 正向翻译（码值 → 译文）
