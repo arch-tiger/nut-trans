@@ -6,7 +6,8 @@ import com.fasterxml.jackson.annotation.JsonValue;
 /**
  * 可变值容器：在不可变字段上提供可写槽位，供翻译回填原地更新。
  * <p>
- * 纯值载体，不含翻译语义；翻译声明由 {@link TransBind} 驱动，本容器只是被写入的字段类型。
+ * 引用语义的可变单值槽位，不重写 {@code equals} / {@code hashCode}，不含翻译语义；
+ * 翻译声明由 {@link TransBind} 驱动，本容器只是被写入的字段类型。
  * <p>
  * JSON 拉平：{@link JsonValue} 标注 {@link #get()}，序列化时直接输出内部值；
  * {@link JsonCreator} 标注带参构造器，反序列化时按宿主字段泛型实参包回容器。
@@ -47,5 +48,13 @@ public final class MutableValue<T> {
      */
     public void set(T value) {
         this.value = value;
+    }
+
+    /**
+     * 输出内部值，供日志与调试读取。
+     */
+    @Override
+    public String toString() {
+        return String.valueOf(value);
     }
 }

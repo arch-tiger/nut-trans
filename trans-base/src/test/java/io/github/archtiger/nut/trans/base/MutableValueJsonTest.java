@@ -81,6 +81,13 @@ class MutableValueJsonTest {
         assertEquals(0.13, restored.tax.get());
     }
 
+    // TC-DICT-050: toString 输出内部值，空容器输出 "null"
+    @Test
+    void toStringOutputsInnerValue() {
+        assertEquals("已支付", new MutableValue<>("已支付").toString());
+        assertEquals("null", new MutableValue<>().toString());
+    }
+
     /**
      * 测试用载体类：public 字段简化断言。
      */
