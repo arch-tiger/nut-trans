@@ -16,7 +16,7 @@
 
 - JDK 17+。
 - 仅用核心能力：引入 `trans-core`，无额外运行时要求。
-- Spring Boot 集成：引入 `trans-spring-boot-starter`。starter 不传递 Spring Boot 版本，3.x / 4.x 均可使用；`@NutTrans` 由 AOP 切面生效，classpath 需存在 AspectJ（Spring Boot 3.x 用 `spring-boot-starter-aop`，4.x 用 `spring-boot-starter-aspectj`）。
+- Spring Boot 集成：引入 `trans-spring-boot-starter`。starter 不传递 Spring Boot 版本，3.x / 4.x 均可使用；`@NutTrans` 通过标准 Spring AOP `PointcutAdvisor` Bean 生效，classpath 需存在 AspectJ（Spring Boot 3.x 用 `spring-boot-starter-aop`，4.x 用 `spring-boot-starter-aspectj`）。starter 不自行开启代理，是否开启 AOP 由 Spring 容器与应用决定：开启即生效，未开启即不生效；Spring AOP 固有拦截边界见「`@NutTrans`」一节。
 
 基础使用：
 
@@ -146,6 +146,8 @@ public class OrderService {
 
 `@NutTrans` 独立使用：只直接标在方法上生效（`@Target(METHOD)`），不作为元注解标在其他注解上，也不通过其他注解间接生效；实现类方法未标注时，其接口或父类同签名方法上直接存在的 `@NutTrans` 同样生效，不依赖与其他注解配合。
 
+`@NutTrans` 的生效前提是 Spring 容器已开启 AOP 代理（是否开启由应用决定，Spring 直接用法）；Spring AOP 固有边界：final 类、private / final 方法、同类内部自调用无法被拦截，静默不翻译。
+
 深度遍历会自动解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类；单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。若还需穿透未实现 `Translatable` 的中间类型，须在首次 `applyDeep`（含 `@NutTrans` 触发）之前登记该类型或其基础包名（与 Spring `scanBasePackages` 一致：按包边界匹配该包及其子包，如 `com.daju.dms` 覆盖该包及所有子包、不命中 `com.daju.dms2.Foo`；参数按基础包名解析，不定义通配符语法）：
 
 ```yaml
@@ -173,10 +175,10 @@ plant-zen:
 
 ### 声明翻译关系
 
-类型实现 `Translatable`，在被写入的字段（target）上用 `@TransBind` 声明读取字段 `from`（origin）、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）：正向写入译文字段、从码值字段读；反向写入码值字段、从译文字段读。写入字段（target）是 `@TransBind` 直接标注的字段本身；注解扫描沿当前类到父类收集全部带注解字段，带注解的同名字段子类在前、先到先得，子类无注解的同名普通字段不遮蔽父类声明。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，第一个命中即锁定、运行期按该声明 Field 精确取槽位读写，不下沉到子类（不支持由父类字段引用子类字段）。注解扫描与 `from` 查找均只针对实例字段，`static` 与合成字段直接排除——标在 `static` 字段上的注解不生效，也不遮蔽父类实例同名字段。翻译为一对一单值关系，读取字段（origin）与写入字段（target）的有效值类型不得为集合容器（`Collection` / `Map` / 数组，含类型变量归一结果）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，`MutableValue` 是装载单值的特殊容器，其 T 同样不得为集合容器、raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
+类型实现 `Translatable`，在被写入的字段（target）上用 `@TransBind` 声明读取字段 `from`（origin）、解析器 `resolver` 与方向 `reverse`（默认 `false` 正向）：正向写入译文字段、从码值字段读；反向写入码值字段、从译文字段读。写入字段（target）是 `@TransBind` 直接标注的字段本身；注解扫描沿当前类到父类收集全部带注解字段，带注解的同名字段子类在前、先到先得，子类无注解的同名普通字段不遮蔽父类声明。`from` 以标注字段的声明类为起点，沿继承链向上（到 `Object` 前）查找来源字段，第一个命中即锁定、运行期按该声明 Field 精确取槽位读写，不下沉到子类（不支持由父类字段引用子类字段）。注解扫描与 `from` 查找均只针对实例字段，`static` 与合成字段直接排除——标在 `static` 字段上的注解不生效，也不遮蔽父类实例同名字段。翻译为一对一单值关系，读取字段（origin）与写入字段（target）的有效值类型不得为集合容器（`Collection` / `Map` / 数组，含类型变量归一结果）；字段为 `MutableValue<T>` 时容器字段可声明为 `final`，`MutableValue` 是装载单值的特殊容器，其 T 同样不得为集合容器（`Collection` / `Map` / 数组）、raw type 裸用、嵌套参数化类型或未实参化的类型变量（显式 `Object` 允许），聚键读 `get()`、回填经 `set()` 原地更新，K/V 匹配按 T 判定。
 
 - **抛异常**：
-  - 扫描期：`from` 为空白或沿继承链找不到；同一写入字段被多条声明写入；读取字段、写入字段的有效值类型（含 `MutableValue<T>` 的 T 与类型变量归一结果）为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，按 `reverse` 方向校验——正向读取字段（origin）匹配 `K`、写入字段（target）匹配 `V`，反向读取字段（origin）匹配 `V`、写入字段（target）匹配 `K`；仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配。
+  - 扫描期：`from` 为空白或沿继承链找不到；读取字段、写入字段的有效值类型（含 `MutableValue<T>` 的 T 与类型变量归一结果）为集合容器（`Collection` / `Map` / 数组）；`MutableValue<T>` 的 T 不是具体单值类型（raw type 裸用、嵌套参数化类型或未实参化的类型变量）；注解指定的解析器未注册且非字典枚举；字段有效类型与解析器 `K` / `V` 不匹配：以解析器类型为主，按 `reverse` 方向校验——正向读取字段（origin）匹配 `K`、写入字段（target）匹配 `V`，反向读取字段（origin）匹配 `V`、写入字段（target）匹配 `K`；仅基本类型与对应包装类互认，父子类型与跨宽数值均不匹配。
   - 执行计划构建期：写入字段无 `setter`（不可写，`MutableValue` 容器除外）；读取字段与写入字段为同一字段；某字段被一条声明写入又被另一条读取。
 - **不处理**：对象未实现 `Translatable` 时，即使字段标注 `@TransBind` 也不参与扫描与翻译。
 
@@ -196,7 +198,7 @@ plant-zen:
 
 ### 解析器与字典
 
-普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 须为具体解析器实现类，接口与抽象类拒绝，`R extends TransResolver<?, ?>`）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`（参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体 `Class` 或在解析器内部完成转换。
+普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 须为具体解析器实现类，接口与抽象类拒绝，`R extends TransResolver<?, ?>`）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按 Spring AOP 去代理后的原始类（`Advised` / CGLIB）登记；非 `Advised` 的手工 JDK 代理无法解包，启动期按 `Invalid resolver key` 失败。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`（参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体 `Class` 或在解析器内部完成转换。
 
 - **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体 `TransResolver` 实现类（含接口、抽象类，消息含 `must be a Dict enum or a TransResolver implementation`）、`register` 传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；`Dict.getByKey` / `Dict.getByValue` 的 `clazz` 为 `null`（`NullPointerException`，消息 `clazz must not be null`）或非合法字典声明类（`IllegalStateException`，消息含 `must be a Dict enum declaration class`）；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
 
@@ -204,7 +206,7 @@ plant-zen:
 
 `applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或基础包名；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。`Map` 只解包 `value`，其 `key` 一律不参与翻译——key 是 Map 的身份标识，翻译会改写其字段、破坏 `equals/hashCode` 稳定性导致条目无法定位，与 key 是否实现 `Translatable` 无关。单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。
 
-- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、基础包名为 `null` / 空、登记 JDK 命名模块的类型或与 JDK 命名模块包重叠的基础包名（如 `com` / `org` 含 `com.sun.*` / `org.ietf.jgss`）、yml 类型名无法加载。
+- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、登记数组类型、基础包名为 `null` / 空、登记 JDK 命名模块的类型或与 JDK 命名模块包重叠的基础包名（如 `com` / `org` 含 `com.sun.*` / `org.ietf.jgss`）、yml 类型名无法加载。
 - **不处理**：未登记的非 `Translatable` 包装层不穿透，其内部的 `Translatable` 不会被发现；`@NutTrans` 标在类或字段上不生效；`Map` 的 key。
 
 ### 跳过不翻译

@@ -425,4 +425,17 @@ class ObjectWalkerTest {
         assertTrue(e.getMessage().contains("JDK package prefix java.util cannot be registered as descendable"),
                 e.getMessage());
     }
+
+    // TC-EXEC-107: TransTraversal.register(数组类型) 抛 IAE
+    @Test
+    void registerArrayType_throwsIae() {
+        final IllegalArgumentException jdkArray = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.register(String[].class));
+        assertTrue(jdkArray.getMessage().contains("Array type")
+                && jdkArray.getMessage().contains("cannot be registered as descendable"), jdkArray.getMessage());
+        final IllegalArgumentException bizArray = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.register(ObjectWalkerTest[].class));
+        assertTrue(bizArray.getMessage().contains("Array type")
+                && bizArray.getMessage().contains("cannot be registered as descendable"), bizArray.getMessage());
+    }
 }

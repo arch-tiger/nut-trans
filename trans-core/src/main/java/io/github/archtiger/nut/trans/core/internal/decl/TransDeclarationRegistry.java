@@ -15,7 +15,7 @@ import java.util.*;
  * 翻译声明注册表：按业务类型缓存扫描结果，无声明时缓存 {@link Optional#empty()}。
  * <p>
  * 注解扫描、解析器 K/V 严格匹配校验与缓存同在此处，外部只需 {@link #get}；首次 get 时扫描并锁定结果，之后只读复用。
- * 同一目标字段被多条声明写入时立即抛异常。缓存不失效，类型卸载时随之回收。
+ * 带注解的同名字段子类在前先到先得。缓存不失效，类型卸载时随之回收。
  *
  * @author : LiXin
  * @date : 2026/12/11
@@ -58,10 +58,7 @@ public final class TransDeclarationRegistry {
         }
         final Map<String, TransDeclaration> table = new HashMap<>(metas.size());
         for (TransDeclaration meta : metas) {
-            if (table.putIfAbsent(meta.targetName(), meta) != null) {
-                throw new IllegalStateException("Field " + meta.targetName()
-                        + " has more than one translation declaration in " + type.getName());
-            }
+            table.put(meta.targetName(), meta);
             validateTypes(meta);
         }
         return Optional.of(Collections.unmodifiableMap(table));
@@ -77,27 +74,28 @@ public final class TransDeclarationRegistry {
         final TransResolver<?, ?> resolver = TransResolver.get(meta.resolver());
         final Class<?> keyType = wrap(resolver.keyType());
         final Class<?> valueType = wrap(resolver.valueType());
+        final String declaration = meta.originName() + " -> " + meta.targetName();
         if (meta.reverse()) {
             requireMatch("Origin", meta.originName(), meta.originType(), "value", resolver.valueType(),
-                    meta.resolver(), meta.targetName(), valueType);
+                    meta.resolver(), declaration, valueType);
             requireMatch("Target", meta.targetName(), meta.targetType(), "key", resolver.keyType(),
-                    meta.resolver(), meta.originName(), keyType);
+                    meta.resolver(), declaration, keyType);
         } else {
             requireMatch("Origin", meta.originName(), meta.originType(), "key", resolver.keyType(),
-                    meta.resolver(), meta.targetName(), keyType);
+                    meta.resolver(), declaration, keyType);
             requireMatch("Target", meta.targetName(), meta.targetType(), "value", resolver.valueType(),
-                    meta.resolver(), meta.originName(), valueType);
+                    meta.resolver(), declaration, valueType);
         }
     }
 
     private static void requireMatch(String role, String fieldName, Class<?> fieldType,
                                      String expectedRole, Class<?> expectedType,
-                                     Class<? extends TransSource> resolverClass, String otherField,
+                                     Class<? extends TransSource> resolverClass, String declaration,
                                      Class<?> normalizedExpected) {
         if (wrap(fieldType) != normalizedExpected) {
             throw new IllegalStateException(role + " field " + fieldName + " of type " + fieldType.getName()
                     + " does not match resolver " + expectedRole + " type " + expectedType.getName()
-                    + " of " + resolverClass.getName() + " in " + otherField);
+                    + " of " + resolverClass.getName() + " in declaration " + declaration);
         }
     }
 

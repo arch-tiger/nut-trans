@@ -124,7 +124,7 @@ public record TransDeclaration(
     private static Field requireFieldReachable(Class<?> from, String fieldName) {
         final Field field = findField(from, fieldName);
         if (field == null) {
-            throw new IllegalStateException("Origin" + " field " + fieldName
+            throw new IllegalStateException("Origin field " + fieldName
                     + " not reachable from " + from.getName() + " (checked up to Object)");
         }
         return field;

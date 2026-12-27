@@ -1,5 +1,6 @@
 package io.github.archtiger.nut.trans.spring.aop;
 
+import org.aopalliance.intercept.MethodInvocation;
 import io.github.archtiger.nut.trans.base.NutTrans;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransPosition;
@@ -14,7 +15,10 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.EnableAspectJAutoProxy;
+import org.springframework.util.ReflectionUtils;
 
+import java.lang.reflect.AccessibleObject;
+import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Collection;
 import java.util.Map;
@@ -79,18 +83,25 @@ class TransAspectTest {
         });
     }
 
-    // TC-SPRING-015: 位置为 null 时零动作（源码注解不可赋 null，直接驱动切面验证该分支）
+    // TC-SPRING-015: 位置为 null 时零动作（直接驱动 invoke，无 @NutTrans 注解）
     @Test
-    void nullPosition_zeroAction() {
-        final NutTrans nullPosition = (NutTrans) Proxy.newProxyInstance(
-                NutTrans.class.getClassLoader(),
-                new Class<?>[]{NutTrans.class},
-                (proxy, method, args) -> method.getName().equals("value") ? null : method.getDefaultValue());
+    void nullPosition_zeroAction() throws Throwable {
         final OrderVO vo = new OrderVO(1001L);
+        final Method method = ReflectionUtils.findMethod(TransAspectTest.class, "noAnnotation");
+        final MethodInvocation invocation = new MethodInvocation() {
+            @Override public Method getMethod() { return method; }
+            @Override public Object[] getArguments() { return new Object[0]; }
+            @Override public Object proceed() throws Throwable { return vo; }
+            @Override public Object getThis() { return null; }
+            @Override public AccessibleObject getStaticPart() { return method; }
+        };
 
-        new TransAspect().translateReturn(nullPosition, vo);
+        new TransAspect().invoke(invocation);
 
         assertThat(vo.userName).isNull();
+    }
+
+    private void noAnnotation() {
     }
 
     // TC-SPRING-016: 方法抛异常时不执行返回值翻译

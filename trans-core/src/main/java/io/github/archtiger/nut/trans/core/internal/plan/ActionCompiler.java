@@ -127,6 +127,7 @@ public final class ActionCompiler {
             throw new IllegalStateException(
                     "Origin and target must differ: " + binding.readField().getName() + " in " + type.getName());
         }
+        // 内部不变量兜底：注解入口的同名字段已先到先得，仅直接构造 TransDeclaration 可达
         if (writes.putIfAbsent(writeIndex, binding.writeField().getName()) != null) {
             throw new IllegalStateException(
                     "Field " + binding.writeField().getName()

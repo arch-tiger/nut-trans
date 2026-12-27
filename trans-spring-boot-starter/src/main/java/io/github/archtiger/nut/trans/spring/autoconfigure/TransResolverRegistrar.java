@@ -15,8 +15,9 @@ import java.util.Map;
  * 批量登记进 {@link TransResolver} 的全局注册表，省去手写 {@code TransResolver.register}。
  * <p>
  * 触发时机为 {@link SmartInitializingSingleton}——Spring 在所有单例 Bean 创建完后统一回调一次，
- * 此时取 Bean 必然已完成初始化。注册 key 用 {@link AopUtils#getTargetClass} 解析后的原始类，
- * 避免 CGLIB 代理类与 {@code @TransBind(resolver = XxxResolver.class)} 声明的类型对不上。
+ * 此时取 Bean 必然已完成初始化。注册 key 用 {@link AopUtils#getTargetClass} 解包 Spring AOP 代理后的原始类
+ * （依赖 {@code Advised} / CGLIB），避免代理类与 {@code @TransBind(resolver = XxxResolver.class)} 声明的类型对不上；
+ * 非 {@code Advised} 的手工 JDK 代理无法解包，由 {@link TransResolver#register} 拒绝并使启动失败。
  * 注册幂等：已注册的类型直接复用现有实例，不重复创建。
  *
  * @author : LiXin
