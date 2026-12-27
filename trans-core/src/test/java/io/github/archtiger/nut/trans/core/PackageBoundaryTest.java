@@ -46,9 +46,11 @@ class PackageBoundaryTest {
     // TC-EXEC-108: 前后带空白的基础包名登记期即拒
     @Test
     void basePackage_rejectsLeadingTrailingWhitespace() {
-        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> TransTraversal.registerPackage(" com.example "));
-        assertTrue(e.getMessage().contains("leading/trailing whitespace"), e.getMessage());
+        for (String prefix : new String[]{" com.example ", "\tcom.example\n", "\rcom.example", "\u2003com.example"}) {
+            final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> TransTraversal.registerPackage(prefix));
+            assertTrue(e.getMessage().contains("leading/trailing whitespace"), e.getMessage());
+        }
     }
 
     // TC-EXEC-109: 开头/末尾带点的基础包名登记期即拒

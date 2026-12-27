@@ -62,7 +62,7 @@ public final class TransTraversal {
      * 属配置错误，须在登记期快速失败而非静默失效。
      */
     private static void validatePackagePrefix(String prefix) {
-        if (prefix.charAt(0) == ' ' || prefix.charAt(prefix.length() - 1) == ' ') {
+        if (isWhitespace(prefix.charAt(0)) || isWhitespace(prefix.charAt(prefix.length() - 1))) {
             throw new IllegalArgumentException(
                     "package prefix must not contain leading/trailing whitespace: " + prefix);
         }
@@ -78,6 +78,10 @@ public final class TransTraversal {
             throw new IllegalArgumentException(
                     "package prefix must not contain wildcard '*' or '?': " + prefix);
         }
+    }
+
+    private static boolean isWhitespace(char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c);
     }
 
     /**
