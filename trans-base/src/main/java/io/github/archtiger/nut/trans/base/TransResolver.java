@@ -83,7 +83,8 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
     }
 
     /**
-     * 批量解析；未命中的码值不出现在结果中。入参集合的迭代顺序不作保证，实现不得依赖顺序。
+     * 批量解析；未命中的码值不出现在结果中。入参集合的迭代顺序不作保证，实现不得依赖顺序；
+     * 入参集合由框架持有至本次任务结束，实现不得保留其引用或修改其内容。
      * 框架对返回的 Map 只读不写，按引用持有至本次任务结束后丢弃；Map 的可变性与任务期线程安全由实现方负责。
      */
     Map<K, V> resolveAll(Collection<K> codes);

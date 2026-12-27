@@ -272,7 +272,7 @@ class ExecutorValidationTest {
     public static class ObjectBoundContainerTarget extends GenericContainerBase<Object> {
     }
 
-    // TC-EXEC-078: 声明缓存期即拒绝 Object 字段
+    // TC-EXEC-090: 声明缓存期即拒绝 Object 字段
     @Test
     void objectOrigin_rejectedAtDeclarationCache() {
         final IllegalStateException e = assertThrows(IllegalStateException.class,
