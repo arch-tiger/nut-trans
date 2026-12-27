@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Bean;
  *   <li>{@link TransResolverRegistrar}：无条件装配，把容器中所有 {@link TransResolver} 类型 Bean
  *       批量登记进全局注册表，省去手写 {@code TransResolver.register}。</li>
  *   <li>{@link TransTraversalRegistrar}：无条件装配，把 {@link TransTraversalProperties}
- *       配置的类型与包前缀登记进 {@code TransTraversal}。</li>
+ *       配置的类型与基础包名登记进 {@code TransTraversal}。</li>
  *   <li>{@link TransAspect}：仅在 classpath 存在 AspectJ（{@link ProceedingJoinPoint}）时装配，
  *       使 {@code @NutTrans} 方法级翻译生效。</li>
  * </ul>

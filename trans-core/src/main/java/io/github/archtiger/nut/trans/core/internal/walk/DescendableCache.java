@@ -7,7 +7,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 深度遍历的可钻类型缓存：显式登记的类与命中包前缀的类记入弱键缓存，未命中不写入。
+ * 深度遍历的可钻类型缓存：显式登记的类与命中基础包名的类记入弱键缓存，未命中不写入。
  * <p>
  * 节点元数据由 {@link NodeClassifier} 按 ClassValue 缓存，首次判定某类之后到来的登记对该类不生效。
  */
@@ -34,7 +34,7 @@ public final class DescendableCache {
     }
 
     /**
-     * 登记业务包前缀，按类名前缀匹配。
+     * 登记业务基础包名，按包边界匹配该包及其子包。
      */
     public static void registerPackage(String prefix) {
         if (prefix == null || prefix.isEmpty()) {
@@ -50,9 +50,9 @@ public final class DescendableCache {
         if (TYPES.contains(type)) {
             return true;
         }
-        final String name = type.getName();
+        final String pkg = type.getPackageName();
         for (String prefix : PACKAGES) {
-            if (name.startsWith(prefix)) {
+            if (pkg.equals(prefix) || pkg.startsWith(prefix + ".")) {
                 TYPES.add(type);
                 return true;
             }

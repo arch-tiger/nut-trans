@@ -4,6 +4,7 @@ import io.github.archtiger.nut.trans.base.Dict;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.TransKit;
+import io.github.archtiger.nut.trans.spring.autoconfigure.pkgfixture.PackageWrapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -14,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 验证 {@link TransTraversalRegistrar} 的 yml 配置登记行为。
  * <p>
  * 通过 {@link ApplicationContextRunner} 驱动自动装配，聚焦：types 精确登记、
- * packages 前缀登记、未配置零动作、非法项启动失败。
+ * packages 基础包名登记、未配置零动作、非法项启动失败。
  *
  * @author : LiXin
  * @date : 2026/12/23
@@ -40,16 +41,16 @@ class TransTraversalRegistrarTest {
     }
 
     /**
-     * packages 配置按类名前缀登记为可钻，包装层内的 Translatable 被发现并翻译。
+     * packages 配置按基础包名登记为可钻，包装层内的 Translatable 被发现并翻译。
      */
-    // TC-SPRING-008: packages 配置按前缀登记
+    // TC-SPRING-008: packages 配置按基础包名登记
     @Test
-    void packagesAreRegisteredByClassNamePrefix() {
-        String prefix = PackageWrapper.class.getName().replace("PackageWrapper", "PackageWrap");
-        contextRunner.withPropertyValues("plant-zen.nut.trans.traversal.packages=" + prefix)
+    void packagesAreRegisteredByBasePackage() {
+        String basePackage = PackageWrapper.class.getPackageName();
+        contextRunner.withPropertyValues("plant-zen.nut.trans.traversal.packages=" + basePackage)
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
-                    PackageWrapper wrapper = new PackageWrapper(new Target(2));
+                    PackageWrapper wrapper = new PackageWrapper(new PackageWrapper.Target(2));
                     TransKit.applyDeep(wrapper);
                     assertThat(wrapper.target.text).isEqualTo("two");
                 });
@@ -70,9 +71,9 @@ class TransTraversalRegistrarTest {
     }
 
     /**
-     * 包前缀为 null 或空时，登记失败并阻止容器启动。
+     * 基础包名为 null 或空时，登记失败并阻止容器启动。
      */
-    // TC-SPRING-010: 空包前缀启动失败
+    // TC-SPRING-010: 空基础包名启动失败
     @Test
     void invalidPackagePrefixFailsAtStartup() {
         contextRunner.withPropertyValues("plant-zen.nut.trans.traversal.packages[0]=")
@@ -99,18 +100,6 @@ class TransTraversalRegistrarTest {
         final Target target;
 
         TypeWrapper(Target target) {
-            this.target = target;
-        }
-    }
-
-    /**
-     * 按 packages 前缀登记的包装层夹具。
-     */
-    static class PackageWrapper {
-
-        final Target target;
-
-        PackageWrapper(Target target) {
             this.target = target;
         }
     }

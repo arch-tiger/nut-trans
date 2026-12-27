@@ -146,7 +146,7 @@ public class OrderService {
 
 `@NutTrans` 独立使用：只直接标在方法上生效（`@Target(METHOD)`），不作为元注解标在其他注解上，也不通过其他注解间接生效；实现类方法未标注时，其接口或父类同签名方法上直接存在的 `@NutTrans` 同样生效，不依赖与其他注解配合。
 
-深度遍历会自动解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类；单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。若还需穿透未实现 `Translatable` 的中间类型，须在首次 `applyDeep`（含 `@NutTrans` 触发）之前登记该类型或其包前缀：
+深度遍历会自动解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类；单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。若还需穿透未实现 `Translatable` 的中间类型，须在首次 `applyDeep`（含 `@NutTrans` 触发）之前登记该类型或其基础包名（与 Spring `scanBasePackages` 一致：按包边界匹配该包及其子包，如 `com.daju.dms` 覆盖该包及所有子包、不命中 `com.daju.dms2.Foo`；参数按基础包名解析，不定义通配符语法）：
 
 ```yaml
 plant-zen:
@@ -202,9 +202,9 @@ plant-zen:
 
 ### 对象图深度遍历
 
-`applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或包前缀；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。`Map` 只解包 `value`，其 `key` 一律不参与翻译——key 是 Map 的身份标识，翻译会改写其字段、破坏 `equals/hashCode` 稳定性导致条目无法定位，与 key 是否实现 `Translatable` 无关。单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。
+`applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或基础包名；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。`Map` 只解包 `value`，其 `key` 一律不参与翻译——key 是 Map 的身份标识，翻译会改写其字段、破坏 `equals/hashCode` 稳定性导致条目无法定位，与 key 是否实现 `Translatable` 无关。单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。
 
-- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、包前缀为 `null` / 空、登记 JDK 命名模块的类型或覆盖 JDK 类名的包前缀、yml 类型名无法加载。
+- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、基础包名为 `null` / 空、登记 JDK 命名模块的类型或与 JDK 命名模块包重叠的基础包名（如 `com` / `org` 含 `com.sun.*` / `org.ietf.jgss`）、yml 类型名无法加载。
 - **不处理**：未登记的非 `Translatable` 包装层不穿透，其内部的 `Translatable` 不会被发现；`@NutTrans` 标在类或字段上不生效；`Map` 的 key。
 
 ### 跳过不翻译

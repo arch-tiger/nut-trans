@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code plant-zen.nut.trans.traversal} 配置：声明需登记为可钻的类型与包前缀。
+ * {@code plant-zen.nut.trans.traversal} 配置：声明需登记为可钻的类型与基础包名。
  * <p>
  * 由 {@link TransTraversalRegistrar} 在容器单例就绪后转发到 {@code TransTraversal}
  * 的登记入口，累积登记、不移除。

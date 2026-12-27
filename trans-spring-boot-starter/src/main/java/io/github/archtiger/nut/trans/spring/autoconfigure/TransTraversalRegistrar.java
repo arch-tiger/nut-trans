@@ -5,7 +5,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 
 /**
  * 可钻类型配置登记器：容器单例就绪后，把 {@link TransTraversalProperties} 中的
- * 类型与包前缀转发给 {@link TransTraversal}，装配期单线程完成。
+ * 类型与基础包名转发给 {@link TransTraversal}，装配期单线程完成。
  */
 public class TransTraversalRegistrar implements SmartInitializingSingleton {
 
@@ -16,7 +16,7 @@ public class TransTraversalRegistrar implements SmartInitializingSingleton {
     }
 
     /**
-     * 容器单例全部就绪后回调：逐项登记可钻类型与包前缀。
+     * 容器单例全部就绪后回调：逐项登记可钻类型与基础包名。
      */
     @Override
     public void afterSingletonsInstantiated() {

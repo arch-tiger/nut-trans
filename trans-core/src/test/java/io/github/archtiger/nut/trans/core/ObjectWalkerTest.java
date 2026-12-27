@@ -3,6 +3,7 @@ package io.github.archtiger.nut.trans.core;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.internal.walk.ObjectWalker;
+import io.github.archtiger.nut.trans.core.pkgboundary.api.ApiWrapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -150,10 +151,6 @@ class ObjectWalkerTest {
         Item item = new Item();
     }
 
-    public static class PkgBean {
-        Item item = new Item();
-    }
-
     @BeforeAll
     static void register() {
         TestResolvers.ensureRegistered();
@@ -173,7 +170,7 @@ class ObjectWalkerTest {
         TransTraversal.register(JdkDeepHolder.class);
         TransTraversal.register(ExceptionHolder.class);
         TransTraversal.register(BizFailException.class);
-        TransTraversal.registerPackage(PkgBean.class.getName());
+        TransTraversal.registerPackage(ApiWrapper.class.getPackageName());
     }
 
     // TC-EXEC-020: 嵌套字段逐层发现
@@ -387,11 +384,11 @@ class ObjectWalkerTest {
     // TC-EXEC-050
     @Test
     void packagePrefixRegistered_wrapperTraversed() {
-        final PkgBean bean = new PkgBean();
+        final ApiWrapper bean = new ApiWrapper();
 
         final List<Translatable> found = ObjectWalker.apply(bean);
 
-        assertEquals(1, found.size(), "包前缀登记的类可穿透，内部 Translatable 被发现");
+        assertEquals(1, found.size(), "基础包名登记的类可穿透，内部 Translatable 被发现");
         assertTrue(found.contains(bean.item));
     }
 
@@ -420,7 +417,7 @@ class ObjectWalkerTest {
                 e.getMessage());
     }
 
-    // TC-EXEC-096: TransTraversal.registerPackage(JDK 包前缀) 抛 IAE
+    // TC-EXEC-096: TransTraversal.registerPackage(JDK 基础包名) 抛 IAE
     @Test
     void registerJdkPackagePrefix_throwsIae() {
         final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
