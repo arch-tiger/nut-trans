@@ -2,6 +2,8 @@ package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.core.internal.walk.DescendableCache;
 
+import java.util.Objects;
+
 /**
  * 深度遍历的可钻类型登记入口：扩展 {@link TransKit#applyDeep(Object)} 穿透的字段范围。
  * <p>
@@ -24,9 +26,7 @@ public final class TransTraversal {
      * @throws IllegalArgumentException type 来自 JDK 命名模块
      */
     public static void register(Class<?> type) {
-        if (type == null) {
-            throw new NullPointerException("type must not be null");
-        }
+        Objects.requireNonNull(type, "type must not be null");
         if (isJdkModule(type.getModule())) {
             throw new IllegalArgumentException(
                     "JDK type " + type.getName() + " cannot be registered as descendable");

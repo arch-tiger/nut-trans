@@ -3,6 +3,7 @@ package io.github.archtiger.nut.trans.core.internal.walk;
 import io.github.archtiger.bytebean.shaded.caffeine.cache.Caffeine;
 
 import java.util.Collections;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -24,17 +25,15 @@ public final class DescendableCache {
     }
 
     /**
-     * 登记单个可钻类型。
+     * 登记单个可钻类型；null 校验为内部不变量兜底，入口已拦截。
      */
     public static void register(Class<?> type) {
-        if (type == null) {
-            throw new NullPointerException("type must not be null");
-        }
+        Objects.requireNonNull(type, "type must not be null");
         TYPES.add(type);
     }
 
     /**
-     * 登记业务基础包名，按包边界匹配该包及其子包。
+     * 登记业务基础包名，按包边界匹配该包及其子包；null / 空校验为内部不变量兜底，入口已拦截。
      */
     public static void registerPackage(String prefix) {
         if (prefix == null || prefix.isEmpty()) {

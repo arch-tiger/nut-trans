@@ -31,19 +31,34 @@ public non-sealed interface Dict<K, V, E extends Enum<E> & Dict<K, V, E>> extend
     }
 
     /**
-     * 根据 key 获取对应的枚举。
+     * 根据 key 获取对应的枚举；未命中返回 null。
+     *
+     * @throws NullPointerException clazz 为 null
+     * @throws IllegalStateException clazz 非合法字典声明类
      */
     @SuppressWarnings("unchecked")
     static <K, V, E extends Enum<E> & Dict<K, V, E>> E getByKey(Class<E> clazz, K key) {
-        return (E) DictResolver.of(clazz).getKeyToDict().get(key);
+        return (E) dictResolver(clazz).getKeyToDict().get(key);
     }
 
     /**
-     * 根据 value 获取对应的枚举。
+     * 根据 value 获取对应的枚举；未命中返回 null。
+     *
+     * @throws NullPointerException clazz 为 null
+     * @throws IllegalStateException clazz 非合法字典声明类
      */
     @SuppressWarnings("unchecked")
     static <K, V, E extends Enum<E> & Dict<K, V, E>> E getByValue(Class<E> clazz, V value) {
-        return (E) DictResolver.of(clazz).getValueToDict().get(value);
+        return (E) dictResolver(clazz).getValueToDict().get(value);
+    }
+
+    private static <K, V, E extends Enum<E> & Dict<K, V, E>> DictResolver<K, V> dictResolver(Class<E> clazz) {
+        Objects.requireNonNull(clazz, "clazz must not be null");
+        if (!isDict(clazz)) {
+            throw new IllegalStateException("Invalid dict class " + clazz.getName()
+                    + ": must be a Dict enum declaration class");
+        }
+        return DictResolver.of(clazz);
     }
 
 }

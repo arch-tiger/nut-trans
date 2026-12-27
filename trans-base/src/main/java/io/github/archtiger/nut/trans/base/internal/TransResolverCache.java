@@ -8,10 +8,10 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * {@link TransResolver} 的专属实例缓存：按解析器类型缓存实例，与类型同生共死。
+ * 解析器实例缓存：按解析器类型（含字典枚举声明类与具体 {@link TransResolver} 实现类）缓存实例，与类型同生共死。
  * <p>
- * <b>禁止直接操作</b>——所有读写必须通过 {@link TransResolver} 静态门面（get / register）进行。
- * 本类仅对 {@code TransResolver} 提供实现支撑，不对外暴露任何语义。
+ * <b>禁止直接操作</b>——所有读写须经 {@link TransResolver} 静态门面或 {@code DictResolver.of}（字典槽位内部创建）进行。
+ * 本类仅提供实现支撑，不对外暴露任何语义。
  * <p>
  * ClassValue 不允许缓存 null、也不允许替换槽位值，
  * 用 Holder 做槽位占位——首次访问时由 computeValue 建空槽，

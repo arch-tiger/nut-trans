@@ -181,6 +181,31 @@ class DictResolverBehaviorTest {
         assertNull(Dict.getByValue(CodeDict.class, "不存在")); // miss 返回 null
     }
 
+    // ========== TC-DICT-044: Dict.getByKey / getByValue 传 null clazz 抛 NPE ==========
+
+    @Test
+    void getByKeyAndGetByValue_nullClass_throwsNpe() {
+        final NullPointerException keyEx = assertThrows(NullPointerException.class,
+                () -> Dict.getByKey(null, 1));
+        assertEquals("clazz must not be null", keyEx.getMessage());
+        final NullPointerException valueEx = assertThrows(NullPointerException.class,
+                () -> Dict.getByValue(null, "甲"));
+        assertEquals("clazz must not be null", valueEx.getMessage());
+    }
+
+    // ========== TC-DICT-045: Dict.getByKey / getByValue 传非字典枚举类抛 ISE ==========
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void getByKeyAndGetByValue_plainEnum_throwsIllegalState() {
+        final IllegalStateException keyEx = assertThrows(IllegalStateException.class,
+                () -> Dict.getByKey((Class) PlainEnum.class, 1));
+        assertTrue(keyEx.getMessage().contains("must be a Dict enum declaration class"));
+        final IllegalStateException valueEx = assertThrows(IllegalStateException.class,
+                () -> Dict.getByValue((Class) PlainEnum.class, "甲"));
+        assertTrue(valueEx.getMessage().contains("must be a Dict enum declaration class"));
+    }
+
     enum NullKeyDict implements Dict<Integer, String, NullKeyDict> {
         A(null, "甲");
 

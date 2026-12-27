@@ -198,7 +198,7 @@ plant-zen:
 
 普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 须为具体解析器实现类，接口与抽象类拒绝，`R extends TransResolver<?, ?>`）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按原始类登记。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`（参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体 `Class` 或在解析器内部完成转换。
 
-- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体 `TransResolver` 实现类（含接口、抽象类，消息含 `must be a Dict enum or a TransResolver implementation`）、`register` 传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
+- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体 `TransResolver` 实现类（含接口、抽象类，消息含 `must be a Dict enum or a TransResolver implementation`）、`register` 传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；`Dict.getByKey` / `Dict.getByValue` 的 `clazz` 为 `null`（`NullPointerException`，消息 `clazz must not be null`）或非合法字典声明类（`IllegalStateException`，消息含 `must be a Dict enum declaration class`）；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
 
 ### 对象图深度遍历
 

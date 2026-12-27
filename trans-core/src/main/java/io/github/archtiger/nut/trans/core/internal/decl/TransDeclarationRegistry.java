@@ -37,7 +37,7 @@ public final class TransDeclarationRegistry {
      * 取该类型的声明表：首次调用扫描注解并校验字段与解析器 K/V 严格匹配，无声明缓存为空 Optional，之后只读复用。
      */
     public static Optional<Map<String, TransDeclaration>> get(Class<? extends Translatable> type) {
-        Objects.requireNonNull(type, "type is null");
+        Objects.requireNonNull(type, "type must not be null");
         return CACHE.get(type);
     }
 

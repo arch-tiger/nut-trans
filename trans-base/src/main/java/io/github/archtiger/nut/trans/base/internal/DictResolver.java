@@ -24,8 +24,8 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     private final Class<?> valueType;
 
     private DictResolver(Class<? extends Dict<?, ?, ?>> clazz) {
-        // 兜底校验：正常入口（TransResolver 门面）已经 Dict.isDict 判定过，这里防御编译期绕过门面
-        // 直接构造的场景；一辈子一次，无成本。
+        // 内部不变量兜底：公开入口已按 Dict.isDict 判定，这里防绕过入口直接构造；
+        // 异常消息属内部实现口径，一辈子一次，无成本。
         if (!Dict.isDict(clazz)) {
             throw new IllegalStateException("Dict implementation " + clazz.getName()
                     + " must be an enum declaration class");
@@ -71,7 +71,8 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     /**
      * 取枚举类共享的解析器；索引按枚举类懒建并经 {@link TransResolverCache} 直接登记，一个类只建一份。
      * <p>
-     * 入参由类型上界保证为实现 {@link Dict} 的枚举声明类。
+     * 入参由公开入口（{@link TransResolver#get} 与 {@link Dict} 静态查询）按 {@link Dict#isDict} 校验；
+     * 本方法只负责取缓存或建索引。
      * <p>
      * 注意：绕过 {@link TransResolver#register} 门面直接登记缓存——门面已禁止字典枚举 key 经外部 factory 登记，
      * 字典槽位必须由此处内部创建，保证 {@link Dict#getByKey}/{@link Dict#getByValue} 取到的恒为 {@link DictResolver}。
