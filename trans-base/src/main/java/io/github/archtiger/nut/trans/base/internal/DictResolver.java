@@ -113,6 +113,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public V resolveOne(K code) {
+        Objects.requireNonNull(code, "code must not be null");
         final Dict<?, ?, ?> dict = keyToDict.get(code);
         return dict == null ? null : (V) dict.getValue();
     }
@@ -136,6 +137,7 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
     @SuppressWarnings("unchecked")
     @Override
     public K reverseResolveOne(V value) {
+        Objects.requireNonNull(value, "value must not be null");
         final Dict<?, ?, ?> dict = valueToDict.get(value);
         return dict == null ? null : (K) dict.getKey();
     }

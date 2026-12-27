@@ -206,6 +206,24 @@ class DictResolverBehaviorTest {
         assertTrue(valueEx.getMessage().contains("must be a Dict enum declaration class"));
     }
 
+    // ========== TC-DICT-048: 字典解析器 resolveOne(null) 入参 NPE ==========
+
+    @Test
+    void resolveOne_nullCode_throwsNpe() {
+        final NullPointerException ex = assertThrows(NullPointerException.class,
+                () -> DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).resolveOne(null));
+        assertEquals("code must not be null", ex.getMessage());
+    }
+
+    // ========== TC-DICT-049: 字典解析器 reverseResolveOne(null) 入参 NPE ==========
+
+    @Test
+    void reverseResolveOne_nullValue_throwsNpe() {
+        final NullPointerException ex = assertThrows(NullPointerException.class,
+                () -> DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).reverseResolveOne(null));
+        assertEquals("value must not be null", ex.getMessage());
+    }
+
     enum NullKeyDict implements Dict<Integer, String, NullKeyDict> {
         A(null, "甲");
 

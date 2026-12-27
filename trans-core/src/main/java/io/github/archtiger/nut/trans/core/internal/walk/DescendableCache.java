@@ -8,7 +8,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 深度遍历的可钻类型缓存：显式登记的类与命中基础包名的类记入弱键缓存，未命中不写入。
+ * 深度遍历的可钻类型缓存：显式登记的类与命中基础包名的类记入弱键缓存，均未命中时不写入；
+ * 并提供 JDK 命名模块判定供登记入口与遍历分类器共用。
  * <p>
  * 节点元数据由 {@link NodeClassifier} 按 ClassValue 缓存，首次判定某类之后到来的登记对该类不生效。
  */
@@ -43,7 +44,7 @@ public final class DescendableCache {
     }
 
     /**
-     * 查询类是否可钻；未命中不写入缓存。
+     * 查询类是否可钻；直接命中或包名命中时记入类型缓存，均未命中不写入。
      */
     public static boolean isRegistered(Class<?> type) {
         if (TYPES.contains(type)) {
@@ -57,5 +58,16 @@ public final class DescendableCache {
             }
         }
         return false;
+    }
+
+    /**
+     * 模块是否属于 JDK 命名模块（java. / jdk.）。
+     */
+    public static boolean isJdkModule(Module module) {
+        if (!module.isNamed()) {
+            return false;
+        }
+        final String name = module.getName();
+        return name.startsWith("java.") || name.startsWith("jdk.");
     }
 }

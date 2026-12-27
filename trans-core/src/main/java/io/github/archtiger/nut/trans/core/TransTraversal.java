@@ -32,7 +32,7 @@ public final class TransTraversal {
             throw new IllegalArgumentException(
                     "Array type " + type.getName() + " cannot be registered as descendable");
         }
-        if (isJdkModule(type.getModule())) {
+        if (DescendableCache.isJdkModule(type.getModule())) {
             throw new IllegalArgumentException(
                     "JDK type " + type.getName() + " cannot be registered as descendable");
         }
@@ -85,22 +85,11 @@ public final class TransTraversal {
     }
 
     /**
-     * 类是否来自 JDK 命名模块（java. / jdk.）。
-     */
-    private static boolean isJdkModule(Module module) {
-        if (!module.isNamed()) {
-            return false;
-        }
-        final String name = module.getName();
-        return name.startsWith("java.") || name.startsWith("jdk.");
-    }
-
-    /**
      * 基础包名是否与 JDK 命名模块包重叠：同一包、其上层包或子包均拒绝。
      */
     private static boolean matchesJdkPackage(String prefix) {
         for (Module module : ModuleLayer.boot().modules()) {
-            if (!isJdkModule(module)) {
+            if (!DescendableCache.isJdkModule(module)) {
                 continue;
             }
             for (String pkg : module.getPackages()) {

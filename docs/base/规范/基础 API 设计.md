@@ -12,7 +12,7 @@
 | `TransResolver<K, V>` | 解析契约与实例门面 | 静态 `get` / `register` 维护全局实例表；默认方法提供单条解析、反向不支持与 K/V 运行时类型读取。 |
 | `Dict<K, V, E>` | 字典枚举契约 | 自类型上界 `E extends Enum<E> & Dict<K, V, E>` 把实现类约束为枚举声明类；`getKey` / `getValue` 由枚举实现，`getByKey` / `getByValue` 在入口校验 `clazz` 后委托 `DictResolver`，`DictResolver` 构造器保留 `Dict.isDict` 兜底防止绕过入口。 |
 | `NutTrans` / `TransPosition` | 方法级翻译位置开关 | `@Target(METHOD)`，默认值 `RETURN`；base 只声明，拦截由 starter 切面完成。 |
-| `MutableValue<T>` | 值容器 | 纯值载体，不含翻译语义；`get()` 标 `@JsonValue`、带参构造器标 `@JsonCreator(mode = DELEGATING)`，使 classpath 存在 Jackson 时 JSON 拉平为内部值。 |
+| `MutableValue<T>` | 值容器 | 引用语义的可变单值槽位，不重写 `equals` / `hashCode`，不含翻译语义；`get()` 标 `@JsonValue`、带参构造器标 `@JsonCreator(mode = DELEGATING)`，使 classpath 存在 Jackson 时 JSON 拉平为内部值。 |
 
 ## 2. 实例缓存
 

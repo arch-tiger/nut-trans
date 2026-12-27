@@ -95,7 +95,8 @@ final class NodeClassifier {
         final boolean translatable = Translatable.class.isAssignableFrom(type);
         final List<Field> edges = new ArrayList<>();
         for (Field field : instanceFields(type)) {
-            if (isJdkModule(field.getDeclaringClass()) || isProvenNonTranslatable(field.getType())) {
+            if (DescendableCache.isJdkModule(field.getDeclaringClass().getModule())
+                    || isProvenNonTranslatable(field.getType())) {
                 continue;
             }
             edges.add(field);
@@ -115,7 +116,7 @@ final class NodeClassifier {
             leaf = leaf.getComponentType();
         }
         return leaf.isPrimitive()
-                || (isJdkModule(leaf)
+                || (DescendableCache.isJdkModule(leaf.getModule())
                 && Modifier.isFinal(leaf.getModifiers())
                 && !Map.class.isAssignableFrom(leaf)
                 && !Iterable.class.isAssignableFrom(leaf));
@@ -139,18 +140,6 @@ final class NodeClassifier {
      */
     private static boolean isDescendable(Class<?> type) {
         return Translatable.class.isAssignableFrom(type) || DescendableCache.isRegistered(type);
-    }
-
-    /**
-     * 类是否来自 JDK 命名模块（java. / jdk.）。用于字段声明类过滤，避开模块规则下不可读的字段。
-     */
-    private static boolean isJdkModule(Class<?> type) {
-        final Module module = type.getModule();
-        if (!module.isNamed()) {
-            return false;
-        }
-        final String name = module.getName();
-        return name.startsWith("java.") || name.startsWith("jdk.");
     }
 
 }
