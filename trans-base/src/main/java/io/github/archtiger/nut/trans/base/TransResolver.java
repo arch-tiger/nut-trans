@@ -86,15 +86,18 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      * 批量解析；未命中的码值不出现在结果中。入参集合的迭代顺序不作保证，实现不得依赖顺序；
      * 入参集合仅在本次调用期间有效，实现不得保留其引用或修改其内容。
      * 框架对返回的 Map 只读不写，按引用持有至本次任务结束后丢弃；Map 的可变性与任务期线程安全由实现方负责。
+     * 返回 Map 中 value 为 null 的条目，框架按未命中处理——{@link #resolveOne} 返回 null、回填不写入目标字段。
      */
     Map<K, V> resolveAll(Collection<K> codes);
 
     /**
      * 解析单个码值；无对应译文时返回 null。
      * <p>
-     * 契约：{@link #resolveAll(Collection)} 不得返回 null——未命中应返回空 Map，返回 null 直接抛 NPE。
+     * 契约：{@link #resolveAll(Collection)} 不得返回 null——未命中应返回空 Map，返回 null 直接抛 NPE；
+     * code 为 null 直接抛 NPE，不下传实现方。
      */
     default V resolveOne(K code) {
+        Objects.requireNonNull(code, "code must not be null");
         final Map<K, V> all = resolveAll(Collections.singleton(code));
         Objects.requireNonNull(all, "resolveAll must not return null");
         return all.get(code);
@@ -112,9 +115,11 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
     /**
      * 反向解析单个译文；无对应码值时返回 null。
      * <p>
-     * 契约：{@link #reverseResolveAll(Collection)} 不得返回 null——未命中应返回空 Map，返回 null 直接抛 NPE。
+     * 契约：{@link #reverseResolveAll(Collection)} 不得返回 null——未命中应返回空 Map，返回 null 直接抛 NPE；
+     * value 为 null 直接抛 NPE，不下传实现方。
      */
     default K reverseResolveOne(V value) {
+        Objects.requireNonNull(value, "value must not be null");
         final Map<V, K> all = reverseResolveAll(Collections.singleton(value));
         Objects.requireNonNull(all, "reverseResolveAll must not return null");
         return all.get(value);

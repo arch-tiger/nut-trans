@@ -144,7 +144,7 @@ public class OrderService {
 }
 ```
 
-`@NutTrans` 独立使用：只直接标在方法上生效（`@Target(METHOD)`），不作为元注解标在其他注解上，也不通过其他注解间接生效；实现类方法未标注时，其接口或父类同签名方法上直接存在的 `@NutTrans` 同样生效，不依赖与其他注解配合。
+`@NutTrans` 独立使用：只直接标在方法上生效（`@Target(METHOD)`），不作为元注解标在其他注解上，也不通过其他注解间接生效；实现类方法未标注时，其接口或父类同签名方法上直接存在的 `@NutTrans` 同样生效；实现类覆写方法已标注时，**实现类注解优先**——子类覆写替换父类行为，注解值同样由实现类决定，与 Java 覆写语义一致。
 
 `@NutTrans` 的生效前提是 Spring 容器已开启 AOP 代理（是否开启由应用决定，Spring 直接用法）；Spring AOP 固有边界：final 类、private / final 方法、同类内部自调用无法被拦截，静默不翻译。
 
@@ -198,16 +198,17 @@ plant-zen:
 
 ### 解析器与字典
 
-普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 须为具体解析器实现类，接口与抽象类拒绝，`R extends TransResolver<?, ?>`）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按 Spring AOP 去代理后的原始类（`Advised` / CGLIB）登记；非 `Advised` 的手工 JDK 代理无法解包，启动期按 `Invalid resolver key` 失败。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`（参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体 `Class` 或在解析器内部完成转换。
+普通解析器实现 `TransResolver` 并经 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 须为具体解析器实现类，接口与抽象类拒绝，`R extends TransResolver<?, ?>`）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register` 已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按 Spring AOP 去代理后的原始类（`Advised` / CGLIB）登记。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`（参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体 `Class` 或在解析器内部完成转换。匿名实现类可正常登记（泛型实参沿继承链解析）；lambda 与动态代理类的 `K` / `V` 擦除为 `Object`，仅当字段类型同为 `Object` 时匹配，否则声明期抛类型不匹配异常。
 
-- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体 `TransResolver` 实现类（含接口、抽象类，消息含 `must be a Dict enum or a TransResolver implementation`）、`register` 传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；`Dict.getByKey` / `Dict.getByValue` 的 `clazz` 为 `null`（`NullPointerException`，消息 `clazz must not be null`）或非合法字典声明类（`IllegalStateException`，消息含 `must be a Dict enum declaration class`）；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
+- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体 `TransResolver` 实现类（含接口、抽象类，消息含 `must be a Dict enum or a TransResolver implementation`）、`register` 传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；`resolveOne(null)` / `reverseResolveOne(null)` 入参为 `null`（`NullPointerException`，消息含 `code must not be null` / `value must not be null`）、`resolveAll` / `reverseResolveAll` 返回 `null`（`NullPointerException`，消息含 `resolveAll must not return null` / `reverseResolveAll must not return null`）；`Dict.getByKey` / `Dict.getByValue` 的 `clazz` 为 `null`（`NullPointerException`，消息 `clazz must not be null`）或非合法字典声明类（`IllegalStateException`，消息含 `must be a Dict enum declaration class`）；字典枚举的 key 或 value 为 `null`、key 或 value 重复、枚举类声明非法。
 
 ### 对象图深度遍历
 
 `applyDeep`（含 `@NutTrans` 触发）解包数组、`Map`、`Iterable`（含其实现类与子类）并穿透 `Translatable` 实现类。需穿透其他包装层时，须在首次 `applyDeep` 之前经 `TransTraversal` 登记类型或基础包名；Spring Boot 应用也可经 `plant-zen.nut.trans.traversal` yml 配置，见[使用说明](docs/使用说明.md#spring-boot-自动装配)。`Map` 只解包 `value`，其 `key` 一律不参与翻译——key 是 Map 的身份标识，翻译会改写其字段、破坏 `equals/hashCode` 稳定性导致条目无法定位，与 key 是否实现 `Translatable` 无关。单值包装（`Optional` / `AtomicReference` 等）不属于批量容器，不解包。
 
-- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、登记数组类型、基础包名为 `null` / 空、登记 JDK 命名模块的类型或与 JDK 命名模块包重叠的基础包名（如 `com` / `org` 含 `com.sun.*` / `org.ietf.jgss`）、yml 类型名无法加载。
+- **抛异常**：递归深度超过 1000 层；穿透时实例字段不可读；`TransTraversal.register(null)`、登记数组类型、基础包名为 `null` / 空或格式非法（前后空白、开头/末尾点、连续点、通配符）、登记 JDK 命名模块的类型或与 JDK 命名模块包重叠的基础包名（如 `com` / `org` 含 `com.sun.*` / `org.ietf.jgss`）、yml 类型名无法加载。
 - **不处理**：未登记的非 `Translatable` 包装层不穿透，其内部的 `Translatable` 不会被发现；`@NutTrans` 标在类或字段上不生效；`Map` 的 key。
+- **契约边界**：翻译执行期间（聚键到回填完成），被翻译对象的码值字段不得被并发或外部修改——回填阶段重读码值字段查表，若期间被改写，回填值可能与聚键值不一致导致漏写；该行为未定义，属调用方契约。
 
 ### 跳过不翻译
 

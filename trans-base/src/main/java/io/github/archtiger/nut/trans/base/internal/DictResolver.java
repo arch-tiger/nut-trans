@@ -76,9 +76,13 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
      * <p>
      * 注意：绕过 {@link TransResolver#register} 门面直接登记缓存——门面已禁止字典枚举 key 经外部 factory 登记，
      * 字典槽位必须由此处内部创建，保证 {@link Dict#getByKey}/{@link Dict#getByValue} 取到的恒为 {@link DictResolver}。
+     * <p>
+     * key 为枚举声明类、实例为 {@link DictResolver}，两者类型不一致是合法形态：JDK 枚举无法实现带泛型实参的
+     * {@link TransResolver}，字典槽位只能以枚举类为 key、由本类实例填充。
      */
     @SuppressWarnings("unchecked")
     public static <K, V, E extends Enum<E> & Dict<K, V, E>> DictResolver<K, V> of(Class<E> enumType) {
+        // key 为枚举类、实例为 DictResolver：类型不一致见上述 Javadoc 说明
         return (DictResolver<K, V>) TransResolverCache.register(enumType, () -> new DictResolver<>(enumType));
     }
 

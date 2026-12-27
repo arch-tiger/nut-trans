@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * 切点采用 {@link AnnotationMethodMatcher} 的继承查找语义（{@code checkInherited = true}），
  * 实现类方法未重标时，接口方法或父类方法上的 {@code @NutTrans} 同样生效；
+ * 实现类覆写方法已标注时，实现类注解优先（子类覆写替换父类行为，与 Java 覆写语义一致）。
  * 元注解用法由 {@code @NutTrans} 的 {@code @Target(METHOD)} 在编译期禁止。
  * 本切面自身即 advice：参数在方法执行前翻译，返回值在正常返回后翻译，翻译异常直接向上抛出。
  * <p>
@@ -95,16 +96,17 @@ public class TransAspect extends AbstractPointcutAdvisor implements MethodInterc
     }
 
     /**
-     * 按与切点一致的继承查找语义取注解值：先查连接点方法，再查目标类的最具体方法。
+     * 取注解值：实现类/子类覆写方法的注解优先，未标注时回退到接口/父类方法的注解。
+     * 优先级与 Java 覆写语义一致——子类覆写方法替换父类行为，注解值同样由实现类决定。
      */
     private static TransPosition positionOf(Method method, Class<?> targetClass) {
-        final NutTrans trans = AnnotatedElementUtils.findMergedAnnotation(method, NutTrans.class);
-        if (trans != null || targetClass == null) {
-            return trans == null ? null : trans.value();
+        final Method specific = targetClass == null ? method : AopUtils.getMostSpecificMethod(method, targetClass);
+        final NutTrans own = AnnotatedElementUtils.findMergedAnnotation(specific, NutTrans.class);
+        if (own != null) {
+            return own.value();
         }
-        final Method specific = AopUtils.getMostSpecificMethod(method, targetClass);
         final NutTrans inherited = specific == method ? null
-                : AnnotatedElementUtils.findMergedAnnotation(specific, NutTrans.class);
+                : AnnotatedElementUtils.findMergedAnnotation(method, NutTrans.class);
         return inherited == null ? null : inherited.value();
     }
 }

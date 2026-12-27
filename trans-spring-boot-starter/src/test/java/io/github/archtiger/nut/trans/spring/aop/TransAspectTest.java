@@ -46,6 +46,7 @@ class TransAspectTest {
         OrderService.seenUserName = null;
         OrderService.failedVo = null;
         InterfaceImpl.seenUserName = null;
+        PriorityImpl.seenUserName = null;
     }
 
     // TC-SPRING-012: @NutTrans 返回值翻译
@@ -200,6 +201,18 @@ class TransAspectTest {
     void generatedJdkProxyInterfaceAnnotationWorks() {
         interfaceRunner.withUserConfiguration(GeneratedProxyConfig.class, JdkProxyConfig.class).run(context -> {
             assertThat(context.getBean(MapperApi.class).detail(1L).userName).isEqualTo("张三");
+        });
+    }
+
+    // TC-SPRING-026: 实现类方法注解优先于接口方法注解
+    @Test
+    void implementationAnnotationOverridesInterfaceAnnotation() {
+        interfaceRunner.withUserConfiguration(PriorityConfig.class, CglibProxyConfig.class).run(context -> {
+            PriorityService service = context.getBean(PriorityService.class);
+            // 接口标 RETURN，实现类标 PARAMETER：实现类优先 → 入参被翻译、返回值不翻译
+            OrderVO result = service.save(new OrderVO(1001L));
+            assertThat(PriorityImpl.seenUserName).isEqualTo("张三");
+            assertThat(result.userName).isNull();
         });
     }
 
@@ -447,6 +460,38 @@ class TransAspectTest {
         @Bean
         FakeMapperFactoryBean mapperApi() {
             return new FakeMapperFactoryBean();
+        }
+    }
+
+    /**
+     * 优先级测试夹具：接口标 RETURN、实现类覆写方法标 PARAMETER，验证实现类优先。
+     */
+    interface PriorityService {
+        @NutTrans
+        OrderVO save(OrderVO vo);
+    }
+
+    static class PriorityImpl implements PriorityService {
+        static String seenUserName;
+
+        @Override
+        @NutTrans(TransPosition.PARAMETER)
+        public OrderVO save(OrderVO vo) {
+            seenUserName = vo.getUserName();
+            return new OrderVO(1001L);
+        }
+    }
+
+    @Configuration
+    static class PriorityConfig {
+        @Bean
+        UserResolver userResolver() {
+            return new UserResolver();
+        }
+
+        @Bean
+        PriorityImpl priorityImpl() {
+            return new PriorityImpl();
         }
     }
 }

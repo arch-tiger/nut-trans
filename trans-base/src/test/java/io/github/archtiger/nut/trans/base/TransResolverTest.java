@@ -104,6 +104,28 @@ class TransResolverTest {
         assertTrue(ex.getMessage().contains("resolveAll must not return null"), ex.getMessage());
     }
 
+    // ========== TC-DICT-046: resolveOne(null) 入参 NPE，不下传 resolveAll ==========
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void resolveOne_nullCode_throwsNpe() {
+        final TransResolver<Integer, String> resolver = new MapResolver<>();
+        final NullPointerException ex = assertThrows(NullPointerException.class,
+                () -> resolver.resolveOne(null));
+        assertTrue(ex.getMessage().contains("code must not be null"), ex.getMessage());
+    }
+
+    // ========== TC-DICT-047: reverseResolveOne(null) 入参 NPE，不下传 reverseResolveAll ==========
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void reverseResolveOne_nullValue_throwsNpe() {
+        final TransResolver<Integer, String> resolver = new MapResolver<>();
+        final NullPointerException ex = assertThrows(NullPointerException.class,
+                () -> resolver.reverseResolveOne(null));
+        assertTrue(ex.getMessage().contains("value must not be null"), ex.getMessage());
+    }
+
     // ========== TC-DICT-013: get 传带类体枚举常量的匿名子类直接报错（key 必须是声明类） ==========
 
     @Test

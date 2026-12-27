@@ -42,18 +42,42 @@ public final class TransTraversal {
     /**
      * 登记可钻类型的基础包名，按包边界匹配该包及其子包。
      *
-     * @param prefix 基础包名，非 null 非空，且不得与 JDK 命名模块包重叠
-     * @throws IllegalArgumentException prefix 为 null / 空，或与 JDK 命名模块包重叠
+     * @param prefix 基础包名，非 null 非空，格式合法（无前后空白、无末尾/开头点、无连续点、无通配符），且不得与 JDK 命名模块包重叠
+     * @throws IllegalArgumentException prefix 为 null / 空、格式非法，或与 JDK 命名模块包重叠
      */
     public static void registerPackage(String prefix) {
         if (prefix == null || prefix.isEmpty()) {
             throw new IllegalArgumentException("package prefix must not be null or empty");
         }
+        validatePackagePrefix(prefix);
         if (matchesJdkPackage(prefix)) {
             throw new IllegalArgumentException(
                     "JDK package prefix " + prefix + " cannot be registered as descendable");
         }
         DescendableCache.registerPackage(prefix);
+    }
+
+    /**
+     * 校验基础包名格式：拒绝前后空白、开头/末尾点、连续点与通配符——此类输入永远不会命中任何运行时包，
+     * 属配置错误，须在登记期快速失败而非静默失效。
+     */
+    private static void validatePackagePrefix(String prefix) {
+        if (prefix.charAt(0) == ' ' || prefix.charAt(prefix.length() - 1) == ' ') {
+            throw new IllegalArgumentException(
+                    "package prefix must not contain leading/trailing whitespace: " + prefix);
+        }
+        if (prefix.charAt(0) == '.' || prefix.charAt(prefix.length() - 1) == '.') {
+            throw new IllegalArgumentException(
+                    "package prefix must not start or end with '.': " + prefix);
+        }
+        if (prefix.contains("..")) {
+            throw new IllegalArgumentException(
+                    "package prefix must not contain consecutive '.': " + prefix);
+        }
+        if (prefix.indexOf('*') >= 0 || prefix.indexOf('?') >= 0) {
+            throw new IllegalArgumentException(
+                    "package prefix must not contain wildcard '*' or '?': " + prefix);
+        }
     }
 
     /**

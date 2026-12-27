@@ -42,4 +42,44 @@ class PackageBoundaryTest {
                 e.getMessage());
         assertDoesNotThrow(() -> TransTraversal.registerPackage("java.ut"));
     }
+
+    // TC-EXEC-108: 前后带空白的基础包名登记期即拒
+    @Test
+    void basePackage_rejectsLeadingTrailingWhitespace() {
+        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage(" com.example "));
+        assertTrue(e.getMessage().contains("leading/trailing whitespace"), e.getMessage());
+    }
+
+    // TC-EXEC-109: 开头/末尾带点的基础包名登记期即拒
+    @Test
+    void basePackage_rejectsLeadingTrailingDot() {
+        final IllegalArgumentException trailing = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage("com.example."));
+        assertTrue(trailing.getMessage().contains("start or end with '.'"), trailing.getMessage());
+
+        final IllegalArgumentException leading = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage(".com.example"));
+        assertTrue(leading.getMessage().contains("start or end with '.'"), leading.getMessage());
+    }
+
+    // TC-EXEC-110: 连续点的基础包名登记期即拒
+    @Test
+    void basePackage_rejectsConsecutiveDots() {
+        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage("com..example"));
+        assertTrue(e.getMessage().contains("consecutive '.'"), e.getMessage());
+    }
+
+    // TC-EXEC-111: 含通配符的基础包名登记期即拒
+    @Test
+    void basePackage_rejectsWildcards() {
+        final IllegalArgumentException star = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage("com.example.*"));
+        assertTrue(star.getMessage().contains("wildcard"), star.getMessage());
+
+        final IllegalArgumentException question = assertThrows(IllegalArgumentException.class,
+                () -> TransTraversal.registerPackage("com.example?"));
+        assertTrue(question.getMessage().contains("wildcard"), question.getMessage());
+    }
 }
