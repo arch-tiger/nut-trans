@@ -87,16 +87,16 @@ public class TransAspect extends AbstractPointcutAdvisor implements MethodInterc
     }
 
     /**
-     * 取注解值：用 Spring 原生 {@link MergedAnnotations} 沿类型层级就近查找，
-     * 顺序为「当前类方法自身注解 → 父类链 → 接口方法」，与 Spring 事务注解的层级语义一致，
-     * 正好满足「实现类覆写方法优先、父类优先于接口」的覆写语义，无需手写层级遍历。
-     *
-     * <p>不做外层缓存：Spring 底层已缓存反射结果，稳态期 JIT 折叠为常量，外层缓存边际收益趋近于零。
+     * 取标注方法的翻译位置；切点已保证 @NutTrans 存在，找不到时抛 IllegalStateException 而非静默跳过。
      */
     private static TransPosition positionOf(Method method, Class<?> targetClass) {
         final Method specific = targetClass == null ? method : AopUtils.getMostSpecificMethod(method, targetClass);
         final MergedAnnotation<NutTrans> merged = MergedAnnotations.from(
                 specific, MergedAnnotations.SearchStrategy.TYPE_HIERARCHY).get(NutTrans.class);
-        return merged.isPresent() ? merged.synthesize().value() : null;
+        if (!merged.isPresent()) {
+            // 切点已保证 @NutTrans 存在，走到这里说明切点与查找行为出现偏差，直接炸出避免静默跳过翻译。
+            throw new IllegalStateException("Pointcut matched but @NutTrans annotation not found: " + specific);
+        }
+        return merged.synthesize().value();
     }
 }

@@ -84,22 +84,21 @@ class TransAspectTest {
         });
     }
 
-    // TC-SPRING-015: 位置为 null 时零动作（直接驱动 invoke，无 @NutTrans 注解）
+    // TC-SPRING-015: 切点匹配但找不到注解时抛异常（直接驱动 invoke，无 @NutTrans 注解）
     @Test
     void nullPosition_zeroAction() throws Throwable {
-        final OrderVO vo = new OrderVO(1001L);
         final Method method = ReflectionUtils.findMethod(TransAspectTest.class, "noAnnotation");
         final MethodInvocation invocation = new MethodInvocation() {
             @Override public Method getMethod() { return method; }
             @Override public Object[] getArguments() { return new Object[0]; }
-            @Override public Object proceed() throws Throwable { return vo; }
+            @Override public Object proceed() throws Throwable { return new OrderVO(1001L); }
             @Override public Object getThis() { return null; }
             @Override public AccessibleObject getStaticPart() { return method; }
         };
 
-        new TransAspect().invoke(invocation);
-
-        assertThat(vo.userName).isNull();
+        assertThatThrownBy(() -> new TransAspect().invoke(invocation))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("@NutTrans annotation not found");
     }
 
     private void noAnnotation() {
