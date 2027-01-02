@@ -274,17 +274,20 @@ plant-zen:
 普通解析器实现 `TransResolver` 并经
 `TransResolver.register(Class<? extends TransSource> key, Supplier<R> factory)` 注册（key 须为具体解析器实现类，接口与抽象类拒绝，`R extends TransResolver<?, ?>`
 ）；字典枚举类不可经本入口登记——字典槽位唯一由 `DictResolver.of` 内部创建（`DictResolver` 为 internal 类，外部无法提供其工厂），
-`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 先到先得：`get` 与 `register`
-已注册则一律复用现有实例、不调用后续工厂、不抛异常。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法
+`TransResolver.get(字典枚举类)` 懒建并注册，无需手动注册。同一 key 只登记一次：`register` 对已注册 key 直接抛
+`IllegalStateException`（消息含 `already registered`），不执行工厂；`get` 幂等复用现有实例，解析器实现类未注册即配置错误，直接抛
+`IllegalStateException`（消息含 `not registered`）。字典 key 恒为枚举声明类：带类体的枚举常量 `getClass()` 得到的匿名子类不是合法
 key，`get`/`register` 直接报错。Spring Boot starter 自动把容器中 `TransResolver` 类型的 Bean 按 Spring AOP 去代理后的原始类（
 `Advised` / CGLIB）登记。解析器的 `K` / `V` 由泛型实参确定；实参为具体 `Class` 时取该类型，raw 未参数化、或实参为非 `Class`
 （参数化类型如 `List<Integer>`、通配符、未绑定类型变量）时按 `Object` 处理，此时只匹配 `Object` 类型的字段；需要其他类型时须明确参数化为具体
 `Class` 或在解析器内部完成转换。匿名实现类可正常登记（泛型实参沿继承链解析）；lambda 与动态代理类的 `K` / `V` 擦除为
 `Object`，仅当字段类型同为 `Object` 时匹配，否则声明期抛类型不匹配异常。
 
-- **抛异常**：`get(null)`、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体
+- **抛异常**：`get` 的 key 为 `null`（`NullPointerException`）、`register` 的类型或工厂为 `null`、`get`/`register` 的 key 既非合法字典声明类也非具体
   `TransResolver` 实现类（含接口、抽象类，消息含 `must be a Dict enum or a TransResolver implementation`）、`register`
-  传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、工厂返回 `null`；
+  传合法字典声明类（字典槽位由 `DictResolver.of` 内部创建，消息含 `is bound internally by DictResolver`）、`register`
+  的 key 已注册（`IllegalStateException`，消息含 `already registered`，手动注册与 starter 自动装配对同一 key 重复登记同样抛出）、工厂返回 `null`、`get`
+  的解析器实现类未注册（`IllegalStateException`，消息含 `not registered`）；
   `resolveOne(null)` / `reverseResolveOne(null)` 入参为 `null`（`NullPointerException`，消息含 `code must not be null` /
   `value must not be null`）、`resolveAll` / `reverseResolveAll` 返回 `null`（`NullPointerException`，消息含
   `resolveAll must not return null` / `reverseResolveAll must not return null`）；`Dict.getByKey` / `Dict.getByValue` 的

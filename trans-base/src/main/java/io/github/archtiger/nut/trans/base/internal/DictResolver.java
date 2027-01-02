@@ -84,7 +84,8 @@ public final class DictResolver<K, V> implements TransResolver<K, V> {
      */
     @SuppressWarnings("unchecked")
     public static <K, V, E extends Enum<E> & Dict<K, V, E>> DictResolver<K, V> of(Class<E> enumType) {
-        // key 为枚举类、实例为 DictResolver：类型不一致见上述 Javadoc 说明
+        // key 为枚举类、实例为 DictResolver：类型不一致见上述 Javadoc 说明；
+        // 并发安全与复用由 TransResolverCache.register（get-or-create）承担
         return (DictResolver<K, V>) TransResolverCache.register(enumType, () -> new DictResolver<>(enumType));
     }
 

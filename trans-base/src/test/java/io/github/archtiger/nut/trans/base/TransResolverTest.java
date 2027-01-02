@@ -204,21 +204,32 @@ class TransResolverTest {
         assertTrue(ex.getMessage().contains("is bound internally by DictResolver"));
     }
 
-    // ========== TC-DICT-031: 已注册类型重复 register 直接复用，不调用工厂 ==========
+    // ========== TC-DICT-031: 已注册类型重复 register 抛异常，工厂不执行 ==========
 
     @Test
-    void register_existingType_returnsExistingWithoutCallingFactory() {
+    void register_duplicateType_throwsWithoutCallingFactory() {
         final TransResolver<Integer, String> first = new MapResolver<>();
         TransResolver.register(IdempotentResolver.class, () -> first);
 
         final AtomicInteger calls = new AtomicInteger();
-        final TransResolver<Integer, String> second = TransResolver.register(IdempotentResolver.class, () -> {
-            calls.incrementAndGet();
-            return new MapResolver<>();
-        });
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransResolver.register(IdempotentResolver.class, () -> {
+                    calls.incrementAndGet();
+                    return new MapResolver<>();
+                }));
 
-        assertSame(first, second);
+        assertTrue(e.getMessage().contains("already registered"), e.getMessage());
         assertEquals(0, calls.get());
+        assertSame(first, TransResolver.get(IdempotentResolver.class));
+    }
+
+    // ========== TC-DICT-051: get 未注册抛异常 ==========
+
+    @Test
+    void get_unregisteredResolver_throws() {
+        final IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> TransResolver.get(MultiLevelRenamedResolver.class));
+        assertTrue(e.getMessage().contains("not registered"), e.getMessage());
     }
 
     // ========== TC-DICT-032: 桥接类沿继承链解析泛型实参 ==========

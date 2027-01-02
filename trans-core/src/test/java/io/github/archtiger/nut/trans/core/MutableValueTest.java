@@ -2,7 +2,6 @@ package io.github.archtiger.nut.trans.core;
 
 import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
-import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -21,7 +20,7 @@ class MutableValueTest {
     @BeforeAll
     static void register() {
         TestResolvers.ensureRegistered();
-        TransResolver.register(TransKitBatchTest.RawResolver.class, TransKitBatchTest.RawResolver::new);
+        TransKitBatchTest.ensureRegistered();
     }
 
     public static class ForwardContainer implements Translatable {

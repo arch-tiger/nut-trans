@@ -22,67 +22,6 @@ import java.util.function.Supplier;
 public non-sealed interface TransResolver<K, V> extends TransSource {
 
     /**
-     * 获取解析器实例：字典声明类首次取用时按类建索引并注册，解析器实现类须先注册。
-     * 常规用法是 {@code TransResolver.get(StatusDict.class)}；key 必须是合法字典声明类
-     * 或已注册的 TransResolver 实现类，其余类型（带类体枚举常量的匿名子类、接口自身等）直接报错。
-     *
-     * @throws NullPointerException  key 为 null
-     * @throws IllegalStateException key 既非合法字典声明类，也非具体 TransResolver 实现类（接口、抽象类同样拒绝）
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    static <R extends TransResolver<?, ?>> R get(Class<? extends TransSource> key) {
-        Objects.requireNonNull(key, "key must not be null");
-        if (Dict.isDict(key)) {
-            final TransResolver<?, ?> cached = TransResolverCache.get(key);
-            return cached != null ? (R) cached : (R) DictResolver.of((Class) key);
-        }
-        if (isConcreteResolver(key)) {
-            final TransResolver<?, ?> cached = TransResolverCache.get(key);
-            if (cached != null) {
-                return (R) cached;
-            }
-            throw new IllegalStateException("Resolver " + key.getName() + " not registered");
-        }
-        throw new IllegalStateException(
-                "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
-    }
-
-    /**
-     * 获取已注册的解析器实例；未注册时用工厂创建并注册。
-     * <p>
-     * 仅接受 {@link TransResolver} 实现类作为 key。字典枚举声明类不允许经本入口登记——
-     * 字典槽位唯一由 {@link DictResolver#of} 内部创建（{@link DictResolver} 为 internal 类，外部无法提供
-     * 其工厂），从而保证 {@link Dict#getByKey}/{@link Dict#getByValue} 取到的解析器恒为 {@link DictResolver}，
-     * 不会被自定义解析器抢占槽位后强转崩溃。字典枚举请用 {@link #get(Class)} 懒建。
-     *
-     * @throws NullPointerException  key、factory 为 null
-     * @throws IllegalStateException key 是合法字典类型（应由 {@link #get(Class)} 懒建），或非具体 TransResolver 实现类（非实现类、接口、抽象类）
-     */
-    @SuppressWarnings("unchecked")
-    static <R extends TransResolver<?, ?>> R register(Class<? extends TransSource> key, Supplier<R> factory) {
-        Objects.requireNonNull(key, "key must not be null");
-        Objects.requireNonNull(factory, "factory must not be null");
-        if (Dict.isDict(key)) {
-            throw new IllegalStateException("Dict enum " + key.getName()
-                    + " is bound internally by DictResolver; use TransResolver.get to resolve it");
-        }
-        if (isConcreteResolver(key)) {
-            return (R) TransResolverCache.register(key, factory);
-        }
-        throw new IllegalStateException(
-                "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
-    }
-
-    /**
-     * 解析器登记 key 必须是具体的实现类：接口与抽象类不能作为实例槽位。
-     */
-    private static boolean isConcreteResolver(Class<?> key) {
-        return TransResolver.class.isAssignableFrom(key)
-                && !key.isInterface()
-                && !Modifier.isAbstract(key.getModifiers());
-    }
-
-    /**
      * 批量解析；未命中的码值不出现在结果中。入参集合的迭代顺序不作保证，实现不得依赖顺序；
      * 入参集合仅在本次调用期间有效，实现不得保留其引用或修改其内容。
      * 框架对返回的 Map 只读不写，按引用持有至本次任务结束后丢弃；Map 的可变性与任务期线程安全由实现方负责。
@@ -141,6 +80,74 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      */
     default Class<?> valueType() {
         return ResolverTypeCache.get(getClass())[1];
+    }
+
+    /**
+     * 获取解析器实例：字典声明类首次取用时按类建索引并注册，解析器实现类须先注册。
+     * 常规用法是 {@code TransResolver.get(StatusDict.class)}；key 必须是合法字典声明类
+     * 或已注册的 TransResolver 实现类，其余类型（带类体枚举常量的匿名子类、接口自身等）直接报错。
+     * <p>
+     * 解析器实现类未注册即配置错误，不返回 null，直接抛异常。
+     *
+     * @throws NullPointerException  key 为 null
+     * @throws IllegalStateException key 既非合法字典声明类，也非已注册的具体 TransResolver 实现类
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static <R extends TransResolver<?, ?>> R get(Class<? extends TransSource> key) {
+        Objects.requireNonNull(key, "key must not be null");
+        // 快路径：已注册（含字典懒建完成）按 key 直接命中返回，跳过 key 归类判定
+        final TransResolver<?, ?> cached = TransResolverCache.get(key);
+        if (cached != null) {
+            return (R) cached;
+        }
+        if (Dict.isDict(key)) {
+            return (R) DictResolver.of((Class) key);
+        }
+        if (isConcreteResolver(key)) {
+            throw new IllegalStateException("Resolver " + key.getName() + " not registered");
+        }
+        throw new IllegalStateException(
+                "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
+    }
+
+    /**
+     * 注册解析器实例；同一 key 只允许注册一次，重复注册抛异常。
+     * <p>
+     * 仅接受 {@link TransResolver} 实现类作为 key。字典枚举声明类不允许经本入口登记——
+     * 字典槽位唯一由 {@link DictResolver#of} 内部创建（{@link DictResolver} 为 internal 类，外部无法提供
+     * 其工厂），从而保证 {@link Dict#getByKey}/{@link Dict#getByValue} 取到的解析器恒为 {@link DictResolver}，
+     * 不会被自定义解析器抢占槽位后强转崩溃。字典枚举请用 {@link #get(Class)} 懒建。
+     *
+     * @throws NullPointerException  key、factory 为 null
+     * @throws IllegalStateException key 是合法字典类型（应由 {@link #get(Class)} 懒建）、key 已注册（消息含
+     *                               {@code already registered}），或非具体 TransResolver 实现类（非实现类、接口、抽象类）
+     */
+    @SuppressWarnings("unchecked")
+    static <R extends TransResolver<?, ?>> R register(Class<? extends TransSource> key, Supplier<R> factory) {
+        Objects.requireNonNull(key, "key must not be null");
+        Objects.requireNonNull(factory, "factory must not be null");
+        if (Dict.isDict(key)) {
+            throw new IllegalStateException("Dict enum " + key.getName()
+                    + " is bound internally by DictResolver; use TransResolver.get to resolve it");
+        }
+        if (isConcreteResolver(key)) {
+            // 严格语义在门面：顺序到达的重复登记即配置错误；并发窗口的竞态由底层 get-or-create 吸收
+            if (TransResolverCache.get(key) != null) {
+                throw new IllegalStateException("Resolver " + key.getName() + " already registered");
+            }
+            return (R) TransResolverCache.register(key, factory);
+        }
+        throw new IllegalStateException(
+                "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
+    }
+
+    /**
+     * 解析器登记 key 必须是具体的实现类：接口与抽象类不能作为实例槽位。
+     */
+    private static boolean isConcreteResolver(Class<?> key) {
+        return TransResolver.class.isAssignableFrom(key)
+                && !key.isInterface()
+                && !Modifier.isAbstract(key.getModifiers());
     }
 
 }

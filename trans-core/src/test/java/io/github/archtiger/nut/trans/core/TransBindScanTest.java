@@ -4,6 +4,7 @@ import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collection;
@@ -20,6 +21,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 注解扫描语义。
  */
 class TransBindScanTest {
+
+    @BeforeAll
+    static void register() {
+        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
+    }
 
     static class AnnotatedResolver implements TransResolver<Integer, String> {
 
@@ -238,7 +244,6 @@ class TransBindScanTest {
     // TC-EXEC-039: 父类注解字段生效
     @Test
     void scan_parentField_applies() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
 
         final AnnotatedChild instance = new AnnotatedChild();
         TransKit.apply(instance);
@@ -248,7 +253,6 @@ class TransBindScanTest {
     // TC-EXEC-040: 子类同名字段遮蔽，声明期 from 从标注字段声明类向上命中哪个 Field 运行期就读哪个
     @Test
     void scan_childField_shadowsParent() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
 
         final ShadowChild instance = new ShadowChild();
         TransKit.apply(instance);
@@ -268,14 +272,12 @@ class TransBindScanTest {
     // TC-EXEC-070: 来源字段沿继承链不可达（注解扫描路径）
     @Test
     void scan_fromFieldMissingInHierarchy_throws() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         assertThrows(IllegalStateException.class, () -> TransKit.apply(new MissingFromField()));
     }
 
     // TC-EXEC-074: origin 为集合容器即抛声明非法
     @Test
     void collectionOrigin_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new CollectionOrigin()));
         assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
@@ -284,7 +286,6 @@ class TransBindScanTest {
     // TC-EXEC-078: target 为集合容器即抛声明非法
     @Test
     void collectionTarget_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new CollectionTarget()));
         assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
@@ -293,7 +294,6 @@ class TransBindScanTest {
     // TC-EXEC-075: MutableValue<T> 的 T 为嵌套参数化类型即抛声明非法
     @Test
     void nestedGenericValue_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new NestedGenericValue()));
         assertTrue(e.getMessage().contains("concrete single value type"), e.getMessage());
@@ -302,7 +302,6 @@ class TransBindScanTest {
     // TC-EXEC-076: 抽象基类字段 T 沿继承链解析成实参，类型校验按实参生效
     @Test
     void abstractBaseTypeVariable_resolvedToActual() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         // IntegerChild.code = Integer，与 K=Integer 兼容，翻译生效（code=4 → text="T4"）
         final IntegerChild bean = new IntegerChild();
         bean.code = 4;
@@ -313,7 +312,6 @@ class TransBindScanTest {
     // TC-EXEC-077: MutableValue<T> 的 T 沿继承链解析成 String，与 K=Integer 不兼容即抛
     @Test
     void containerBaseTypeVariable_mismatch_throws() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new StringChild()));
         assertTrue(e.getMessage().contains("does not match resolver key type"), e.getMessage());
@@ -322,7 +320,6 @@ class TransBindScanTest {
     // TC-EXEC-085: 非 MutableValue 的参数化字段不拆实参，origin 类型即原始类型，声明期抛类型不匹配
     @Test
     void parameterizedOrigin_keepsRawType_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new ParameterizedOrigin()));
         assertTrue(e.getMessage().contains("does not match resolver key type"), e.getMessage());
@@ -332,7 +329,6 @@ class TransBindScanTest {
     // TC-EXEC-086: 普通类型变量字段解不出具体 Class（raw 子类）即抛声明非法
     @Test
     void unboundTypeVariable_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new RawChild()));
         assertTrue(e.getMessage().contains("without a concrete single value type"), e.getMessage());
@@ -341,7 +337,6 @@ class TransBindScanTest {
     // TC-EXEC-087: 普通 final 译文字段不可写，按声明 Field 取 setter 索引为 -1 即抛
     @Test
     void finalTarget_notWritable_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new FinalTarget()));
         assertTrue(e.getMessage().contains("not writable"), e.getMessage());
@@ -351,7 +346,6 @@ class TransBindScanTest {
     // TC-EXEC-089: 子类 final 译文字段遮蔽父类可写同名字段——抛不可写，不回退写到父类槽位
     @Test
     void shadowedFinalTarget_notWritable_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final ShadowChildTarget bean = new ShadowChildTarget();
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(bean));
@@ -364,7 +358,6 @@ class TransBindScanTest {
     // TC-EXEC-088: final 码值字段（origin）正向只读不写，翻译正常生效
     @Test
     void finalOrigin_readsNormally() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final FinalOrigin bean = new FinalOrigin();
         TransKit.apply(bean);
         assertEquals("T1", bean.text);
@@ -373,7 +366,6 @@ class TransBindScanTest {
     // TC-EXEC-097: 子类无注解同名字段不遮蔽父类 @TransBind 声明
     @Test
     void scan_unannotatedChildSameNameTarget_parentDeclarationApplies() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final PlainShadowChild bean = new PlainShadowChild();
         TransKit.apply(bean);
         assertEquals("T5", ((PlainShadowParent) bean).text);
@@ -383,7 +375,6 @@ class TransBindScanTest {
     // TC-EXEC-098: 父类声明的 from 不下沉到子类字段
     @Test
     void scan_fromInChildNotReachableFromParent_throws() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new ParentFromChildChild()));
         assertTrue(e.getMessage().contains("not reachable"), e.getMessage());
@@ -392,7 +383,6 @@ class TransBindScanTest {
     // TC-EXEC-099: MutableValue<T> 的 T 为数组即抛（有效值类型为集合容器）
     @Test
     void mutableValueArrayValue_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new MutableValueArrayValue()));
         assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
@@ -401,7 +391,6 @@ class TransBindScanTest {
     // TC-EXEC-100: 类型变量字段归一为数组即抛
     @Test
     void typeVariableArrayBound_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new ArrayBoundChild()));
         assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
@@ -410,7 +399,6 @@ class TransBindScanTest {
     // TC-EXEC-101: 类型变量字段归一为参数化 List（原始类型 List）即抛
     @Test
     void typeVariableListBound_rejected() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final IllegalStateException e = assertThrows(IllegalStateException.class,
                 () -> TransKit.apply(new ListBoundChild()));
         assertTrue(e.getMessage().contains("must not be a collection container"), e.getMessage());
@@ -419,7 +407,6 @@ class TransBindScanTest {
     // TC-EXEC-103: 子类 static 同名字段不参与扫描与遮蔽，父类实例字段声明仍生效
     @Test
     void scan_staticChildSameNameFields_ignored() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final StaticShadowChild bean = new StaticShadowChild();
         TransKit.apply(bean);
         assertEquals("T5", ((StaticShadowParent) bean).text);
@@ -429,7 +416,6 @@ class TransBindScanTest {
     // TC-EXEC-104: from 查找跳过子类 static 同名字段，命中父类实例字段
     @Test
     void scan_fromSkipsStaticField() {
-        TransResolver.register(AnnotatedResolver.class, AnnotatedResolver::new);
         final StaticOriginShadowChild bean = new StaticOriginShadowChild();
         TransKit.apply(bean);
         assertEquals("T5", bean.text);

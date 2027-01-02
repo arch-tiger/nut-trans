@@ -115,13 +115,24 @@ class TransKitBatchTest {
     ) implements Translatable {
     }
 
-    @BeforeAll
-    static void register() {
+    static {
         TestResolvers.ensureRegistered();
         TransResolver.register(RawResolver.class, RawResolver::new);
         TransResolver.register(NullForwardResolver.class, NullForwardResolver::new);
         TransResolver.register(NullReverseResolver.class, NullReverseResolver::new);
         TransResolver.register(EmptyForwardResolver.class, EmptyForwardResolver::new);
+    }
+
+    /**
+     * 确保本类与共享夹具的解析器已注册；注解里的 Class 字面量不触发静态初始化，需显式调用。
+     */
+    static void ensureRegistered() {
+        // 调用静态方法即触发上面的静态注册块
+    }
+
+    @BeforeAll
+    static void register() {
+        ensureRegistered();
     }
 
     private static BatchBean bean(int code) {

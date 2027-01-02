@@ -2,8 +2,14 @@ package io.github.archtiger.nut.trans.base;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -222,6 +228,47 @@ class DictResolverBehaviorTest {
         final NullPointerException ex = assertThrows(NullPointerException.class,
                 () -> DictResolverBehaviorTest.<Integer, String>resolver(CodeDict.class).reverseResolveOne(null));
         assertEquals("value must not be null", ex.getMessage());
+    }
+
+    // ========== TC-DICT-052: 并发首取同一字典，不触发重复登记报错，全线程拿到同一实例 ==========
+
+    @Test
+    void concurrentFirstAccess_sameDict_allThreadsSucceed() throws Exception {
+        final int threads = 8;
+        final ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            final CountDownLatch start = new CountDownLatch(1);
+            final List<Future<TransResolver<?, ?>>> futures = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    start.await();
+                    return TransResolver.get(ConcurrentDict.class);
+                }));
+            }
+            start.countDown();
+
+            final TransResolver<?, ?> first = futures.get(0).get();
+            for (Future<TransResolver<?, ?>> future : futures) {
+                assertSame(first, future.get());
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    enum ConcurrentDict implements Dict<Integer, String, ConcurrentDict> {
+        A(1, "甲");
+
+        private final int code;
+        private final String text;
+
+        ConcurrentDict(int code, String text) {
+            this.code = code;
+            this.text = text;
+        }
+
+        @Override public Integer getKey() { return code; }
+        @Override public String getValue() { return text; }
     }
 
     enum NullKeyDict implements Dict<Integer, String, NullKeyDict> {

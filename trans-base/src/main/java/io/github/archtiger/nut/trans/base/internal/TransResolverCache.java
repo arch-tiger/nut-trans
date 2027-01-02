@@ -9,14 +9,12 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
- * 解析器实例缓存：按解析器类型（含字典枚举声明类与具体 {@link TransResolver} 实现类）缓存实例，与类型同生共死。
+ * 解析器实例缓存：按解析器类型（字典枚举声明类或具体 {@link TransResolver} 实现类）懒建槽位。
  * <p>
- * <b>禁止直接操作</b>——所有读写须经 {@link TransResolver} 静态门面或 {@code DictResolver.of}（字典槽位内部创建）进行。
+ * <b>禁止直接操作</b>——所有读写须经 {@link TransResolver} 静态门面或 {@code DictResolver.of} 进行。
  * 本类仅提供实现支撑，不对外暴露任何语义。
  * <p>
- * ClassValue 不允许缓存 null、也不允许替换槽位值，
- * 用 Holder 做槽位占位——首次访问时由 computeValue 建空槽，
- * 注册时再把实例写入槽位内部的 volatile ref。
+ * ClassValue 不允许缓存 null、也不允许替换槽位值，用 Holder 占位，注册时写入内部 volatile ref。
  *
  * @author : LiXin
  * @since : 2026/12/12
@@ -52,26 +50,26 @@ public final class TransResolverCache {
     }
 
     /**
-     * 获取解析器实例；未注册时调用工厂创建并缓存。
-     * <p>
-     * 已注册时不调用工厂；同一类型全进程只有一个解析器实例，工厂最多被调用一次。
+     * 并发安全的 get-or-create，向调用方保证三条不变量：
+     * <ul>
+     *   <li>注册最终生效——登记后槽位即持有实例，任何线程都能取到；</li>
+     *   <li>全进程唯一实例——同一 key 恒为首个工厂产物，不存在第二份；</li>
+     *   <li>工厂至多执行一次——并发首建时只有第一个进入槽位锁的线程执行工厂。</li>
+     * </ul>
+     * 可见性由 {@link Holder#ref} 的 volatile 保证：写入后快路径与锁内检查都能看到已注册实例。
+     * 本类不做重复报错——并发窗口内重复调用复用首个实例（真重复与竞态不可区分，按复用处理）；
+     * 「顺序重复登记视为配置错误」的严格语义由 {@link TransResolver} 门面在调用前自查承担。
      */
     public static TransResolver<?, ?> register(Class<?> type, Supplier<? extends TransResolver<?, ?>> factory) {
         final Holder holder = CACHE.get(type);
-        // 快路径：volatile 读，已有实例直接复用
-        final TransResolver<?, ?> existing = holder.ref;
-        if (existing != null) {
-            return existing;
+        if (holder.ref != null) {
+            return holder.ref;
         }
-        // 慢路径：以槽位对象为锁做双检，确保工厂只被调用一次
         synchronized (holder) {
-            TransResolver<?, ?> current = holder.ref;
-            if (current != null) {
-                return current;
+            if (holder.ref != null) {
+                return holder.ref;
             }
-            TransResolver<?, ?> created = Objects.requireNonNull(factory.get(), "factory returned null");
-            holder.ref = created;
-            return created;
+            return holder.ref = Objects.requireNonNull(factory.get(), "factory returned null");
         }
     }
 }

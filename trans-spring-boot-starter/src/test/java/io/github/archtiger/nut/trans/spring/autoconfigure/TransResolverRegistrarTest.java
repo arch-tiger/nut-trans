@@ -41,7 +41,10 @@ class TransResolverRegistrarTest {
     // TC-SPRING-005: CGLIB 代理解析器按原始类登记
     @Test
     void proxiedResolverUsesOriginalClassAsKey() {
-        contextRunner.withUserConfiguration(ProxiedConfig.class).run(context -> {
+        // 独立 runner：只含 registrar，不复用带 TestResolver 的 RegistrarConfig——
+        // 重复注册现已报错，各 context 的 resolver key 必须互不重叠
+        new ApplicationContextRunner()
+                .withUserConfiguration(RegistrarOnlyConfig.class, ProxiedConfig.class).run(context -> {
             ProxiedResolver proxiedBean = context.getBean(ProxiedResolver.class);
             // key 必须是原始类而非代理类，否则与 @TransBind(resolver = ProxiedResolver.class) 对不上
             TransResolver<?, ?> registered = TransResolver.get(ProxiedResolver.class);
@@ -55,7 +58,7 @@ class TransResolverRegistrarTest {
     // TC-SPRING-006: 无解析器 Bean 时零动作
     @Test
     void emptyContainerDoesNotThrow() {
-        new ApplicationContextRunner().withUserConfiguration(RegistrarConfig.class).run(context -> {
+        new ApplicationContextRunner().withUserConfiguration(RegistrarOnlyConfig.class).run(context -> {
             // 容器启动即完成注册，无异常即通过
             assertThat(context.getBean(TransResolverRegistrar.class)).isNotNull();
         });
@@ -75,6 +78,18 @@ class TransResolverRegistrarTest {
         @Bean
         TestResolver testResolver() {
             return new TestResolver();
+        }
+    }
+
+    /**
+     * 仅注册器的配置：验证空容器与零动作场景，不声明任何 Resolver Bean。
+     */
+    @Configuration
+    static class RegistrarOnlyConfig {
+
+        @Bean
+        TransResolverRegistrar transResolverRegistrar() {
+            return new TransResolverRegistrar();
         }
     }
 

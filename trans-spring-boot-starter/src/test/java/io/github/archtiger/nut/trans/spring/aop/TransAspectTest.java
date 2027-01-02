@@ -34,6 +34,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class TransAspectTest {
 
+    static {
+        // 解析器全局注册一次：本类多个 context 都带 resolver Bean 会触发重复注册报错，
+        // 切面用例只关心翻译行为，预注册即可满足 @TransBind 解析
+        TransResolver.register(UserResolver.class, UserResolver::new);
+    }
+
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(TransAutoConfiguration.class))
             .withUserConfiguration(TestConfig.class);
@@ -226,11 +232,6 @@ class TransAspectTest {
         OrderService orderService() {
             return new OrderService();
         }
-
-        @Bean
-        UserResolver userResolver() {
-            return new UserResolver();
-        }
     }
 
     /**
@@ -421,11 +422,6 @@ class TransAspectTest {
     @Configuration
     static class InterfaceImplConfig {
         @Bean
-        UserResolver userResolver() {
-            return new UserResolver();
-        }
-
-        @Bean
         InterfaceImpl interfaceImpl() {
             return new InterfaceImpl();
         }
@@ -433,11 +429,6 @@ class TransAspectTest {
 
     @Configuration
     static class InheritedInterfaceConfig {
-        @Bean
-        UserResolver userResolver() {
-            return new UserResolver();
-        }
-
         @Bean
         DerivedImpl derivedImpl() {
             return new DerivedImpl();
@@ -451,11 +442,6 @@ class TransAspectTest {
 
     @Configuration
     static class GeneratedProxyConfig {
-        @Bean
-        UserResolver userResolver() {
-            return new UserResolver();
-        }
-
         @Bean
         FakeMapperFactoryBean mapperApi() {
             return new FakeMapperFactoryBean();
@@ -483,11 +469,6 @@ class TransAspectTest {
 
     @Configuration
     static class PriorityConfig {
-        @Bean
-        UserResolver userResolver() {
-            return new UserResolver();
-        }
-
         @Bean
         PriorityImpl priorityImpl() {
             return new PriorityImpl();
