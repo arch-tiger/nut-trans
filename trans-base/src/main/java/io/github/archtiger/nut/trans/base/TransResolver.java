@@ -3,6 +3,7 @@ package io.github.archtiger.nut.trans.base;
 import io.github.archtiger.nut.trans.base.internal.DictResolver;
 import io.github.archtiger.nut.trans.base.internal.TransResolverCache;
 import io.github.archtiger.nut.trans.base.internal.type.ResolverTypeCache;
+import io.github.archtiger.nut.trans.base.internal.utils.CallerOriginUtil;
 
 import java.lang.reflect.Modifier;
 import java.util.Collection;
@@ -72,14 +73,14 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      * 解不出时按 Object 处理。结果按实现类 ClassValue 缓存，反射只跑一次。
      */
     default Class<?> keyType() {
-        return ResolverTypeCache.get(getClass())[0];
+        return ResolverTypeCache.get(getClass()).get(0);
     }
 
     /**
      * 本解析器 V（译文）的运行时真实类型。语义同 {@link #keyType()}，取第二个类型实参。
      */
     default Class<?> valueType() {
-        return ResolverTypeCache.get(getClass())[1];
+        return ResolverTypeCache.get(getClass()).get(1);
     }
 
     /**
@@ -120,7 +121,8 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
      *
      * @throws NullPointerException  key、factory 为 null
      * @throws IllegalStateException key 是合法字典类型（应由 {@link #get(Class)} 懒建）、key 已注册（消息含
-     *                               {@code already registered}），或非具体 TransResolver 实现类（非实现类、接口、抽象类）
+     *                               {@code already registered}，并附首次注册与本次重复调用点），
+     *                               或非具体 TransResolver 实现类（非实现类、接口、抽象类）
      */
     @SuppressWarnings("unchecked")
     static <R extends TransResolver<?, ?>> R register(Class<? extends TransSource> key, Supplier<R> factory) {
@@ -133,12 +135,20 @@ public non-sealed interface TransResolver<K, V> extends TransSource {
         if (isConcreteResolver(key)) {
             // 严格语义在门面：顺序到达的重复登记即配置错误；并发窗口的竞态由底层 get-or-create 吸收
             if (TransResolverCache.get(key) != null) {
-                throw new IllegalStateException("Resolver " + key.getName() + " already registered");
+                throw new IllegalStateException("Resolver " + key.getName() + " already registered (first registered at "
+                        + TransResolverCache.originOf(key) + ", duplicate at " + callerOrigin() + ")");
             }
             return (R) TransResolverCache.register(key, factory);
         }
         throw new IllegalStateException(
                 "Invalid resolver key " + key.getName() + ": must be a Dict enum or a TransResolver implementation");
+    }
+
+    /**
+     * 取首个非门面与缓存的调用点，用于重复注册诊断。
+     */
+    private static String callerOrigin() {
+        return CallerOriginUtil.of(Thread.class, TransResolver.class, TransResolverCache.class);
     }
 
     /**

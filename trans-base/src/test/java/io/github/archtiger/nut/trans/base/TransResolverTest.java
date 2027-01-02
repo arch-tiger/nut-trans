@@ -219,6 +219,8 @@ class TransResolverTest {
                 }));
 
         assertTrue(e.getMessage().contains("already registered"), e.getMessage());
+        assertTrue(e.getMessage().contains("first registered at"), e.getMessage());
+        assertTrue(e.getMessage().contains("duplicate at " + TransResolverTest.class.getName()), e.getMessage());
         assertEquals(0, calls.get());
         assertSame(first, TransResolver.get(IdempotentResolver.class));
     }
