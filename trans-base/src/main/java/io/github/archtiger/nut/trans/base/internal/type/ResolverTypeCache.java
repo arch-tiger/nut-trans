@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans.base.internal.type;
 
 import io.github.archtiger.nut.trans.base.TransResolver;
+import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Type;
@@ -9,12 +10,13 @@ import java.lang.reflect.Type;
  * {@link TransResolver} 实现类 K/V 泛型实参的 ClassValue 缓存。
  * <p>
  * 本类位于 {@code internal} 子包，仅限 {@link TransResolver} 的 keyType()/valueType() 取用；
- * module-info 不导出本包，外部模块拿不到本类，缓存槽位 {@link #CACHE} 私有，从结构上杜绝被外部读写。
+ * 本包仅供库内调用，缓存槽位 {@link #CACHE} 私有，杜绝外部读写。
  * 槽位随实现类 Class 同生共死，首次访问时沿继承链解析一次泛型实参，后续每次取 K/V 是一次数组读取。
  *
  * @author : LiXin
- * @date : 2026/12/23
+ * @since : 2026/12/23
  */
+@ApiStatus.Internal
 public final class ResolverTypeCache {
 
     /**

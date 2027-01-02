@@ -6,6 +6,7 @@ import io.github.archtiger.nut.trans.core.internal.plan.Action;
 import io.github.archtiger.nut.trans.core.internal.plan.Executor;
 import io.github.archtiger.nut.trans.core.internal.plan.ResolverActions;
 import io.github.archtiger.nut.trans.core.internal.walk.ObjectWalker;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.*;
 
@@ -17,7 +18,10 @@ import java.util.*;
  * 本类按分组把聚键集合与结果表交给 {@link Action} 消费，自身只负责批量解析与调度。
  * 回填阶段重读输入字段查表写回，不缓存输入键；构建期已禁止读写交叉，重读值与聚键值一致。
  * 所有解析都在回填之前完成，解析结果为空时不建表、对应方向不回填。
+ *
+ * @since : 2026/12/22
  */
+@ApiStatus.Internal
 public final class TranslationTask {
 
     private static final int MAX_INITIAL_CAPACITY = 256;

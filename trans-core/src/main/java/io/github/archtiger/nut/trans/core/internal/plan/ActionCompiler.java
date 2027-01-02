@@ -4,6 +4,7 @@ import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.lang.reflect.Field;
 
@@ -21,8 +22,9 @@ import java.util.*;
  * （否则结果依赖动作执行顺序）。
  *
  * @author : LiXin
- * @date : 2026-12-21
+ * @since : 2026-12-21
  */
+@ApiStatus.Internal
 public final class ActionCompiler {
 
     private ActionCompiler() {

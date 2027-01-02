@@ -18,7 +18,7 @@ import java.util.Collections;
  * 因为同时实现 {@link Translatable} 与 {@code List<? extends Translatable>} 的类型会让两个重载无法区分。
  *
  * @author : LiXin
- * @date : 2026-12-11
+ * @since : 2026-12-11
  */
 public final class TransKit {
 

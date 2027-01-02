@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Bean;
  * 因此 Spring Boot 3.x 与 4.x 均可加载本配置。
  *
  * @author : LiXin
- * @date : 2026/12/22
+ * @since : 2026/12/22
  */
 @AutoConfiguration
 @EnableConfigurationProperties(TransTraversalProperties.class)

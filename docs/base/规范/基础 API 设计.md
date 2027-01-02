@@ -26,4 +26,4 @@
 
 ## 4. 包边界与可选依赖
 
-导出包仅 `io.github.archtiger.nut.trans.base`；`base.internal` 与 `base.internal.type` 不放开导出，跨子包调用的类为 `public`，由模块边界封装，详见[设计规范](../../设计规范.md)。`junit-jupiter-api`、`jackson-annotations` 与 `jspecify` 以 `requires static` 编译期可选，运行期不传递。
+`base.internal` 与 `base.internal.type` 仅供库内调用，跨子包调用的类为 `public`，包约定见[设计规范](../../设计规范.md)。`jackson-annotations` 与 `jspecify` 编译期可选（optional 不传递），运行期不依赖。

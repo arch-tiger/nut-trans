@@ -13,7 +13,7 @@ import java.lang.annotation.Target;
  * 指定位置的值按对象图深度翻译，根对象不必实现 {@code Translatable}。
  *
  * @author : LiXin
- * @date : 2026/12/10 23:46
+ * @since : 2026/12/10 23:46
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.METHOD)

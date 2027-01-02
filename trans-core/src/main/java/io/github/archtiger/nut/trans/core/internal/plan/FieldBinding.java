@@ -3,6 +3,7 @@ package io.github.archtiger.nut.trans.core.internal.plan;
 import io.github.archtiger.bytebean.core.FieldAccessors;
 import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.Translatable;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Objects;
 
@@ -15,7 +16,10 @@ import java.util.Objects;
  * 写字段名仅用于回填失败时的异常消息；写字段声明类型用于把装箱值拆箱为基本类型再写入。
  * accessors 由类型级执行器持有，多个声明共享同一份。
  * 本类只做字段读写，不持有解析器、不认识方向、不解析、不查注册表。
+ *
+ * @since : 2026/12/22
  */
+@ApiStatus.Internal
 final class FieldBinding {
 
     private final FieldAccessors accessors;

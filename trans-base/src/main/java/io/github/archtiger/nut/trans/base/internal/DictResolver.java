@@ -3,6 +3,7 @@ package io.github.archtiger.nut.trans.base.internal;
 import io.github.archtiger.nut.trans.base.Dict;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.internal.type.GenericTypes;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.lang.reflect.Type;
 import java.util.*;
@@ -14,8 +15,9 @@ import java.util.*;
  * {@link #of(Class)} 取用；包外请一律走 {@code TransResolver} 入口或 {@link Dict} 静态查询方法。
  *
  * @author : LiXin
- * @date : 2026/12/12 17:40
+ * @since : 2026/12/12 17:40
  */
+@ApiStatus.Internal
 public final class DictResolver<K, V> implements TransResolver<K, V> {
 
     private final Map<Object, Dict<?, ?, ?>> keyToDict;

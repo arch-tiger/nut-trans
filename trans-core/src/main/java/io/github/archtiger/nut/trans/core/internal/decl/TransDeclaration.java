@@ -4,6 +4,7 @@ import io.github.archtiger.nut.trans.base.MutableValue;
 import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransSource;
 import io.github.archtiger.nut.trans.base.internal.type.GenericTypes;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -23,7 +24,10 @@ import java.util.Objects;
  * originName 是读取字段（{@link TransBind#from()} 指向，恒为读），
  * targetName 是写入字段（{@link TransBind} 标注的字段本身，恒为写）。
  * reverse 只切换解析器方向与 K/V 角色：正向读字段匹配 K、写字段匹配 V；反向读字段匹配 V、写字段匹配 K。
+ *
+ * @since : 2026/12/22
  */
+@ApiStatus.Internal
 public record TransDeclaration(
         // 读取字段名（from 指向）。
         String originName,

@@ -55,6 +55,8 @@
         <assertj.version>3.26.3</assertj.version>
         <!-- Jackson annotations 编译期基线：trans-base 与 trans-core 编译期借用注解类型，optional 不传递，运行期由应用方 classpath 决定 -->
         <jackson.version>2.17.2</jackson.version>
+        <!-- JetBrains annotations 编译期基线：编译期借用注解类型，optional 不传递，不对下游强依赖 -->
+        <jetbrains-annotations.version>26.0.2</jetbrains-annotations.version>
         <logback.version>1.5.38</logback.version>
         <!-- Maven Central Portal 发布插件版本与 GPG 密钥 -->
         <maven-compiler-plugin.version>3.15.0</maven-compiler-plugin.version>
@@ -92,11 +94,6 @@
                 <artifactId>junit-jupiter</artifactId>
                 <version>${junit.version}</version>
                 <scope>test</scope>
-            </dependency>
-            <dependency>
-                <groupId>org.jspecify</groupId>
-                <artifactId>jspecify</artifactId>
-                <version>${jspecify.version}</version>
             </dependency>
             <!-- starter 编译期借用的 Spring 依赖：版本统一在此管理，子模块不写版本号 -->
             <dependency>
@@ -146,6 +143,22 @@
         </dependencies>
     </dependencyManagement>
 
+    <!-- JetBrains annotations / JSpecify：根项目统一直接依赖，全模块继承，子模块不再重复声明；optional 不传递，不对下游强依赖 -->
+    <dependencies>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+            <version>${jetbrains-annotations.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <version>${jspecify.version}</version>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+
     <build>
         <pluginManagement>
             <plugins>
@@ -189,7 +202,7 @@
                             </execution>
                         </executions>
                     </plugin>
-                    <!-- Javadoc jar：JPMS 项目 module-info 触发 doclint 报错，统一关闭；不探测离线链接避免联网 -->
+                    <!-- Javadoc jar：doclint 统一关闭；不探测离线链接避免联网 -->
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-javadoc-plugin</artifactId>

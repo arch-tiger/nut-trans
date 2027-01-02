@@ -1,9 +1,13 @@
 package io.github.archtiger.nut.trans.core.internal.walk;
 
 import io.github.archtiger.nut.trans.base.Translatable;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.lang.reflect.Field;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 对象图遍历器：唯一入口 {@link #apply(Object)} 输入根对象，返回发现的 {@link Translatable} 列表。
@@ -20,8 +24,9 @@ import java.util.*;
  * 容器与标量的分发类别常量直接引用 {@link NodeClassifier}。
  *
  * @author : LiXin
- * @date : 2026-12-12
+ * @since : 2026-12-12
  */
+@ApiStatus.Internal
 public final class ObjectWalker {
 
     /**

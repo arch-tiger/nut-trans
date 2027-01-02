@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.core.internal.plan;
 
 import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.internal.TranslationTask;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Map;
 import java.util.Objects;
@@ -15,8 +16,9 @@ import java.util.Objects;
  * {@link #apply} 读输入字段查传入的结果表后写回，不缓存输入键。
  *
  * @author : LiXin
- * @date : 2026/12/11
+ * @since : 2026/12/11
  */
+@ApiStatus.Internal
 public final class Action {
 
     private final FieldBinding binding;

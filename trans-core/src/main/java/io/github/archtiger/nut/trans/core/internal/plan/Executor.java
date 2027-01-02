@@ -6,6 +6,7 @@ import io.github.archtiger.nut.trans.base.Translatable;
 import io.github.archtiger.nut.trans.core.internal.TranslationTask;
 import io.github.archtiger.nut.trans.core.internal.decl.TransDeclaration;
 import io.github.archtiger.nut.trans.core.internal.decl.TransDeclarationRegistry;
+import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Collections;
@@ -23,8 +24,9 @@ import java.util.Set;
  * 同一类型的执行器由本类的 {@code ClassValue} 缓存并被多个实例共享，构建结果不可变。
  *
  * @author : LiXin
- * @date : 2026/12/11
+ * @since : 2026/12/11
  */
+@ApiStatus.Internal
 public final class Executor {
 
     private static final ClassValue<Executor> CACHE = new ClassValue<>() {

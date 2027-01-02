@@ -5,6 +5,7 @@ import io.github.archtiger.nut.trans.base.TransBind;
 import io.github.archtiger.nut.trans.base.TransResolver;
 import io.github.archtiger.nut.trans.base.TransSource;
 import io.github.archtiger.nut.trans.base.Translatable;
+import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NonNull;
 
 import java.lang.reflect.Field;
@@ -18,8 +19,9 @@ import java.util.*;
  * 带注解的同名字段子类在前先到先得。缓存不失效，类型卸载时随之回收。
  *
  * @author : LiXin
- * @date : 2026/12/11
+ * @since : 2026/12/11
  */
+@ApiStatus.Internal
 public final class TransDeclarationRegistry {
 
     private static final ClassValue<Optional<Map<String, TransDeclaration>>> CACHE = new ClassValue<>() {

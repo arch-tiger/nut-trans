@@ -6,7 +6,7 @@ package io.github.archtiger.nut.trans.base;
  * 接口本身不声明方法，仅供执行链用 {@code instanceof} 判断是否可翻译。
  *
  * @author : LiXin
- * @date : 2026/12/08 23:44
+ * @since : 2026/12/08 23:44
  */
 public interface Translatable {
 }

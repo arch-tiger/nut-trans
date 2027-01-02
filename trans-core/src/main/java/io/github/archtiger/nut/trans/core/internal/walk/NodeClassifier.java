@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.core.internal.walk;
 
 import io.github.archtiger.bytebean.core.ReflectUtil;
 import io.github.archtiger.nut.trans.base.Translatable;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -23,8 +24,9 @@ import java.util.Map;
  * 只有 OBJECT 类别的节点需要在首次访问时构建字段穿透计划。
  *
  * @author : LiXin
- * @date : 2026-12-21
+ * @since : 2026-12-21
  */
+@ApiStatus.Internal
 final class NodeClassifier {
 
     /**

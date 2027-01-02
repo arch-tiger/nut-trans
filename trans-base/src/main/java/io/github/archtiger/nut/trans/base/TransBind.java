@@ -13,6 +13,8 @@ import java.lang.annotation.Target;
  * 正向（reverse = false，默认）写入译文字段、from 指向码值字段；
  * 反向（reverse = true）写入码值字段、from 指向译文字段。
  * from 从标注字段的声明类沿继承链向上查找实例字段，第一个命中即锁定、不下沉到子类，找不到立即报错。
+ *
+ * @since : 2026/12/23
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)

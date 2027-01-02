@@ -22,7 +22,7 @@ import java.util.Map;
  * 注册幂等：已注册的类型直接复用现有实例，不重复创建。
  *
  * @author : LiXin
- * @date : 2026/12/23
+ * @since : 2026/12/23
  */
 public class TransResolverRegistrar implements SmartInitializingSingleton, ApplicationContextAware {
 

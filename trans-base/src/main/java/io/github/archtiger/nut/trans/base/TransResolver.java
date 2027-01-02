@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  * 实现类可直接实例化，或用 {@link #register(Class, Supplier)} 按需创建并复用。
  *
  * @author : LiXin
- * @date : 2026/12/11
+ * @since : 2026/12/11
  */
 public non-sealed interface TransResolver<K, V> extends TransSource {
 

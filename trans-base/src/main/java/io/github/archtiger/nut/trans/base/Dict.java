@@ -12,7 +12,7 @@ import java.util.Objects;
  * 普通类无法满足 {@code E extends Enum<E>} 的自类型约束，编译期即被拒绝。
  *
  * @author : LiXin
- * @date : 2026/12/09 13:42
+ * @since : 2026/12/09 13:42
  */
 public non-sealed interface Dict<K, V, E extends Enum<E> & Dict<K, V, E>> extends TransSource {
     K getKey();

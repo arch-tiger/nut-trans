@@ -13,6 +13,8 @@ import java.util.Objects;
  * JDK 命名模块（{@code java.*} / {@code jdk.*}）的类型与包不参与字段穿透
  * （其字段全部声明在 JDK 模块且承载不了翻译声明），与 JDK 包重叠的基础包名（如 {@code com} / {@code org}）登记即抛配置异常。
  * 须在首次 {@code applyDeep} 之前单线程完成，节点元数据按运行时类缓存且不失效。
+ *
+ * @since : 2026/12/21
  */
 public final class TransTraversal {
 

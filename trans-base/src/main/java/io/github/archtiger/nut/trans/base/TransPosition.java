@@ -6,7 +6,7 @@ package io.github.archtiger.nut.trans.base;
  * 一个对象上的字段对按各自声明的策略执行，翻译位置不筛选方向。
  *
  * @author : LiXin
- * @date : 2026/12/12
+ * @since : 2026/12/12
  */
 public enum TransPosition {
 

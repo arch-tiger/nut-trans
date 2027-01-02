@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * packages 基础包名登记、未配置零动作、非法项启动失败。
  *
  * @author : LiXin
- * @date : 2026/12/23
+ * @since : 2026/12/23
  */
 class TransTraversalRegistrarTest {
 

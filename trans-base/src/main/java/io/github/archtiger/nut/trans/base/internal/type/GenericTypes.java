@@ -6,19 +6,22 @@ import java.lang.reflect.TypeVariable;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.jetbrains.annotations.ApiStatus;
+
 /**
  * 泛型实参解析工具：沿类与接口的继承链定位指定接口的参数化位置，把类型变量映射成运行时真实类型。
  * <p>
  * 纯解析、无业务绑定：不判断字段类型、不拆容器实参、不做 K/V 兼容性校验——
  * 取哪个实参、如何使用是调用方的决策。本类只负责「把 {@link Type} 还原成能确定的运行时 {@link Class}」。
  * <p>
- * 本类位于 {@code internal} 子包，module-info 不导出，仅供同包内部类取用。
+ * 本类位于 {@code internal} 子包，仅供库内取用。
  * 绑定表以 {@link TypeVariable} 为键（含声明类身份），因此不同层级同名变量不会误绑，
  * 且绑定值逐级递归替换，支持多层桥接与接口继承。
  *
  * @author : LiXin
- * @date : 2026/12/12
+ * @since : 2026/12/12
  */
+@ApiStatus.Internal
 public final class GenericTypes {
 
     /**

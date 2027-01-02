@@ -10,6 +10,8 @@ import java.util.List;
  * <p>
  * 由 {@link TransTraversalRegistrar} 在容器单例就绪后转发到 {@code TransTraversal}
  * 的登记入口，累积登记、不移除。
+ *
+ * @since : 2026/12/23
  */
 @ConfigurationProperties(prefix = "plant-zen.nut.trans.traversal")
 public class TransTraversalProperties {

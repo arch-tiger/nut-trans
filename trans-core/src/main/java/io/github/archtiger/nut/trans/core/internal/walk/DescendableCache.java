@@ -1,6 +1,7 @@
 package io.github.archtiger.nut.trans.core.internal.walk;
 
 import io.github.archtiger.bytebean.shaded.caffeine.cache.Caffeine;
+import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Collections;
 import java.util.Objects;
@@ -12,7 +13,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * 并提供 JDK 命名模块判定供登记入口与遍历分类器共用。
  * <p>
  * 节点元数据由 {@link NodeClassifier} 按 ClassValue 缓存，首次判定某类之后到来的登记对该类不生效。
+ *
+ * @since : 2026/12/23
  */
+@ApiStatus.Internal
 public final class DescendableCache {
 
     private static final Set<Class<?>> TYPES = Collections.newSetFromMap(Caffeine.newBuilder()

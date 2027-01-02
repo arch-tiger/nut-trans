@@ -15,7 +15,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  *
  * @param <T> 内部值类型；翻译场景下须为具体单值类型，不得为集合容器（{@code Collection} / {@code Map} / 数组）
  * @author : LiXin
- * @date : 2026/12/23
+ * @since : 2026/12/23
  */
 public final class MutableValue<T> {
 

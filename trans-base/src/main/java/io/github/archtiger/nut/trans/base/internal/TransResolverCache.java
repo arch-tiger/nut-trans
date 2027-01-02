@@ -2,6 +2,7 @@ package io.github.archtiger.nut.trans.base.internal;
 
 
 import io.github.archtiger.nut.trans.base.TransResolver;
+import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.NonNull;
 
 import java.util.Objects;
@@ -18,8 +19,9 @@ import java.util.function.Supplier;
  * 注册时再把实例写入槽位内部的 volatile ref。
  *
  * @author : LiXin
- * @date : 2026/12/12
+ * @since : 2026/12/12
  */
+@ApiStatus.Internal
 public final class TransResolverCache {
 
     /**
